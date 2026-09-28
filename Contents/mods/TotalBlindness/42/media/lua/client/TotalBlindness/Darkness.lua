@@ -58,9 +58,15 @@ function Darkness.onPlayerCreated(playerIndex)
     end
 end
 
----OnPreUIDraw: black over each blind player's viewport. Forgets players that no longer exist, such as
----after quitting to the main menu.
-function Darkness.render()
+---@param playerIndex integer
+---@return boolean whether the player is blind and the darkness is on
+function Darkness.isActive(playerIndex)
+    return active[playerIndex] == true
+end
+
+local failed = false
+
+local function fill()
     for playerIndex in pairs(active) do
         if getSpecificPlayer(playerIndex) == nil then
             active[playerIndex] = nil
@@ -68,6 +74,19 @@ function Darkness.render()
             getRenderer():renderRect(getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex),
                 getPlayerScreenWidth(playerIndex), getPlayerScreenHeight(playerIndex), 0, 0, 0, 1)
         end
+    end
+end
+
+---OnPreUIDraw: black over each blind player's viewport. Forgets players that no longer exist, such as
+---after quitting to the main menu. A failure is logged once instead of erroring every frame.
+function Darkness.render()
+    if failed then
+        return
+    end
+    local ok, err = pcall(fill)
+    if not ok then
+        failed = true
+        Log.error("darkness drawing failed and is switched off: " .. tostring(err))
     end
 end
 

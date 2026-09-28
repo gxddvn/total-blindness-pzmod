@@ -1,0 +1,203 @@
+---What an echolocation click's wave reaches (design D1, Q4). A flood fill over the floor grid from the
+---player's square, limited to a radius, that does not pass walls, closed doors or windows: only surfaces
+---the wave actually reaches are revealed, never what is behind them. Every blocking edge it touches
+---becomes a shape. With options, furniture, trees, vehicles and zombies on reached squares do too.
+---The game is reached through a grid adapter (GeometryScanner.gameGrid), so tests can pass a fake one.
+local GeometryScanner = {}
+
+GeometryScanner.WALL = "wall"
+GeometryScanner.DOOR = "door"
+GeometryScanner.WINDOW = "window"
+GeometryScanner.FENCE = "fence"
+GeometryScanner.OBJECT = "object"
+GeometryScanner.TREE = "tree"
+GeometryScanner.VEHICLE = "vehicle"
+GeometryScanner.ZOMBIE = "zombie"
+
+local NORTH, SOUTH, WEST, EAST = 1, 2, 3, 4
+local STEPS = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }
+
+---Numeric key for a square; map coordinates stay far below 2^17.
+local function squareKey(x, y)
+    return x * 131072 + y
+end
+
+---World endpoints of the side of square (x, y) facing `side`. The shared side of two neighbours gets the
+---same endpoints from either square, which makes them usable as a key.
+local function sideEndpoints(x, y, side)
+    if side == NORTH then
+        return x, y, x + 1, y
+    elseif side == SOUTH then
+        return x, y + 1, x + 1, y + 1
+    elseif side == WEST then
+        return x, y, x, y + 1
+    end
+    return x + 1, y, x + 1, y + 1
+end
+
+local function edgeKey(x1, y1, x2, y2)
+    return squareKey(x1, y1) * 2 + ((y1 == y2) and 0 or 1)
+end
+
+local function distance(ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+---Scans from (ox, oy, oz) and returns shapes sorted by distance, plus the farthest distance reached.
+---Edge shapes: { kind, dist, x1, y1, x2, y2, z }. Square shapes (objects): { kind, dist, x, y, z }.
+---Zombie shapes: { kind, dist, x, y, z } at the zombie's exact position.
+---@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square), zombies(square, fn)
+---@param options table|nil { objects = bool, zombies = bool }
+---@return table shapes, number farthest
+function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
+    local shapes = {}
+    local z = math.floor(oz)
+    local sx, sy = math.floor(ox), math.floor(oy)
+    local start = grid.square(sx, sy, z)
+    if start == nil then
+        return shapes, 0
+    end
+    local wantObjects = options ~= nil and options.objects
+    local wantZombies = options ~= nil and options.zombies
+    local radiusSq = radius * radius
+    local farthest = 0
+    local seenEdges = {}
+    local visited = { [squareKey(sx, sy)] = true }
+    local queueX, queueY, queueSquare = { sx }, { sy }, { start }
+    local head, tail = 1, 1
+
+    local function addZombie(zx, zy, zz)
+        local dist = distance(ox, oy, zx, zy)
+        shapes[#shapes + 1] = { kind = GeometryScanner.ZOMBIE, dist = dist, x = zx, y = zy, z = zz }
+        if dist > farthest then farthest = dist end
+    end
+
+    while head <= tail do
+        local x, y, square = queueX[head], queueY[head], queueSquare[head]
+        head = head + 1
+        for side = 1, 4 do
+            local nx, ny = x + STEPS[side][1], y + STEPS[side][2]
+            local neighbor = grid.square(nx, ny, z)
+            local kind, passes = grid.edge(square, neighbor, side)
+            if kind ~= nil then
+                local x1, y1, x2, y2 = sideEndpoints(x, y, side)
+                local key = edgeKey(x1, y1, x2, y2)
+                if not seenEdges[key] then
+                    seenEdges[key] = true
+                    local dist = distance(ox, oy, (x1 + x2) / 2, (y1 + y2) / 2)
+                    shapes[#shapes + 1] = { kind = kind, dist = dist, x1 = x1, y1 = y1, x2 = x2, y2 = y2, z = z }
+                    if dist > farthest then farthest = dist end
+                end
+            end
+            if passes and neighbor ~= nil then
+                local key = squareKey(nx, ny)
+                if not visited[key] then
+                    local cx, cy = nx + 0.5 - ox, ny + 0.5 - oy
+                    if cx * cx + cy * cy <= radiusSq then
+                        visited[key] = true
+                        tail = tail + 1
+                        queueX[tail], queueY[tail], queueSquare[tail] = nx, ny, neighbor
+                    end
+                end
+            end
+        end
+        if wantObjects and (x ~= sx or y ~= sy) then
+            local objectKind = grid.object(square)
+            if objectKind ~= nil then
+                local dist = distance(ox, oy, x + 0.5, y + 0.5)
+                shapes[#shapes + 1] = { kind = objectKind, dist = dist, x = x, y = y, z = z }
+                if dist > farthest then farthest = dist end
+            end
+        end
+        if wantZombies then
+            grid.zombies(square, addZombie)
+        end
+    end
+
+    table.sort(shapes, function(a, b) return a.dist < b.dist end)
+    return shapes, farthest
+end
+
+-- Game adapter ------------------------------------------------------------------------------------
+
+---Walls, doors and windows sit on the north or west side of the square that owns them: the north side
+---of (x, y) belongs to (x, y), its south side to (x, y + 1); likewise west and east. The flags are the
+---ones vanilla checks (e.g. shared/Util/AdjacentFreeTileFinder.lua: has("DoorWallW")).
+---@return string|nil kind, boolean passes whether the wave continues to the neighbour
+local function classifyEdge(square, neighbor, side)
+    if neighbor == nil then
+        return nil, false -- unloaded or void: stop quietly
+    end
+    local owner, suffix
+    if side == NORTH then
+        owner, suffix = square, "N"
+    elseif side == SOUTH then
+        owner, suffix = neighbor, "N"
+    elseif side == WEST then
+        owner, suffix = square, "W"
+    else
+        owner, suffix = neighbor, "W"
+    end
+    local blocked = square:isBlockedTo(neighbor)
+    if owner:has("DoorWall" .. suffix) then
+        return GeometryScanner.DOOR, not blocked -- an open door lets the wave through
+    end
+    if owner:has("Window" .. suffix) or square:isWindowTo(neighbor) then
+        return GeometryScanner.WINDOW, false
+    end
+    if square:isWallTo(neighbor) then
+        return GeometryScanner.WALL, false
+    end
+    if square:isHoppableTo(neighbor) then
+        return GeometryScanner.FENCE, true -- sound goes over low fences
+    end
+    if blocked then
+        if neighbor:isSolid() or neighbor:isSolidTrans() then
+            return nil, true -- furniture: sound flows around it; the object pass outlines it
+        end
+        return GeometryScanner.WALL, false
+    end
+    return nil, true
+end
+
+local function classifyObject(square)
+    if square:getVehicleContainer() ~= nil then
+        return GeometryScanner.VEHICLE
+    end
+    if square:HasTree() then
+        return GeometryScanner.TREE
+    end
+    if square:isSolid() or square:isSolidTrans() then
+        return GeometryScanner.OBJECT
+    end
+    return nil
+end
+
+local function eachZombie(square, fn)
+    local moving = square:getMovingObjects()
+    for i = 0, moving:size() - 1 do
+        local object = moving:get(i)
+        if instanceof(object, "IsoZombie") and not object:isDead() then
+            fn(object:getX(), object:getY(), object:getZ())
+        end
+    end
+end
+
+-- Exposed for unit tests only.
+GeometryScanner._classifyEdge = classifyEdge
+
+---@return table grid adapter over the live game world
+function GeometryScanner.gameGrid()
+    local cell = getCell()
+    return {
+        square = function(x, y, z)
+            return cell:getGridSquare(x, y, z)
+        end,
+        edge = classifyEdge,
+        object = classifyObject,
+        zombies = eachZombie,
+    }
+end
+
+return GeometryScanner

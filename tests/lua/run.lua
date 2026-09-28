@@ -1,0 +1,63 @@
+-- Lua 5.1 unit-test runner for the mod's pure-logic modules.
+-- Run from the repo root: docker run --rm -v "$PWD":/repo -w /repo total-blindness-lua:latest lua5.1 tests/lua/run.lua
+-- (python3 -m unittest discover -s tests runs it too when the Docker image exists).
+--
+-- Mod modules are loaded with the same require paths the game uses ("TotalBlindness/X"). Game globals
+-- are stubbed here with the minimum each module touches; tests replace them as needed.
+
+local MOD_LUA = "Contents/mods/TotalBlindness/42/media/lua/"
+package.path = MOD_LUA .. "shared/?.lua;" .. MOD_LUA .. "client/?.lua;tests/lua/?.lua;" .. package.path
+
+-- Game global stubs ------------------------------------------------------------------------------
+isDebugEnabled = function() return false end
+getTimestampMs = function() return 0 end
+ZombRandFloat = function(min, max) return (min + max) / 2 end
+LOG_LINES = {}
+print = (function(realPrint)
+    return function(...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[#parts + 1] = tostring(select(i, ...)) end
+        LOG_LINES[#LOG_LINES + 1] = table.concat(parts, " ")
+    end
+end)(print)
+local out = io.write
+
+-- Minimal assertions -----------------------------------------------------------------------------
+T = {}
+function T.eq(actual, expected, label)
+    if actual ~= expected then
+        error((label or "value") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual), 2)
+    end
+end
+function T.near(actual, expected, tolerance, label)
+    if math.abs(actual - expected) > (tolerance or 1e-6) then
+        error((label or "value") .. ": expected ~" .. tostring(expected) .. ", got " .. tostring(actual), 2)
+    end
+end
+function T.truthy(value, label)
+    if not value then error((label or "condition") .. " is not true", 2) end
+end
+
+-- Runner -----------------------------------------------------------------------------------------
+-- Suites to run: names given on the command line, or all of them.
+local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geometry_scanner", "test_hearing" }
+if arg and #arg > 0 then SUITES = arg end
+
+local failures, passed = 0, 0
+for _, suiteName in ipairs(SUITES) do
+    local suite = require(suiteName)
+    local names = {}
+    for name in pairs(suite) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local ok, err = pcall(suite[name])
+        if ok then
+            passed = passed + 1
+        else
+            failures = failures + 1
+            out("FAIL ", suiteName, ".", name, ": ", tostring(err), "\n")
+        end
+    end
+end
+out(string.format("%d passed, %d failed\n", passed, failures))
+os.exit(failures == 0 and 0 or 1)

@@ -131,11 +131,12 @@ function PlayerAvatar.onClothingUpdated(character)
     end
 end
 
--- Debug-only (-debug) live calibration. Hold Shift and press [ ] for size, ; ' to move the feet up or
--- down, and , . for model zoom. Each press logs the values for Config.avatar.
+-- Debug-only (-debug) live calibration. Hold Shift and press 9 / 0 for size, ; / ' to move the feet up
+-- or down, and , / . for model zoom (keys unused by vanilla bindings). Each press logs the values for
+-- Config.avatar.
 local CALIBRATION = {
-    [Keyboard.KEY_LBRACKET] = { "panelLevels", -0.05 },
-    [Keyboard.KEY_RBRACKET] = { "panelLevels", 0.05 },
+    [Keyboard.KEY_9] = { "panelLevels", -0.05 },
+    [Keyboard.KEY_0] = { "panelLevels", 0.05 },
     [Keyboard.KEY_SEMICOLON] = { "feetAt", -0.02 },
     [Keyboard.KEY_APOSTROPHE] = { "feetAt", 0.02 },
     [Keyboard.KEY_COMMA] = { "modelZoom", -0.5 },

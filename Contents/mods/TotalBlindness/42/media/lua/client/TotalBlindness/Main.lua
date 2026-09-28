@@ -5,11 +5,19 @@ local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local TraitSetup = require("TotalBlindness/TraitSetup")
 local Darkness = require("TotalBlindness/Darkness")
 local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
+local EchoStore = require("TotalBlindness/EchoStore")
+local EchoRenderer = require("TotalBlindness/EchoRenderer")
+local ClickAbility = require("TotalBlindness/ClickAbility")
+local Hearing = require("TotalBlindness/Hearing")
+local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
-if type(Config) ~= "table" or type(Log) ~= "table" or type(BlindnessManager) ~= "table"
-    or type(TraitSetup) ~= "table" or type(Darkness) ~= "table" or type(PlayerAvatar) ~= "table" then
-    print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
-    return
+local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, EchoRenderer,
+    ClickAbility, Hearing, DebugOverlay }
+for i = 1, #modules do
+    if type(modules[i]) ~= "table" then
+        print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
+        return
+    end
 end
 
 local function onGameBoot()
@@ -34,6 +42,8 @@ local function onCreatePlayer(playerIndex, player)
     player = player or getSpecificPlayer(playerIndex)
     Darkness.onPlayerCreated(playerIndex)
     PlayerAvatar.onPlayerCreated(playerIndex)
+    EchoStore.clear(playerIndex)
+    Hearing.reset(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
 end
 
@@ -48,13 +58,29 @@ end
 local function onPlayerUpdate(player)
     Darkness.update(player)
     PlayerAvatar.update(player)
+    Hearing.update(player)
+end
+
+---@param player IsoPlayer
+local function onPlayerDeath(player)
+    PlayerAvatar.onPlayerDeath(player)
+    EchoStore.clear(player:getPlayerNum())
 end
 
 Events.OnGameBoot.Add(onGameBoot)
 Events.OnCreatePlayer.Add(onCreatePlayer)
 Events.OnNewGame.Add(onNewGame)
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
-Events.OnPreUIDraw.Add(Darkness.render)
-Events.OnPlayerDeath.Add(PlayerAvatar.onPlayerDeath)
+Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
+Events.OnKeyPressed.Add(ClickAbility.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
+-- Draw order on the canvas: black, echoes, debug numbers. The avatar and the rest of the UI come after.
+Events.OnPreUIDraw.Add(Darkness.render)
+Events.OnPreUIDraw.Add(EchoRenderer.render)
+Events.OnPreUIDraw.Add(DebugOverlay.render)
+if Events.OnWorldSound ~= nil then
+    Events.OnWorldSound.Add(Hearing.onWorldSound)
+else
+    Log.warn("Events.OnWorldSound is not available; world sounds will not be shown")
+end

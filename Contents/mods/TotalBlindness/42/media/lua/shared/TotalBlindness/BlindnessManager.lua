@@ -1,5 +1,6 @@
----The single answer to "is this player blind?". Other modules call isActive instead of checking the
----trait themselves (docs/architecture.md, rule 1).
+---The single answer to "is this player blind?", plus how well a blind player hears. Other modules ask
+---here instead of checking traits themselves (docs/architecture.md, rule 1).
+local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Registries = require("TotalBlindness/Registries")
 
@@ -23,6 +24,23 @@ function BlindnessManager.isActive(player)
         return false
     end
     return player:hasTrait(trait)
+end
+
+---Scales every hearing distance (echo reach, sound range): Keen Hearing hears further, Hard of Hearing
+---less far. Deaf cannot be combined with Total Blindness.
+---@param player IsoPlayer
+---@return number
+function BlindnessManager.hearingMultiplier(player)
+    local multiplier = 1
+    local keen = Registries.getTrait("base:keenhearing")
+    if keen ~= nil and player:hasTrait(keen) then
+        multiplier = multiplier * Config.hearing.keenMultiplier
+    end
+    local hard = Registries.getTrait("base:hardofhearing")
+    if hard ~= nil and player:hasTrait(hard) then
+        multiplier = multiplier * Config.hearing.hardMultiplier
+    end
+    return multiplier
 end
 
 return BlindnessManager
