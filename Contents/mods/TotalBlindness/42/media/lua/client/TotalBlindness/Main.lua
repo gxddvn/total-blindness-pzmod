@@ -2,8 +2,10 @@
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local TraitSetup = require("TotalBlindness/TraitSetup")
 
-if type(Config) ~= "table" or type(Log) ~= "table" or type(BlindnessManager) ~= "table" then
+if type(Config) ~= "table" or type(Log) ~= "table" or type(BlindnessManager) ~= "table"
+    or type(TraitSetup) ~= "table" then
     print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
     return
 end
@@ -14,6 +16,7 @@ local function onGameBoot()
     if runs > 1 then
         Log.warn("module files ran more than once (" .. tostring(runs) .. "x); see docs/troubleshooting.md")
     end
+    TraitSetup.makeExclusionsMutual()
 end
 
 ---@param player IsoPlayer|nil

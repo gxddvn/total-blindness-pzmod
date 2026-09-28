@@ -1,23 +1,21 @@
 # Testing
 
-In-game tests are run by the owner on the Windows PC. Static checks (`tools/validate.py`) run on the
-Mac and are no substitute. Setup: [development.md](development.md#one-time-setup-on-the-windows-pc).
+In-game tests are run by the owner, normally on the Mac (see
+[development.md](development.md#testing-on-the-mac-main-setup)). Static checks (`tools/validate.py`) are no
+substitute for them.
 
 ## Before every test
 
-1. `git pull` in `%USERPROFILE%\Zomboid\Workshop\TotalBlindness`, then restart the game completely.
+1. Restart the game completely after any change. On Windows, run `git pull` first.
 2. The game runs with `-debug`, and **Total Blindness** is enabled under Mods.
-3. Note the game version shown in the main menu corner (e.g. `42.21.0`).
 
 ## What to send back
 
-- The **`[TotalBlindness]` lines** from `%USERPROFILE%\Zomboid\console.txt`. This file holds the current or
-  last session; older sessions are in `Zomboid\logs\`.
-  PowerShell: `Select-String -Path $env:USERPROFILE\Zomboid\console.txt -Pattern 'TotalBlindness'`
-- Any error block that mentions `TotalBlindness`: lines with `ERROR`, `STACK TRACE`, `Exception`, or a file
-  path from this mod, plus about 10 lines around them.
+- **On the Mac:** just say the test is done. Claude reads `~/Zomboid/console.txt` itself. Do not relaunch
+  the game before that, because a relaunch overwrites the file.
+- **On Windows:** send `%USERPROFILE%\Zomboid\console.txt`, or at least its `TotalBlindness` lines:
+  `Select-String -Path $env:USERPROFILE\Zomboid\console.txt -Pattern 'TotalBlindness'`.
 - Screenshots of anything visual.
-- The game version from step 3.
 
 ## Tests
 
@@ -48,7 +46,8 @@ are toggled. That is fine.
    tooltip shows the description.
    *Screenshot the list with the tooltip.*
 3. Add it. Available points go **up by 12**.
-4. Try to add **Deaf** as well. It should be refused, because the two traits are mutually exclusive.
+4. **Deaf** must now be gone from the negative list. Then check the reverse order: remove Total Blindness,
+   add Deaf, and Total Blindness must be gone. Remove Deaf and add Total Blindness back.
 5. Start the game with Total Blindness and wait until you can move. Nothing looks different yet; that is expected.
 6. Esc → **Save and quit**. Load the same save again.
 7. Start one more new game **without** the trait.
@@ -56,6 +55,7 @@ are toggled. That is fine.
 **Expected** in `console.txt`, in this order across the runs:
 
 ```
+[TotalBlindness] exclusion with base:deaf is mutual                     <- at boot; the name may print differently
 [TotalBlindness] new character for player 0; Total Blindness ACTIVE      <- step 5
 [TotalBlindness] player 0 entered the game; Total Blindness ACTIVE       <- step 5
 [TotalBlindness] player 0 entered the game; Total Blindness ACTIVE       <- step 6, after loading

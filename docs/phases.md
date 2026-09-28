@@ -94,8 +94,12 @@ survives save/load, no errors for characters without it.
   (new games and loaded saves) and on `OnNewGame`.
 - `tools/validate.py` cross-checks the id across `registries.lua`, the script, Lua string literals, the
   translations and the icon. It was verified by mutation (positive cost, missing key, id drift, B41 API, missing `end`).
-- Unconfirmed until T3: the exact script syntax, the `base:deaf` id, and when `OnCreatePlayer` fires
-  relative to trait assignment.
+- Verified against the installed 42.21.0 scripts: the definition syntax, the `base:deaf` id, and the negative
+  `Cost` convention (Deaf is `Cost = -12`).
+- `TraitSetup` makes the Deaf exclusion work in both directions, because character creation checks only
+  one direction (game-api.md §2).
+- Unconfirmed until T3: whether the runtime `add` to Deaf's list works (it is logged at boot), and when
+  `OnCreatePlayer` fires relative to trait assignment.
 - The balance value is temporary (spec §19).
 
 ## Phase 4 — Basic visual blindness

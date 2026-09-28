@@ -4,12 +4,24 @@
 
 | Machine | Role |
 |---|---|
-| Mac (this repo) | Claude writes code, docs and tools; runs `tools/validate.py` and unit tests. The game is not installed here. |
-| Windows PC | The owner runs the game, tests each phase, and sends back `console.txt` excerpts and screenshots. |
+| Mac (this repo) | Main setup. Claude writes code, docs and tools and runs the checks. The owner plays and tests here too. Project Zomboid 42.21.0 runs natively (arm64). |
+| Windows PC | Optional second test machine. It also hosts the co-op server. |
 
-Changes travel through git: commit on the Mac, push, then `git pull` on the PC.
+## Testing on the Mac (main setup)
 
-## One-time setup on the Windows PC
+The game's Workshop folder holds a **symlink to this repo**, so every change is live after a game restart.
+There is nothing to copy and nothing to pull:
+
+```bash
+ln -s /Users/gxddvn/GithubPersonal/total-blindness-pzmod ~/Zomboid/Workshop/TotalBlindness
+```
+
+- Launch option `-debug` is set in Steam (Properties → Launch Options).
+- The log is `~/Zomboid/console.txt`. Claude reads it directly, so there is no need to send it.
+- Vanilla game files for API lookups are at
+  `~/Library/Application Support/Steam/steamapps/common/ProjectZomboid/Project Zomboid.app/Contents/Java/media`.
+
+## One-time setup on the Windows PC (optional)
 
 1. Clone the repo **into the Workshop folder**. The folder name `TotalBlindness` matters only for tidiness:
 
@@ -51,12 +63,10 @@ nothing about in-game behaviour.
 
 In order of trust (details in [game-api.md](game-api.md)):
 
-1. **Vanilla B42 Lua**: the [community mirror](https://github.com/Project-Zomboid-Community-Modding/ProjectZomboid-Vanilla-Lua)
-   (latest commit B42.20.2). The fastest search streams the tarball:
-   `curl -sL https://codeload.github.com/Project-Zomboid-Community-Modding/ProjectZomboid-Vanilla-Lua/tar.gz/main | ...`.
-2. **Vanilla files not in the mirror** (`media/scripts`, translations): copy them from the PC
-   (`<Steam>\steamapps\common\ProjectZomboid\media\scripts`) into `reference/` in this repo. That folder is
-   git-ignored, because these are the game's files and not ours to publish.
+1. **The installed game** (42.21.0) on the Mac: all vanilla `media/lua`, `media/scripts` and translations.
+   Path above. Search it with `grep -rn`; never copy it into the repo.
+2. **Vanilla B42 Lua mirror** ([GitHub](https://github.com/Project-Zomboid-Community-Modding/ProjectZomboid-Vanilla-Lua),
+   42.20.2). It is useful for diffing against the previous version.
 3. **PZwiki**: it blocks plain HTTP fetches (403), so read it in a browser.
 4. [Unofficial JavaDocs 42.20](https://demiurgequantified.github.io/ProjectZomboidJavaDocs/) and
    [PZEventDoc](https://github.com/demiurgeQuantified/PZEventDoc). These show what exists in Java, not what Lua uses.

@@ -5,15 +5,17 @@ Project Zomboid APIs this mod relies on or may rely on, with the evidence for ea
 
 ## Target version
 
-- Owner's co-op server: **42.20.2**. The PZwiki banner says the current stable build is **42.21.0**.
-- The vanilla Lua mirror used for verification is at **42.20.2** (latest commit 2026-08-11).
-- Target decision is pending (see technical-research.md). APIs below are 42.20.x unless noted.
+- The dev Mac runs **42.21.0** natively (arm64, Java 25, "OpenGL 2.1 Metal"). This is the stable build and the
+  primary test target. The owner's co-op server is on 42.20.2.
+- The mod's `42/` folder targets both; no 42.21-only API is used yet.
+- APIs verified before the game was installed are tagged against the 42.20.2 mirror.
 
 ## Evidence legend
 
 | Tag | Meaning |
 |---|---|
-| `[vanilla]` | Seen in vanilla B42.20.2 Lua ([mirror](https://github.com/Project-Zomboid-Community-Modding/ProjectZomboid-Vanilla-Lua)), with `file:line`. Strongest evidence available without the game. |
+| `[install]` | Seen in the installed game files (42.21.0, `Project Zomboid.app/Contents/Java/media`), with `file:line`. Strongest evidence. |
+| `[vanilla]` | Seen in vanilla B42.20.2 Lua ([mirror](https://github.com/Project-Zomboid-Community-Modding/ProjectZomboid-Vanilla-Lua)), with `file:line`. |
 | `[wiki]` | PZwiki page marked as updated for 42.20.0. |
 | `[javadoc]` | [Unofficial JavaDocs 42.20.0](https://demiurgequantified.github.io/ProjectZomboidJavaDocs/). Shows the method exists in Java; Lua exposure is likely but not proven. |
 | `[stub]` | Community event stubs ([PZEventStubs](https://github.com/demiurgeQuantified/PZEventStubs)). |
@@ -106,11 +108,24 @@ Translation keys are free-form. The TIS example uses `UI_trait_<name>` and `UI_t
   `getCost() > 0` as positive (`:901`).
 - The script file lives in `media/scripts/` (standard location). The exact file name is free. `[unverified]` for B42
 - Other fields: `GrantedRecipes`, `GrantedTraits`, `XPBoosts` (list separator `;`). `[wiki]`
-- Vanilla ids use the `base:` namespace, e.g. `base:deaf` and `base:clumsy` in the wiki's example. `[wiki]`
-  No vanilla Lua file contains `base:` trait id strings, because traits live in scripts and the mirror has none.
-  So `base:deaf` stays `[wiki]` until it is checked against `media/scripts` or in-game (testing.md T3, step 4).
-  The ids for Short Sighted and Eagle Eyed are `[unverified]`.
-- Vanilla Deaf: +12 points, exclusive with Hard of Hearing and Keen Hearing. `[wiki]` ([Deaf](https://pzwiki.net/wiki/Deaf), 42.8 page)
+- Vanilla trait definitions are in `media/scripts/generated/characters/character_traits.txt` (`module Base`).
+  `[install]` Relevant ones:
+
+  | Id | Cost | MutuallyExclusiveTraits | Line |
+  |---|---|---|---|
+  | `base:deaf` | −12 | `base:hardofhearing;base:keenhearing` | 226 |
+  | `base:hardofhearing` | −4 | `base:deaf;base:keenhearing` | 413 |
+  | `base:keenhearing` | +6 | `base:deaf;base:hardofhearing` | 600 |
+  | `base:shortsighted` | −2 | `base:eagleeyed` | 844 |
+  | `base:eagleeyed` | +4 | `base:shortsighted` | 270 |
+
+  Vanilla translation keys are `UI_trait_deaf` / `UI_trait_deafdesc` (`media/lua/shared/Translate/EN/UI.json:419`).
+- **Exclusions are checked one way.** `[install]` Character creation hides a trait if **its own** list
+  excludes a selected trait (`CharacterCreationProfession:isTraitExcluded`, `client/OptionScreens/CharacterCreationProfession.lua:688`).
+  When a trait is added, only **its** list is used to remove others (`doTestForMutuallyExclusiveTraits`, `:666`).
+  Vanilla therefore lists every pair in both directions. Our trait can't edit `base:deaf`'s script, so
+  `TraitSetup` appends our trait to Deaf's `getMutuallyExclusiveTraits()` list at boot and logs whether it
+  worked. `add` on that Java list is `[unverified]` (no vanilla use), so it is guarded by `pcall`.
 - Lua alternative: `CharacterTraitDefinition.addCharacterTraitDefinition(trait, name, cost, desc, bool, bool)`
   in `Events.OnGameBoot`. `[wiki]`
 - Icon: `media/ui/Traits/trait_<id without namespace>.png`, 18×18. `[wiki]`

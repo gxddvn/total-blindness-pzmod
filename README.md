@@ -9,7 +9,14 @@ nearby walls and obstacles as dashed outlines that fade. The click is a real noi
 
 ## Install (development build)
 
-On Windows, clone the repo into the Workshop folder and enable the mod in the main menu:
+The game loads the mod straight from this repository placed in (or linked into) `Zomboid/Workshop/`. There is
+no build step. On macOS, link the repo:
+
+```bash
+ln -s /path/to/total-blindness-pzmod ~/Zomboid/Workshop/TotalBlindness
+```
+
+On Windows, clone the repo into the Workshop folder:
 
 ```powershell
 cd $env:USERPROFILE\Zomboid\Workshop

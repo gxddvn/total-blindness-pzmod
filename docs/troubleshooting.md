@@ -4,8 +4,8 @@
 
 | File | Contents |
 |---|---|
-| `%USERPROFILE%\Zomboid\console.txt` | Current or last session: our `[TotalBlindness]` lines and Lua errors |
-| `%USERPROFILE%\Zomboid\logs\` | Earlier sessions |
+| `~/Zomboid/console.txt` (Mac) or `%USERPROFILE%\Zomboid\console.txt` (Windows) | Current or last session: our `[TotalBlindness]` lines and Lua errors |
+| `~/Zomboid/Logs/` or `%USERPROFILE%\Zomboid\Logs\` | Earlier sessions |
 
 Useful searches: `TotalBlindness`, `ERROR`, `STACK TRACE`, `Exception`.
 With `-debug`, Lua errors also show an on-screen error counter.
@@ -22,9 +22,12 @@ With `-debug`, Lua errors also show an on-screen error counter.
 ## The trait is missing or looks wrong
 
 - **Not in the list at all.** The trait script failed to load. Search `console.txt` for
-  `character_trait_definition`, `TotalBlindness_Traits` or `registries`. A likely suspect is
-  `MutuallyExclusiveTraits = base:deaf`: that id comes from the wiki example and is not yet confirmed against
-  vanilla scripts.
+  `character_trait_definition`, `TotalBlindness_Traits` or `registries`.
+- **Deaf can still be picked together with it.** Look for `exclusion with ... is ONE-WAY` in the log. It means
+  Deaf's exclusion list could not be extended at runtime (game-api.md §2).
+- **On the Mac, the mod is missing from the Mods list.** Check that the symlink resolves:
+  `ls ~/Zomboid/Workshop/TotalBlindness/Contents/mods/TotalBlindness/42/mod.info`. If the game does not follow
+  symlinks, replace the link with a copy of `Contents/`.
 - **Name shows as `UI_trait_totalblindness`.** The translation file was not found or is invalid. It must be
   `42/media/lua/shared/Translate/EN/UI.json`.
 - **No icon.** Check that `42/media/ui/Traits/trait_totalblindness.png` exists.

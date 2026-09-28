@@ -44,6 +44,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `Log` | shared | Prefixed logging to `console.txt`; debug output behind a flag | ✅ Phase 2 |
 | `Registries` | shared | Id constants; looks registered objects up by id (`CharacterTrait.get`) and caches them | ✅ Phase 3 |
 | `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
+| `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
 | `Darkness` | client | Hides the world for blind players (SearchMode or fallback) | ⏳ 4 |
 | `EchoEvent` | shared | The standard echo record: position, time, intensity, radius, source type, confidence | ⏳ 5 |
