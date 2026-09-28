@@ -20,11 +20,26 @@ EchoRenderer.stats = { echoes = 0, dashes = 0 }
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
 
+-- SpriteRenderer.renderline has no vanilla Lua caller, so its signature is known only from the JavaDocs.
+-- If it throws, drawing falls back to renderPoly quads (same JavaDocs source, different code path).
+local LINE_MODES = { "renderline", "renderPoly" }
+local lineMode = 1
+
 -- Per-frame drawing state, kept in upvalues so the dash callback needs no closure per line.
 local renderer, alpha, thickness, budget, proj, now
 
 local function drawDash(x1, y1, x2, y2)
-    renderer:renderline(nil, x1, y1, x2, y2, 1, 1, 1, alpha, thickness)
+    if lineMode == 1 then
+        renderer:renderline(nil, x1, y1, x2, y2, 1, 1, 1, alpha, thickness)
+        return
+    end
+    local dx, dy = x2 - x1, y2 - y1
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length <= 0 then
+        return
+    end
+    local nx, ny = -dy / length * thickness / 2, dx / length * thickness / 2
+    renderer:renderPoly(x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny, x1 - nx, y1 - ny, 1, 1, 1, alpha)
 end
 
 local function screenLine(ax, ay, bx, by)
@@ -179,7 +194,7 @@ local function renderAll()
     stats.echoes, stats.dashes = 0, 0
     for playerIndex = 0, 3 do
         local player = Darkness.isActive(playerIndex) and getSpecificPlayer(playerIndex) or nil
-        if player ~= nil then
+        if player ~= nil and not player:isDead() then
             EchoStore.prune(playerIndex, now)
             local p = projections[playerIndex]
             if p == nil then
@@ -194,15 +209,22 @@ local function renderAll()
     end
 end
 
----OnPreUIDraw. A failure is logged once and switches echo drawing off instead of erroring every frame.
+---OnPreUIDraw. On a failure it tries the next line mode; when none is left it logs once and switches echo
+---drawing off instead of erroring every frame.
 function EchoRenderer.render()
     if failed then
         return
     end
     local ok, err = pcall(renderAll)
     if not ok then
-        failed = true
-        Log.error("echo drawing failed and is switched off: " .. tostring(err))
+        if lineMode < #LINE_MODES then
+            Log.warn("echo drawing with " .. LINE_MODES[lineMode] .. " failed (" .. tostring(err) .. "); switching to "
+                .. LINE_MODES[lineMode + 1])
+            lineMode = lineMode + 1
+        else
+            failed = true
+            Log.error("echo drawing failed and is switched off: " .. tostring(err))
+        end
     end
 end
 

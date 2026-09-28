@@ -365,8 +365,10 @@ unless tagged otherwise.
 
 **Entities**
 - `instanceof(obj, "IsoZombie")` and `obj:isDead()`: 854 and 54 uses.
-- `getCell():getObjectList()` (38 uses) enumerates moving objects. `getZombieList()` has **0** Lua uses and
-  is not used.
+- `getCell():getObjectListForLua()` enumerates the cell's moving objects: this is how vanilla loops over
+  zombies and animals (`client/DebugUIs/DebugContextMenu.lua:601,616`). The 38 `:getObjectList()` hits in
+  vanilla are cursor methods (`ISPaperCursor` and others), **not** the cell's. The cell getter has no Lua use and
+  is not used. `getZombieList()` has 0 uses.
 - `square:getMovingObjects()`, 33 uses (`server/FireFighting/ISExtinguishCursor.lua:223`).
 - `character:isAttacking()` (`shared/Items/OnBreak.lua:62`). `zombie:getTarget()` and `isMoving()` have
   **0** Lua uses, so zombie movement is derived from positions between polls.
@@ -375,18 +377,25 @@ unless tagged otherwise.
 - `square:isBlockedTo(sq)` (`shared/Foraging/ISForageAction.lua:7`). The 42.20 JavaDocs summary does not list
   it, but vanilla 42.21 calls it 9 times.
 - `isWallTo(sq)`, `isWindowTo(sq)` (`server/BuildingObjects/ISPlace3DItemCursor.lua:86`), `isHoppableTo(sq)`
-  (`server/Traps/STrapGlobalObject.lua:568`).
+  (`server/Traps/STrapGlobalObject.lua:568`), `isDoorTo(sq)` (`client/Foraging/ISZoneDisplay.lua:403`).
+- **`isWallTo` is also true for low fences.** Vanilla filters them itself: `isWallTo(gs) and not isHoppableTo(gs)`
+  (`client/ISUI/ISButtonPrompt.lua:1080`). It may be true for doors too
+  (`server/ISObjectClickHandler.lua:135`: `isWallTo and not isDoorTo`). The scanner therefore checks door,
+  window and fence **before** wall.
 - Edge flags live on the owner square: `has("WallN")` / `has("WallW")`, `has("DoorWallN")` /
   `has("DoorWallW")` (`shared/Util/AdjacentFreeTileFinder.lua:9`), and `has("WindowN")`. `has(IsoFlagType.collideN)`
   also exists.
 - `isSolid()` and `isSolidTrans()` (`server/BuildRecipeCode/buildRecipeCode.lua:205`), `HasTree()`
   (`server/Foraging/forageServer.lua:276`), `getVehicleContainer()` (`client/DebugUIs/AdminContextMenu.lua:62`).
-- `getDoorTo` and `getWindowTo` have 0 Lua uses. `isDoorTo` exists in the JavaDocs only. None of them is used.
+- `getDoorTo` and `getWindowTo` have 0 Lua uses and are not used.
 
 **Drawing**
 - `SpriteRenderer.renderline(Texture, int x1, int y1, int x2, int y2, float r, float g, float b, float a[, float thickness])`
   `[javadoc]`: one overload per argument count, so Kahlua cannot pick the wrong one. It is called with a
   `nil` texture, as `ISUIElement:drawLine2` passes `nil` to `DrawTexture`.
+- **Fallbacks.** `renderline` and `renderRect` have no live vanilla Lua caller. If either throws,
+  `EchoRenderer` and `Darkness` switch to `renderPoly(x1..y4, r, g, b, a)` quads and log a WARN. When
+  that fails too, they log an ERROR and switch themselves off.
 - `getTextManager():DrawString(UIFont.Small, x, y, text, r, g, b, a)`
   (`client/erosion/debug/DebugDemoTime.lua:183`).
 

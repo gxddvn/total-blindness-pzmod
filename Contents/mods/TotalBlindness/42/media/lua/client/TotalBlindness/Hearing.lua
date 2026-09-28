@@ -8,6 +8,7 @@
 ---    approximation, documented in docs/technical-research.md.
 ---Loud or near sounds are brighter and more precise; faint or far ones are dimmer and placed with error.
 local Config = require("TotalBlindness/Config")
+local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local EchoEvent = require("TotalBlindness/EchoEvent")
 local EchoStore = require("TotalBlindness/EchoStore")
@@ -64,14 +65,22 @@ local function addMarker(playerIndex, x, y, z, intensity, confidence, sourceType
     EchoStore.add(playerIndex, event, settings.maxMarkers)
 end
 
----Events.OnWorldSound(x, y, z, radius, volume, source)
-function Hearing.onWorldSound(x, y, z, radius, volume, source)
+local worldSoundSamples = 0
+local worldSoundFailed = false
+
+local function handleWorldSound(x, y, z, radius, volume, source)
+    if worldSoundSamples < 3 then
+        -- The argument order comes from community event docs, not vanilla code: show real samples.
+        worldSoundSamples = worldSoundSamples + 1
+        Log.debug("OnWorldSound sample: x=" .. tostring(x) .. " y=" .. tostring(y) .. " z=" .. tostring(z)
+            .. " radius=" .. tostring(radius) .. " volume=" .. tostring(volume) .. " source=" .. tostring(source))
+    end
     local settings = Config.hearing
     local loudness = math.min(1, math.max(0.25, volume / settings.loudVolume))
     local now = getTimestampMs()
     for playerIndex = 0, 3 do
         local player = getSpecificPlayer(playerIndex)
-        if player ~= nil and source ~= player and BlindnessManager.isActive(player) then
+        if player ~= nil and source ~= player and not player:isDead() and BlindnessManager.isActive(player) then
             local dx, dy = x - player:getX(), y - player:getY()
             local intensity, confidence = Hearing.perceive(math.sqrt(dx * dx + dy * dy), radius, loudness,
                 BlindnessManager.hearingMultiplier(player), settings.minIntensity)
@@ -82,11 +91,25 @@ function Hearing.onWorldSound(x, y, z, radius, volume, source)
     end
 end
 
+---Events.OnWorldSound(x, y, z, radius, volume, source). A failure is logged once and switches world-sound
+---markers off instead of erroring on every sound.
+function Hearing.onWorldSound(x, y, z, radius, volume, source)
+    if worldSoundFailed then
+        return
+    end
+    local ok, err = pcall(handleWorldSound, x, y, z, radius, volume, source)
+    if not ok then
+        worldSoundFailed = true
+        Log.error("world-sound hearing failed and is switched off: " .. tostring(err))
+    end
+end
+
 -- Zombie polling -----------------------------------------------------------------------------------
 
 local lastPoll = {}      -- playerIndex -> ms
-local lastPositions = {} -- zombie -> { x, y } at the previous poll
-local lastHeard = {}     -- zombie -> ms
+local lastPositions = {} -- playerIndex -> zombie -> { x, y } at the previous poll
+local lastHeard = {}     -- playerIndex -> zombie -> ms
+local pollFailed = false
 
 ---Pure: chance and loudness of hearing a zombie during one poll.
 ---@param moved number tiles it moved since the last poll (0 if unknown)
@@ -108,24 +131,15 @@ function Hearing.zombieActivity(attacking, moved, approached, distance, settings
     return settings.chanceIdle, 0.4
 end
 
----Runs on every player update; does its work every Config.hearing.pollMs.
----@param player IsoPlayer
-function Hearing.update(player)
+local function pollZombies(player, playerIndex, now)
     local settings = Config.hearing
-    local playerIndex = player:getPlayerNum()
-    local now = getTimestampMs()
-    if lastPoll[playerIndex] ~= nil and now - lastPoll[playerIndex] < settings.pollMs then
-        return
-    end
-    lastPoll[playerIndex] = now
-    if not BlindnessManager.isActive(player) then
-        return
-    end
+    local previousPositions = lastPositions[playerIndex] or {}
+    local previousHeard = lastHeard[playerIndex] or {}
     local px, py = player:getX(), player:getY()
     local multiplier = BlindnessManager.hearingMultiplier(player)
     local range = settings.zombieRange * multiplier
     local positions, heard = {}, {}
-    local objects = getCell():getObjectList()
+    local objects = getCell():getObjectListForLua() -- the cell list vanilla Lua uses (DebugContextMenu.lua:601)
     for i = 0, objects:size() - 1 do
         local zombie = objects:get(i)
         if instanceof(zombie, "IsoZombie") and not zombie:isDead() then
@@ -134,9 +148,9 @@ function Hearing.update(player)
             local distance = math.sqrt(dx * dx + dy * dy)
             if distance <= range then
                 positions[zombie] = { zx, zy }
-                heard[zombie] = lastHeard[zombie]
+                heard[zombie] = previousHeard[zombie]
                 local moved, approached = 0, 0
-                local previous = lastPositions[zombie]
+                local previous = previousPositions[zombie]
                 if previous ~= nil then
                     local mx, my = zx - previous[1], zy - previous[2]
                     moved = math.sqrt(mx * mx + my * my)
@@ -158,12 +172,37 @@ function Hearing.update(player)
         end
     end
     -- Rebuilt every poll, so zombies that left the range are forgotten.
-    lastPositions, lastHeard = positions, heard
+    lastPositions[playerIndex], lastHeard[playerIndex] = positions, heard
+end
+
+---Runs on every player update; polls nearby zombies every Config.hearing.pollMs. A failure is logged once
+---and switches zombie hearing off instead of erroring every poll.
+---@param player IsoPlayer
+function Hearing.update(player)
+    if pollFailed then
+        return
+    end
+    local playerIndex = player:getPlayerNum()
+    local now = getTimestampMs()
+    if lastPoll[playerIndex] ~= nil and now - lastPoll[playerIndex] < Config.hearing.pollMs then
+        return
+    end
+    lastPoll[playerIndex] = now
+    if player:isDead() or not BlindnessManager.isActive(player) then
+        return
+    end
+    local ok, err = pcall(pollZombies, player, playerIndex, now)
+    if not ok then
+        pollFailed = true
+        Log.error("zombie hearing failed and is switched off: " .. tostring(err))
+    end
 end
 
 ---@param playerIndex integer
 function Hearing.reset(playerIndex)
     lastPoll[playerIndex] = nil
+    lastPositions[playerIndex] = nil
+    lastHeard[playerIndex] = nil
 end
 
 return Hearing

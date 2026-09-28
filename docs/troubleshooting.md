@@ -60,3 +60,6 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: echo drawing failed and is switched off: …` | Drawing echo lines threw. Darkness keeps working; outlines are gone for the session | Send the log line. |
 | `WARN: Events.OnWorldSound is not available` | This game version has no world-sound event; passive world-sound rings are off, zombie hearing still works | Send the log line. |
 | `avatar calibration: …` | Output of the debug calibration keys | Send the last one. |
+| `WARN: darkness with renderRect failed (…); switching to renderPoly` / `WARN: echo drawing with renderline failed (…); switching to renderPoly` | The primary drawing call has a different signature than documented; the fallback took over | Send the line. Nothing else to do if the picture looks right. |
+| `ERROR: world-sound hearing failed and is switched off: …` / `ERROR: zombie hearing failed and is switched off: …` | Passive hearing threw; the rest keeps working | Send the log line. |
+| `DEBUG: OnWorldSound sample: x=… radius=… volume=… source=…` | The first three world sounds, logged in `-debug` to confirm the event's argument order | Send them once. |

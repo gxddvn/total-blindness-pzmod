@@ -142,7 +142,8 @@ Screenshots go straight into the chat. Don't relaunch the game afterwards before
 - a rough FPS for step 14.
 
 **Expected log lines:** `darkness on`, `avatar on`, `exclusion with base:deaf is mutual`, and in `-debug`
-`DEBUG: click: N shapes in M ms`. There must be no `ERROR` from `[TotalBlindness]`.
+`DEBUG: click: N shapes in M ms` and three `DEBUG: OnWorldSound sample:` lines (step 13). There must be no
+`ERROR` from `[TotalBlindness]`. A `WARN … switching to renderPoly` is acceptable if the picture looks right.
 
 ## Experiments
 

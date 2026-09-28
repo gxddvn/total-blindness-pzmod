@@ -49,6 +49,16 @@ function tests.prune_removes_expired_and_keeps_order()
     T.eq(times[1], 10, "the long one")
 end
 
+function tests.clicks_come_first_and_newest_first()
+    EchoStore.clear(3)
+    EchoStore.add(3, sound(1, 9999), 10)
+    EchoStore.add(3, EchoEvent.new(EchoEvent.CLICK, 0, 0, 0, 2, { lifetime = 9999 }), 10)
+    EchoStore.add(3, EchoEvent.new(EchoEvent.CLICK, 0, 0, 0, 5, { lifetime = 9999 }), 10)
+    local order = {}
+    EchoStore.forEach(3, function(event) order[#order + 1] = event.kind .. event.time end)
+    T.eq(table.concat(order, " "), "click5 click2 sound1", "order")
+end
+
 function tests.players_are_separate()
     EchoStore.clear(0)
     EchoStore.clear(2)

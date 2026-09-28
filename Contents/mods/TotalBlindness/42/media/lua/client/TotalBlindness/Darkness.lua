@@ -66,13 +66,25 @@ end
 
 local failed = false
 
+-- SpriteRenderer.renderRect has no live vanilla Lua caller; if it throws, fall back to a renderPoly quad.
+local FILL_MODES = { "renderRect", "renderPoly" }
+local fillMode = 1
+
+local function blackRect(x, y, w, h)
+    if fillMode == 1 then
+        getRenderer():renderRect(x, y, w, h, 0, 0, 0, 1)
+    else
+        getRenderer():renderPoly(x, y, x + w, y, x + w, y + h, x, y + h, 0, 0, 0, 1)
+    end
+end
+
 local function fill()
     for playerIndex in pairs(active) do
         if getSpecificPlayer(playerIndex) == nil then
             active[playerIndex] = nil
         else
-            getRenderer():renderRect(getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex),
-                getPlayerScreenWidth(playerIndex), getPlayerScreenHeight(playerIndex), 0, 0, 0, 1)
+            blackRect(getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex),
+                getPlayerScreenWidth(playerIndex), getPlayerScreenHeight(playerIndex))
         end
     end
 end
@@ -85,8 +97,14 @@ function Darkness.render()
     end
     local ok, err = pcall(fill)
     if not ok then
-        failed = true
-        Log.error("darkness drawing failed and is switched off: " .. tostring(err))
+        if fillMode < #FILL_MODES then
+            Log.warn("darkness with " .. FILL_MODES[fillMode] .. " failed (" .. tostring(err) .. "); switching to "
+                .. FILL_MODES[fillMode + 1])
+            fillMode = fillMode + 1
+        else
+            failed = true
+            Log.error("darkness drawing failed and is switched off: " .. tostring(err))
+        end
     end
 end
 

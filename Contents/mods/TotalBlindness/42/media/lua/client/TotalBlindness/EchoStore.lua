@@ -48,7 +48,10 @@ function EchoStore.prune(playerIndex, now)
     end
 end
 
----Calls fn(event) for every active event of the player, clicks and sounds alike.
+-- Drawing order: clicks before sounds, newest first, so the latest click gets the frame's dash budget.
+local KIND_ORDER = { "click", "sound" }
+
+---Calls fn(event) for every active event of the player: clicks, then sounds, newest first in each.
 ---@param playerIndex integer
 ---@param fn function
 function EchoStore.forEach(playerIndex, fn)
@@ -56,9 +59,12 @@ function EchoStore.forEach(playerIndex, fn)
     if byKind == nil then
         return
     end
-    for _, list in pairs(byKind) do
-        for i = 1, #list do
-            fn(list[i])
+    for k = 1, #KIND_ORDER do
+        local list = byKind[KIND_ORDER[k]]
+        if list ~= nil then
+            for i = #list, 1, -1 do
+                fn(list[i])
+            end
         end
     end
 end

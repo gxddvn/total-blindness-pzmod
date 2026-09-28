@@ -115,7 +115,10 @@ local function square(flags, relations)
         rel = relations or {},
         has = function(self, flag) return self.flags[flag] == true end,
         isBlockedTo = function(self, other) return self.rel[other] == "blocked" or self.rel[other] == "wall" end,
-        isWallTo = function(self, other) return self.rel[other] == "wall" end,
+        isWallTo = function(self, other)
+            return self.rel[other] == "wall" or self.rel[other] == "hop" or self.rel[other] == "gate"
+        end,
+        isDoorTo = function(self, other) return self.rel[other] == "gate" end,
         isWindowTo = function(self, other) return self.rel[other] == "window" end,
         isHoppableTo = function(self, other) return self.rel[other] == "hop" end,
         isSolid = function() return false end,
@@ -147,10 +150,12 @@ function tests.walls_windows_fences_and_open_floor()
     T.eq((classify(a, b, 1)), "wall", "wall")
     a.rel[b] = "window"
     T.eq((classify(a, b, 1)), "window", "window")
-    a.rel[b] = "hop"
+    a.rel[b] = "hop" -- the game's isWallTo is true for low fences too
     local kind, passes = classify(a, b, 1)
-    T.eq(kind, "fence", "low fence")
+    T.eq(kind, "fence", "low fence, not a wall")
     T.eq(passes, true, "sound goes over a low fence")
+    a.rel[b] = "gate" -- a door without a DoorWall flag, found by isDoorTo
+    T.eq((classify(a, b, 1)), "door", "gate")
     T.eq((classify(a, nil, 1)), nil, "missing neighbour")
 end
 

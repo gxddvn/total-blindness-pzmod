@@ -150,18 +150,20 @@ local function classifyEdge(square, neighbor, side)
     else
         owner, suffix = neighbor, "W"
     end
+    -- Order matters: isWallTo is also true for low fences (vanilla checks "isWallTo and not isHoppableTo",
+    -- client/ISUI/ISButtonPrompt.lua:1080) and may be for doors, so the specific kinds come first.
     local blocked = square:isBlockedTo(neighbor)
-    if owner:has("DoorWall" .. suffix) then
+    if owner:has("DoorWall" .. suffix) or square:isDoorTo(neighbor) then
         return GeometryScanner.DOOR, not blocked -- an open door lets the wave through
     end
     if owner:has("Window" .. suffix) or square:isWindowTo(neighbor) then
         return GeometryScanner.WINDOW, false
     end
-    if square:isWallTo(neighbor) then
-        return GeometryScanner.WALL, false
-    end
     if square:isHoppableTo(neighbor) then
         return GeometryScanner.FENCE, true -- sound goes over low fences
+    end
+    if square:isWallTo(neighbor) then
+        return GeometryScanner.WALL, false
     end
     if blocked then
         if neighbor:isSolid() or neighbor:isSolidTrans() then
