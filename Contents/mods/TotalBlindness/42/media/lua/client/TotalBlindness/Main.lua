@@ -10,9 +10,10 @@ local EchoRenderer = require("TotalBlindness/EchoRenderer")
 local ClickAbility = require("TotalBlindness/ClickAbility")
 local Hearing = require("TotalBlindness/Hearing")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
+local Experiments = require("TotalBlindness/Experiments")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, EchoRenderer,
-    ClickAbility, Hearing, DebugOverlay }
+    ClickAbility, Hearing, DebugOverlay, Experiments }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -59,6 +60,7 @@ local function onPlayerUpdate(player)
     Darkness.update(player)
     PlayerAvatar.update(player)
     Hearing.update(player)
+    Experiments.update(player)
 end
 
 ---@param player IsoPlayer
@@ -75,10 +77,12 @@ Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnKeyPressed.Add(ClickAbility.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
+Events.OnKeyPressed.Add(Experiments.onKeyPressed)
 -- Draw order on the canvas: black, echoes, debug numbers. The avatar and the rest of the UI come after.
 Events.OnPreUIDraw.Add(Darkness.render)
 Events.OnPreUIDraw.Add(EchoRenderer.render)
 Events.OnPreUIDraw.Add(DebugOverlay.render)
+Events.OnPreUIDraw.Add(Experiments.render)
 if Events.OnWorldSound ~= nil then
     Events.OnWorldSound.Add(Hearing.onWorldSound)
 else

@@ -57,6 +57,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `EchoRenderer` | client | White dashed outlines appearing with the wave front and fading; sound rings; per-frame dash budget; guarded by pcall | ✅ Phases 7–12 |
 | `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → sound echoes with distance, intensity and position error | ✅ Phases 9–11 |
 | `DebugOverlay` | client | On-screen echo/dash counts and last scan in `-debug` (spec §15) | ✅ Phase 12 |
+| `Experiments` | client | v2 rendering spike, debug only: F7 shader scan mode, F8 tile snapshot, F9 hide live zombies | ✅ v2 spike |
+| `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view driven by SearchMode uniforms (signature desat 1 + darkness 1) | ✅ v2 spike |
 | `ClickNoiseServer` | server | Multiplayer relay of the click noise | ⏳ MP, later |
 
 ## Data flow

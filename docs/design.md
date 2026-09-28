@@ -34,6 +34,27 @@ Consequences:
   not be faked on the mod side, so zombie reaction stays vanilla.
 - Needs a custom key binding and a click sound.
 
+### D5: Spec v2, a scanned snapshot world (owner, 2026-09-29)
+
+[spec-v2.md](spec-v2.md) supersedes the dashed-outline model of D1.
+- **Look.** Echolocation shows the world's **real geometry**, not outlines. Trees, roads, buildings,
+  zombies and vehicles must stay recognizable, drawn in a dark monochrome style with light scan lines.
+- **Pulse.** A click emits concentric rings that propagate from the player and dissipate.
+- **Snapshot.** Each scan is frozen: what moved afterwards is not updated, while the world itself keeps
+  running.
+- **New systems:**
+  - the Echolocation skill (range, XP; automatic mode with a strong XP penalty; configurable key and
+    settings);
+  - recognized versus unknown sounds;
+  - persistent spatial memory of structures and routes, which never holds small loot;
+  - map and minimap disabled;
+  - blind books, audiobooks and shared learning;
+  - a rare serum (blindness to Short Sighted);
+  - multiplayer surgery (to normal sight).
+- D2 (active click, zombies hear it) and D4 (nothing visible but your own body outside a scan) still hold.
+- The technique for the scanned look is being chosen by the rendering spike (testing.md S0). The
+  assessment is in [v2-assessment.md](v2-assessment.md).
+
 ### D4: Only your own character is visible (owner, 2026-09-29)
 
 > Не має бути жодної видимої області, окрім перса. Все темне; перешкоди чи речі обрисовуються білими

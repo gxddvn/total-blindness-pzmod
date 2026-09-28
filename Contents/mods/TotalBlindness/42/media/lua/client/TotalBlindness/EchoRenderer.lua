@@ -19,6 +19,13 @@ EchoRenderer.stats = { echoes = 0, dashes = 0 }
 
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
+local suspended = false
+
+---Stops drawing echoes while an experiment owns the picture.
+---@param on boolean
+function EchoRenderer.setSuspended(on)
+    suspended = on
+end
 
 -- SpriteRenderer.renderline has no vanilla Lua caller, so its signature is known only from the JavaDocs.
 -- If it throws, drawing falls back to renderPoly quads (same JavaDocs source, different code path).
@@ -212,7 +219,7 @@ end
 ---OnPreUIDraw. On a failure it tries the next line mode; when none is left it logs once and switches echo
 ---drawing off instead of erroring every frame.
 function EchoRenderer.render()
-    if failed then
+    if failed or suspended then
         return
     end
     local ok, err = pcall(renderAll)

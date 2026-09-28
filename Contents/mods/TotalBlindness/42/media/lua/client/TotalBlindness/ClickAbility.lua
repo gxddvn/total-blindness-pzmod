@@ -49,6 +49,11 @@ function ClickAbility.click(player, now)
         .. tostring(radius))
 end
 
+---@return integer the key currently bound to the click
+function ClickAbility.getKey()
+    return keyOption:getValue()
+end
+
 ---OnKeyPressed: the keyboard belongs to player 0.
 ---@param key integer
 function ClickAbility.onKeyPressed(key)

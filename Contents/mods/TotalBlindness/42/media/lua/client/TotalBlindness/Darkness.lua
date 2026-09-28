@@ -65,6 +65,13 @@ function Darkness.isActive(playerIndex)
 end
 
 local failed = false
+local suspended = false
+
+---Stops drawing the black canvas while something else (the shader experiment) darkens the world.
+---@param on boolean
+function Darkness.setSuspended(on)
+    suspended = on
+end
 
 -- SpriteRenderer.renderRect has no live vanilla Lua caller; if it throws, fall back to a renderPoly quad.
 local FILL_MODES = { "renderRect", "renderPoly" }
@@ -92,7 +99,7 @@ end
 ---OnPreUIDraw: black over each blind player's viewport. Forgets players that no longer exist, such as
 ---after quitting to the main menu. A failure is logged once instead of erroring every frame.
 function Darkness.render()
-    if failed then
+    if failed or suspended then
         return
     end
     local ok, err = pcall(fill)

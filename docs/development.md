@@ -55,6 +55,7 @@ python3 tools/validate.py                        # structure, metadata, real Lua
 python3 -m unittest discover -s tests            # Python tests + Lua unit tests (in Docker)
 python3 tools/gen_images.py                      # regenerate poster, preview and trait icon
 python3 tools/gen_sounds.py                      # regenerate the click sound
+python3 tools/check_shaders.py                   # compile mod shaders (GLSL 330 + macOS 1.20) and check vanilla drift
 ```
 
 - **`validate.py`** always runs a structural check: blocks, brackets, strings, non-5.1 syntax and banned
@@ -65,6 +66,10 @@ python3 tools/gen_sounds.py                      # regenerate the click sound
   `docker run --rm -v "$PWD":/repo -w /repo total-blindness-lua:latest lua5.1 tests/lua/run.lua`.
   Only pure logic is unit-tested. Anything touching the game is verified against the installed game files
   and in-game.
+- **`check_shaders.py`** compiles every mod shader with glslang twice: as written, and as the game converts
+  it for macOS OpenGL 2.1. It also checks that a modded vanilla shader still matches the installed game's
+  file outside the mod's marked block, so a game update that changes `screen.frag` is noticed. Run it after
+  every game update.
 - Passing all of this proves nothing about in-game behaviour.
 
 ## Reference sources for the game API

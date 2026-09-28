@@ -91,6 +91,31 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 **Expected** in `console.txt`: `darkness on for player 0` and `avatar on for player 0` in blind games, and
 none in the game without the trait.
 
+### S0: rendering spike for spec v2 (about 10 minutes, run this first)
+
+Answers which technique the v2 "scanned world" is built on ([v2-assessment.md](v2-assessment.md) §3, §6).
+It needs **Solo**, `-debug` and a character **with** Total Blindness. The keys work only in debug mode.
+
+1. **F7 (shader scan mode).** The screen stays black and your character is visible. Now press **K** near
+   buildings, trees, a road, and zombies if possible. Each K sends a wave from you. Inside it the world
+   should appear **dark, with white horizontal scan lines and bright edges**, then fade after about 3 s.
+   - Seeing **normal colours inside a clear circle** instead means the mod's shader did not load, which is
+     an important result.
+   - *Screenshots: one mid-wave, one at full reveal near trees or a house.*
+2. **F9 (hide live zombies), with F7 still on.** Press K near zombies again. Do the zombies still appear in
+   the scan? *Screenshot.* Press F9 again to switch it off.
+3. **F7** again switches shader mode off, back to the black canvas. Then press **F8 (tile snapshot)**.
+   Floors, walls, furniture and trees within 6 tiles should appear in their real look for 5 s and fade,
+   without following anything that moves. *Screenshot.*
+4. Say "done". Don't relaunch the game before `console.txt` has been read: the log says what each
+   experiment did, how many sprites were drawn, and how fast.
+
+**Answers needed:**
+- (1) Did the scanned look appear, and are trees, roads, walls and zombies recognizable?
+- (2) Were zombies hidden?
+- (3) Did the tile snapshot draw correctly?
+- Rough FPS during each.
+
 ### TF: full test (phases 3–12)
 
 One session covers everything built so far. Use **Solo** with `-debug`, and allow about 20 minutes.

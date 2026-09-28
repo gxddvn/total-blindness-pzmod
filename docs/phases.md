@@ -28,6 +28,24 @@ and the geometry reveal forward and move passive sound markers after them. The c
 
 After 12: balance, optimization, release (spec §38 items 14–17).
 
+## Spec v2 (2026-09-29)
+
+[spec-v2.md](spec-v2.md) replaces the dashed-outline echo (phases 7, 8 and 12) with a scanned snapshot
+world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
+
+| # | Stage (spec §78 order) | Status |
+|---|---|---|
+| V0 | Rendering spike: shader scan (R1), tile snapshot (R2), hiding live zombies ([testing.md S0](testing.md#s0-rendering-spike-for-spec-v2-about-10-minutes-run-this-first)) | IN PROGRESS |
+| V1 | Echolocation controller, snapshot and pulse on the chosen technique; retire the dashed renderer | TODO |
+| V2 | Echolocation skill, range curve, XP, automatic mode and penalty, key and settings | TODO |
+| V3 | Sound events: recognized vs unknown, generic pulsing indicator, click heard by zombies | TODO |
+| V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | TODO |
+| V5 | Map and minimap blocked for blind players | TODO |
+| V6 | Blind books, audiobooks, shared learning | TODO |
+| V7 | Serum: item, two global spawns, treatment to Short Sighted | TODO |
+| V8 | Multiplayer surgery | TODO |
+| V9 | Balance, multiplayer, save/load, performance | TODO |
+
 **Testing mode since 2026-09-29 (owner's decision):** phases 4–12 are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-phases-312)). Until then,
 "IN PROGRESS" means "implemented and statically verified, not yet seen in the game". Static verification
