@@ -1,0 +1,98 @@
+# Phases
+
+Phase tracker (spec §8, §28). Status values: `TODO` · `IN PROGRESS` · `BLOCKED` · `COMPLETE`.
+
+## Sequencing change vs. the master spec
+
+The spec's phases 6–10 build around a **point marker at the sound source**, with geometry deferred to
+"advanced visualization". Owner decisions [D1 and D2](design.md#decisions) make the core echo an
+**active click** that reveals **geometry as dashed outlines**. The phases below therefore bring the click
+and the geometry reveal forward and move passive sound markers after them. The conceptual progression
+(foundation → blindness → events → first echo → richer perception) is preserved.
+
+| # | Phase | Spec ref | Status |
+|---|---|---|---|
+| 0 | Research and technical discovery | Phase 0 | COMPLETE |
+| 1 | Repository and project architecture | Phase 1 | TODO |
+| 2 | Minimal valid mod | Phase 2 | TODO |
+| 3 | Total Blindness trait | Phase 3 | TODO |
+| 4 | Basic visual blindness | Phase 4 | TODO |
+| 5 | Echo event data model | Phase 5 | TODO |
+| 6 | Click ability: key, sound, zombie-audible noise | D2 | TODO |
+| 7 | First echo: click → dashed outlines of walls/doors/windows | Phase 6 + D1 | TODO |
+| 8 | Wave propagation and wall occlusion | Phase 10, §20 | TODO |
+| 9 | Passive sound markers and moving sources | Phases 6–7 | TODO |
+| 10 | Intensity and distance | Phase 8 | TODO |
+| 11 | Sound classification | Phase 9 | TODO |
+| 12 | Advanced visualization (more object types, silhouettes, uncertainty) | Phase 10 | TODO |
+
+After 12: balance, optimization, release (spec §38 items 14–17).
+
+---
+
+## Phase 0 — Research and technical discovery
+
+**Goal:** verify the real B42 modding API before any code. Target version: Build 42.20.2 (assumed from
+the owner's server; not yet confirmed for the mod).
+
+**Acceptance:**
+- `docs/game-api.md` — every API the mod will rely on, with status (verified / B41-only / unverified) and source.
+- `docs/technical-research.md` — answers to spec Phase 0 questions, feasibility of D1/D2, limitations, chosen approaches.
+
+**Result (2026-09-28):** COMPLETE.
+- Files: `docs/game-api.md`, `docs/technical-research.md`, `docs/design.md`, `docs/master-spec.md`, `docs/phases.md`.
+- Method: no game install on the dev machine. APIs were checked against the vanilla B42.20.2 Lua mirror
+  (with `file:line`), PZwiki pages for 42.20, and the unofficial 42.20 JavaDocs.
+- Verdict: no blocker. Main risks are darkness quality (SearchMode) and which sounds Lua can observe (`OnWorldSound`).
+- Limitations: script syntax, save/load and render-from-event are unconfirmed until in-game tests (E1–E4).
+- Next: owner decisions (target version, dev folder, Deaf exclusion) and experiment E1, then Phase 1.
+
+## Phase 1 — Repository and project architecture
+
+**Goal:** directory layout per real B42 requirements; `architecture.md`, `development.md`, `testing.md`,
+`troubleshooting.md`; build/validation scripts skeleton.
+**Acceptance:** structure matches Phase 0 findings; docs describe module boundaries (detection ↔ event ↔ renderer).
+
+## Phase 2 — Minimal valid mod
+
+**Acceptance:** the game lists and enables the mod; it loads into a game with no Lua errors from the mod;
+install/test steps documented.
+
+## Phase 3 — Total Blindness trait
+
+**Acceptance:** negative trait in character creation, gives points (configurable value), selectable,
+game starts with it, detected through one central check (e.g. `BlindnessManager.isActive(player)`),
+survives save/load, no errors for characters without it.
+
+## Phase 4 — Basic visual blindness
+
+**Acceptance:** without trait: normal visuals. With trait: world obscured, player controllable,
+player visible (or a marker for them), UI usable, no significant performance drop.
+
+## Phase 5 — Echo event data model
+
+**Acceptance:** a standard echo event (position, time, intensity, radius, duration, source type, confidence…)
+plus a store with expiry; detection and rendering depend only on this model, not on each other.
+
+## Phase 6 — Click ability (D2)
+
+**Acceptance:** a bindable key; the character plays a click; the click creates a real in-game noise that
+zombies react to; cooldown; emits an echo event at the player's position.
+
+## Phase 7 — First echo (D1)
+
+**Acceptance:** after a click, walls/doors/windows within a radius are drawn as dashed outlines over the
+darkness and fade out. Instant reveal and no occlusion are acceptable at this stage.
+
+## Phase 8 — Wave propagation and occlusion
+
+**Acceptance:** outlines appear as an expanding wave front passes; the wave does not reveal what is behind walls.
+
+## Phase 9 — Passive sound markers and moving sources
+
+**Acceptance:** external sounds (zombies, doors, shots) show a faint, fading marker near their source;
+repeated sounds from a moving zombie read as movement; no persistent tracking.
+
+## Phases 10–12
+
+See spec phases 8–10 and [design.md](design.md). Details are filled in when the phase starts.

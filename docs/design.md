@@ -1,0 +1,70 @@
+# Design
+
+Gameplay intent and design decisions. The original brief is [master-spec.md](master-spec.md); this file
+records decisions and clarifications made after it. Where they conflict, this file wins.
+
+## Core fantasy
+
+The character is completely blind. The world is dark. The player perceives surroundings only through
+sound, rendered as a temporary, imperfect visual echo that fades. Not ESP, not a black-screen challenge
+(spec §1, §36, §37).
+
+## Decisions
+
+### D1 — Echo reveals geometry as dashed outlines (owner, 2026-09-28)
+
+The whole world is dark. Echolocation does not just mark *where a sound came from*; it reveals the
+**obstacles around it** — walls and objects are traced with **dashed / dotted lines**, then fade back to darkness.
+
+Consequences:
+- The core echo visual is world geometry in dashed lines, not a point blip. A marker at the sound source
+  may remain as a secondary cue (assumption, to confirm).
+- Geometry reveal is part of the core loop, not the "advanced visualization" of spec Phase 10. Phase
+  sequencing in `phases.md` must bring it forward (proposal: right after the first echo, spec Phase 6).
+
+### D2 — Echolocation is cast actively with a key; zombies hear it (owner, 2026-09-28)
+
+The player presses a key, the character makes clicking sounds, and that click sends the revealing wave out
+from the player. The click is a **real in-game noise**: zombies can hear it and react.
+
+Consequences:
+- Seeing costs noise. This is the core risk/reward of the trait: you have to reveal yourself to see.
+- Answers the former Q1 (who emits the wave): the player's click is the primary emitter.
+- The click must go through the game's own noise system, the same one zombies use to hear the player,
+  not be faked on the mod side, so zombie reaction stays vanilla.
+- Needs a custom key binding and a click sound.
+
+## Open design questions
+
+Proposed defaults — **not confirmed by the owner yet**.
+
+| # | Question | Proposed default |
+|---|---|---|
+| Q2 | How does the reveal appear? | An expanding wave front: dashed lines appear as the front passes an obstacle, then fade. |
+| Q3 | What gets outlined? | MVP: walls, doors, windows. Later: large objects (furniture, containers, trees, vehicles); zombies/characters as transient silhouettes only at echo time. Floor items: no. |
+| Q4 | Does the wave pass through walls? | No — it stops at the first wall and reveals only surfaces it reached (spec §20: not X-ray). |
+| Q5 | Do passive sounds reveal anything besides the click? | Loud external sounds (doors, shots, zombie noise) show only a faint marker at the source, with no geometry. Own footsteps show nothing. Geometry comes from the click only. |
+| Q6 | Is the click limited? | A short cooldown (~1–2 s) against spamming. Tuned in playtests. |
+| Q7 | One click strength or several? | One click in the MVP. Later maybe tap = quiet/short radius, hold = loud/long radius, which also attracts zombies from further away. |
+
+## Technical implications for Phase 0
+
+Hypotheses to verify, **not** facts about the API:
+- Lua can read per-tile geometry (walls, doors, windows, objects) around a point.
+- Lua can project isometric world coordinates to screen coordinates.
+- Lua has a line/primitive drawing path in screen space, rendered above the darkness layer.
+- The chosen darkness method does not also hide the echo overlay or the player sprite.
+- A mod can register its own key binding (and it shows up in the game's key settings).
+- A mod can play a custom sound on the player character.
+- A mod can emit a world noise at a position and radius that zombies actually react to.
+
+Candidate render approaches (to evaluate in Phase 0):
+- **Custom overlay** — build edges from tile data, project to screen, draw dashed lines ourselves. Full
+  control over style and fading; shapes are approximate (wall planes, tile boxes).
+- **Engine object outlines** — reuse any built-in object outline/highlight on real objects. True
+  silhouettes, but limited style and dependent on how darkness is implemented.
+
+## Open questions
+
+- Q2–Q7 above.
+- Should the source-position marker stay alongside the geometry reveal?
