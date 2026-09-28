@@ -265,9 +265,37 @@ def check_files():
                 report("WARN", f"{rel(path)}: since 42.15 the language code is not part of the file name")
 
 
+DOCKER_IMAGE = "total-blindness-lua:latest"  # built from tools/lua/Dockerfile
+
+
+def lua_parse_errors(paths):
+    """Parse Lua files with a real Lua 5.1 compiler: local luac, else the Docker image.
+
+    Returns (tool name, list of error lines), or (None, []) when no compiler is available.
+    """
+    if not paths:
+        return None, []
+    luac = shutil.which("luac5.1") or shutil.which("luac")
+    relative = [rel(p) for p in paths]
+    if luac:
+        command, tool = [luac, "-p"], Path(luac).name
+    else:
+        docker = shutil.which("docker")
+        if not docker or subprocess.run([docker, "image", "inspect", DOCKER_IMAGE],
+                                        capture_output=True).returncode != 0:
+            return None, []
+        command = [docker, "run", "--rm", "-v", f"{ROOT}:/repo", "-w", "/repo", DOCKER_IMAGE, "luac5.1", "-p"]
+        tool = f"luac5.1 in Docker ({DOCKER_IMAGE})"
+    errors = []
+    for path in relative:  # one file per call, so every broken file is reported
+        proc = subprocess.run(command + [path], capture_output=True, text=True, cwd=ROOT)
+        if proc.returncode != 0:
+            errors.append(proc.stderr.strip() or proc.stdout.strip())
+    return tool, errors
+
+
 def check_lua():
     lua_files = sorted(MOD_DIR.rglob("*.lua"))
-    luac = shutil.which("luac5.1") or shutil.which("luac")
     for path in lua_files:
         src = path.read_text(encoding="utf-8")
         errors, names = check_lua_source(src)
@@ -276,11 +304,10 @@ def check_lua():
         for name, line in names:
             if name in BANNED_LUA_NAMES:
                 report("FAIL", f"{rel(path)}:{line}: '{name}': {BANNED_LUA_NAMES[name]}")
-        if luac:
-            proc = subprocess.run([luac, "-p", str(path)], capture_output=True, text=True)
-            if proc.returncode != 0:
-                report("FAIL", f"{rel(path)}: luac: {proc.stderr.strip()}")
-    parser = f"structural check + {Path(luac).name}" if luac else "structural check only (no luac on PATH)"
+    tool, parse_errors = lua_parse_errors(lua_files)
+    for message in parse_errors:
+        report("FAIL", message)
+    parser = f"structural check + {tool}" if tool else "structural check only (no luac or Docker image)"
     report("OK", f"Lua: {len(lua_files)} file(s), {parser}")
 
 
@@ -350,6 +377,29 @@ def check_traits(version_dir):
     report("OK", f"traits: {len(definitions)} defined, {len(registered)} registered")
 
 
+def check_references(version_dir):
+    """Files named in scripts exist; our getText keys exist in the English translations."""
+    media = version_dir / "media"
+    scripts = media / "scripts"
+    for script in sorted(scripts.rglob("*.txt")) if scripts.is_dir() else []:
+        text = strip_script_comments(script.read_text(encoding="utf-8"))
+        for ref in re.findall(r"file\s*=\s*(media/[^,\s]+)", text):
+            if not (version_dir / ref).is_file() and not (MOD_DIR / "common" / ref).is_file():
+                report("FAIL", f"{rel(script)}: '{ref}' does not exist in 42/ or common/")
+    keys = {}
+    translate = media / "lua" / "shared" / "Translate" / "EN"
+    for path in sorted(translate.glob("*.json")) if translate.is_dir() else []:
+        try:
+            keys.update(json.loads(path.read_text(encoding="utf-8")))
+        except ValueError:
+            pass  # reported by check_files
+    for lua_file in sorted((media / "lua").rglob("*.lua")) if (media / "lua").is_dir() else []:
+        for line_no, line in enumerate(lua_file.read_text(encoding="utf-8").splitlines(), 1):
+            for key in re.findall(r'getText\(\s*"(UI_TotalBlindness[^"]*|UI_trait_totalblindness[^"]*)"', line):
+                if key not in keys:
+                    report("FAIL", f"{rel(lua_file)}:{line_no}: translation key '{key}' is missing from Translate/EN")
+
+
 def check_phases():
     path = ROOT / "docs" / "phases.md"
     if not path.is_file():
@@ -366,6 +416,7 @@ def main():
     for version_dir in version_dirs:
         check_mod_info(version_dir)
         check_traits(version_dir)
+        check_references(version_dir)
     if MOD_DIR.is_dir():
         check_files()
         check_lua()
