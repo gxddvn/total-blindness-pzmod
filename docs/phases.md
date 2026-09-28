@@ -17,16 +17,22 @@ and the geometry reveal forward and move passive sound markers after them. The c
 | 2 | Minimal valid mod | Phase 2 | COMPLETE |
 | 3 | Total Blindness trait | Phase 3 | IN PROGRESS |
 | 4 | Basic visual blindness | Phase 4 | IN PROGRESS |
-| 5 | Echo event data model | Phase 5 | TODO |
-| 6 | Click ability: key, sound, zombie-audible noise | D2 | TODO |
-| 7 | First echo: click → dashed outlines of walls/doors/windows | Phase 6 + D1 | TODO |
-| 8 | Wave propagation and wall occlusion | Phase 10, §20 | TODO |
-| 9 | Passive sound markers and moving sources | Phases 6–7 | TODO |
-| 10 | Intensity and distance | Phase 8 | TODO |
-| 11 | Sound classification | Phase 9 | TODO |
-| 12 | Advanced visualization (more object types, silhouettes, uncertainty) | Phase 10 | TODO |
+| 5 | Echo event data model | Phase 5 | IN PROGRESS |
+| 6 | Click ability: key, sound, zombie-audible noise | D2 | IN PROGRESS |
+| 7 | First echo: click → dashed outlines of walls/doors/windows | Phase 6 + D1 | IN PROGRESS |
+| 8 | Wave propagation and wall occlusion | Phase 10, §20 | IN PROGRESS |
+| 9 | Passive sound markers and moving sources | Phases 6–7 | IN PROGRESS |
+| 10 | Intensity and distance | Phase 8 | IN PROGRESS |
+| 11 | Sound classification | Phase 9 | IN PROGRESS |
+| 12 | Advanced visualization (more object types, silhouettes, uncertainty) | Phase 10 | IN PROGRESS |
 
 After 12: balance, optimization, release (spec §38 items 14–17).
+
+**Testing mode since 2026-09-29 (owner's decision):** phases 4–12 are implemented back to back and tested
+in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-phases-312)). Until then,
+"IN PROGRESS" means "implemented and statically verified, not yet seen in the game". Static verification
+covers the real Lua 5.1 parser, 21 unit tests of the pure logic, every game API checked against the
+installed 42.21 files, and an independent code review.
 
 ---
 
@@ -136,30 +142,83 @@ around the player and also darkens the character. See design D4.
 - Known simplifications: the avatar only mirrors idle, walk and run, not attacks, sitting or other actions.
   In a vehicle it still stands.
 
-## Phase 5 — Echo event data model
+## Phase 5: Echo event data model
 
-**Acceptance:** a standard echo event (position, time, intensity, radius, duration, source type, confidence…)
-plus a store with expiry; detection and rendering depend only on this model, not on each other.
+**Implemented (2026-09-29):**
+- `shared/TotalBlindness/EchoEvent.lua`: the standard record. Fields: kind (`click`/`sound`), position, time,
+  intensity, radius, duration, source type, confidence, shapes, expiry. It also has the shared fade curve.
+- `client/TotalBlindness/EchoStore.lua`: active echoes per player with one list per kind, so a burst of
+  sounds cannot evict a click's geometry. It drops the oldest entries when full and prunes by expiry.
+- Detection and drawing meet only through these two modules (architecture rule 2). Unit tests:
+  `tests/lua/test_echo_store.lua`.
 
-## Phase 6 — Click ability (D2)
+## Phase 6: Click ability (D2)
 
-**Acceptance:** a bindable key; the character plays a click; the click creates a real in-game noise that
-zombies react to; cooldown; emits an echo event at the player's position.
+**Implemented (2026-09-29):** `client/TotalBlindness/ClickAbility.lua`.
+- Key **K** by default, bindable in the game's mod options. K is unused by vanilla bindings.
+- Cooldown is 1.2 s, and only a living blind player can click.
+- The click plays `TotalBlindness_Click`, a generated double tongue click (`tools/gen_sounds.py`, sound
+  script `TotalBlindness_Sounds.txt`).
+- It makes a world noise with `addSound(player, x, y, z, 8, 8)` that zombies within 8 tiles hear and follow.
+- It then runs the geometry scan and stores a click echo.
 
-## Phase 7 — First echo (D1)
+## Phase 7: First echo (D1, D4)
 
-**Acceptance:** after a click, walls/doors/windows within a radius are drawn as dashed outlines over the
-darkness and fade out. Instant reveal and no occlusion are acceptable at this stage.
+**Implemented (2026-09-29):** `client/TotalBlindness/GeometryScanner.lua` and `EchoRenderer.lua`.
+- White dashed outlines on the black canvas: walls as rectangles, doors with an opening, windows with a
+  pane, low fences as short rectangles.
+- Edges are classified with the owner square's `DoorWall`/`Window` flags plus `isWallTo`, `isWindowTo`,
+  `isHoppableTo` and `isBlockedTo`, as vanilla does.
+- `Projection.lua` computes the affine iso projection from 8 probe calls per frame. `Dashes.lua` splits
+  lines into dashes. A per-frame dash budget of 3000 drops the farthest outlines first.
 
-## Phase 8 — Wave propagation and occlusion
+## Phase 8: Wave propagation and occlusion
 
-**Acceptance:** outlines appear as an expanding wave front passes; the wave does not reveal what is behind walls.
+**Implemented (2026-09-29):**
+- The scan is a flood fill from the player's square within the echo radius (12 tiles, scaled by hearing
+  traits). It never passes walls, closed doors or windows, so nothing behind them is revealed. Open doors
+  and low fences let it through.
+- Each shape appears when the wave front reaches it (18 tiles/s), then fades over 2.6 s. Shapes are dimmer
+  towards the edge of the radius. The radius is never drawn.
 
-## Phase 9 — Passive sound markers and moving sources
+## Phase 9: Passive sound markers and moving sources
 
-**Acceptance:** external sounds (zombies, doors, shots) show a faint, fading marker near their source;
-repeated sounds from a moving zombie read as movement; no persistent tracking.
+**Implemented (2026-09-29):** `client/TotalBlindness/Hearing.lua`.
+- World noises from `Events.OnWorldSound`, such as doors, shots and glass, show a faint widening ring near
+  their source. The player's own noises are ignored.
+- Zombies are polled every 0.4 s within 14 tiles, and a zombie is "heard" by chance:
+  - attacking: 80%;
+  - approaching: 35%;
+  - walking within 5 tiles: 10%;
+  - idle: 2%.
+  One zombie is heard at most every 1.3 s.
+- A moving zombie therefore shows up as a trail of separate fading rings, never as a tracked marker.
+- Approximation: Lua has no event for zombie voices or steps (technical-research.md).
 
-## Phases 10–12
+## Phase 10: Intensity and distance
 
-See spec phases 8–10 and [design.md](design.md). Details are filled in when the phase starts.
+**Implemented (2026-09-29):**
+- Perceived intensity is loudness × (1 − distance / reach). Reach is scaled by Keen Hearing (×1.25) and
+  Hard of Hearing (×0.7).
+- Sounds below 8% intensity are dropped.
+- Intensity sets a marker's brightness and size. Click outlines dim with distance.
+
+## Phase 11: Sound classification
+
+**Implemented (2026-09-29):**
+- The source type comes from the noise's source object: zombie, player, vehicle, object or unknown.
+- The only visible difference so far is deliberately subtle: a zombie's ring has a short vertical tick
+  (`Config.hearing.showSourceHints`). Per spec §9, differences stay minimal until playtests say otherwise.
+
+## Phase 12: Advanced visualization
+
+**Implemented (2026-09-29):**
+- A click also outlines what stands on reached squares:
+  - furniture and solid objects as boxes;
+  - trees as a trunk and a canopy ring;
+  - vehicles as blocky boxes per square;
+  - zombies as brief standing silhouettes.
+- Position uncertainty: faint or far sounds are drawn with random position error (up to 1.5 tiles) and a
+  larger ring.
+- `DebugOverlay.lua` shows echo and dash counts and the last scan's shapes and time in `-debug`.
+

@@ -57,9 +57,11 @@ Consequences:
   convention rather than enforcement.
 - The description admits it is a prototype, so it does not promise effects that are not implemented (spec §7).
 
-## Open design questions
+## Design choices taken by default
 
-Proposed defaults — **not confirmed by the owner yet**.
+The owner asked to build all phases before testing (2026-09-29). The proposed defaults below are therefore
+implemented as they stand; the values live in `Config.lua`. They are **not confirmed by the owner yet**
+and are expected to change after the first playtest.
 
 | # | Question | Proposed default |
 |---|---|---|
@@ -89,5 +91,7 @@ Candidate render approaches (to evaluate in Phase 0):
 
 ## Open questions
 
-- Q2–Q7 above.
-- Should the source-position marker stay alongside the geometry reveal?
+- Q2–Q7 above: confirm or change after the first playtest.
+- Is the zombie hint (a short tick on sound rings) too much information?
+- Should foraging stay disabled for blind characters? Its item icons would show through the darkness.
+- Maps and the minimap are still readable. Should a blind character be able to use them?

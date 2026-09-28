@@ -50,14 +50,22 @@ Restart the game completely after pulling; don't rely on "Reset Lua". Then follo
 ## Checks on the Mac
 
 ```bash
-python3 tools/validate.py            # structure, metadata, Lua structure, trait id consistency
-python3 -m unittest discover -s tests
-python3 tools/gen_images.py          # regenerate poster, preview and trait icon
+docker build -t total-blindness-lua tools/lua   # once: Lua 5.1 toolchain image (≈14 MB, nothing on the host)
+python3 tools/validate.py                        # structure, metadata, real Lua parse, ids, references
+python3 -m unittest discover -s tests            # Python tests + Lua unit tests (in Docker)
+python3 tools/gen_images.py                      # regenerate poster, preview and trait icon
+python3 tools/gen_sounds.py                      # regenerate the click sound
 ```
 
-`validate.py` has no dependencies. It does a real `luac -p` parse only if `luac` is on PATH; otherwise it does
-a structural check (blocks, brackets, strings, non-5.1 syntax, banned Build 41 APIs). Passing it proves
-nothing about in-game behaviour.
+- **`validate.py`** always runs a structural check: blocks, brackets, strings, non-5.1 syntax and banned
+  Build 41 APIs. When `luac` is on PATH or the Docker image exists, it also parses every Lua file with
+  real Lua 5.1 `luac -p`. Kahlua, the game's VM, follows Lua 5.1 syntax.
+- **Lua unit tests** live in `tests/lua/`. They load mod modules with the game's require paths and stub
+  game globals. To run them directly:
+  `docker run --rm -v "$PWD":/repo -w /repo total-blindness-lua:latest lua5.1 tests/lua/run.lua`.
+  Only pure logic is unit-tested. Anything touching the game is verified against the installed game files
+  and in-game.
+- Passing all of this proves nothing about in-game behaviour.
 
 ## Reference sources for the game API
 

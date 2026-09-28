@@ -48,27 +48,27 @@ Status: ✅ exists · ⏳ planned (phase).
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
 | `Darkness` | client | Black "blank canvas" over each blind player's viewport (`OnPreUIDraw`); keeps foraging search mode off | ✅ Phase 4 |
 | `PlayerAvatar` | client | The player's own character drawn over the darkness as an isometric `ISUI3DModel` that follows position, zoom, direction and movement | ✅ Phase 4 |
-| `EchoEvent` | shared | The standard echo record: position, time, intensity, radius, source type, confidence | ⏳ 5 |
-| `EchoStore` | client | Active echoes per player, expiry, caps | ⏳ 5 |
-| `ClickAbility` | client | Key → cooldown → click sound → zombie-audible noise → echo event | ⏳ 6 |
-| `GeometryScanner` | client | Walls, doors and windows around a point; occlusion raycast; returns segments | ⏳ 7–8 |
-| `EchoRenderer` | client | Draws dashed segments and markers from `EchoStore`, with fading | ⏳ 7 |
-| `WorldSoundListener` | client | Turns observable world sounds into echo events | ⏳ 9 |
-| `DebugOverlay` | client | Optional on-screen numbers (spec §15) | ⏳ when needed |
+| `EchoEvent` | shared | The standard echo record: kind, position, time, intensity, radius, duration, source type, confidence, shapes; the fade curve | ✅ Phase 5 |
+| `EchoStore` | client | Active echoes per player, one list per kind (clicks cannot be evicted by sounds), caps, expiry | ✅ Phase 5 |
+| `ClickAbility` | client | Key K (mod options) → cooldown → click sound → zombie-audible noise → scan → click echo | ✅ Phase 6 |
+| `GeometryScanner` | client | Flood fill from the player within the echo radius that stops at walls/closed doors/windows; returns shapes (edges, objects, trees, vehicles, zombies) sorted by distance; game access via a grid adapter | ✅ Phases 7–8, 12 |
+| `Projection` | client | Affine iso projection per frame from 8 probe calls | ✅ Phase 7 |
+| `Dashes` | client | Splits screen lines into dashes (pure) | ✅ Phase 7 |
+| `EchoRenderer` | client | White dashed outlines appearing with the wave front and fading; sound rings; per-frame dash budget; guarded by pcall | ✅ Phases 7–12 |
+| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → sound echoes with distance, intensity and position error | ✅ Phases 9–11 |
+| `DebugOverlay` | client | On-screen echo/dash counts and last scan in `-debug` (spec §15) | ✅ Phase 12 |
 | `ClickNoiseServer` | server | Multiplayer relay of the click noise | ⏳ MP, later |
 
 ## Data flow
 
 ```
- key press ──▶ ClickAbility ──┐
-                              ├──▶ EchoEvent ──▶ EchoStore ──▶ EchoRenderer ──▶ screen
- world sound ─▶ WorldSoundListener ┘                   ▲
-                                                       │ segments (computed once per echo)
-                                  GeometryScanner ─────┘
+ key K ──▶ ClickAbility ──▶ GeometryScanner (flood fill, once per click) ──┐
+                                                                           ├─▶ EchoEvent ─▶ EchoStore ─▶ EchoRenderer ─▶ screen
+ OnWorldSound, nearby zombies (polled) ──▶ Hearing ────────────────────────┘
 
  BlindnessManager.isActive(player) gates every step for every player.
- Screen stack for a blind player: world (hidden) → Darkness (black, OnPreUIDraw) → echo outlines →
- PlayerAvatar (UI model) → the rest of the UI.
+ Screen stack for a blind player (OnPreUIDraw, then UI):
+   world (hidden) → Darkness (black) → EchoRenderer (white dashes) → DebugOverlay → PlayerAvatar (UI model) → UI
 ```
 
 ## Rules

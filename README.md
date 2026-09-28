@@ -4,8 +4,18 @@ A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes d
 perceives it only through echolocation. At the press of a key the character clicks, and a wave reveals
 nearby walls and obstacles as dashed outlines that fade. The click is a real noise, so zombies hear it.
 
-> **Status: early prototype.** The trait can be selected, but blindness and echolocation are not implemented
-> yet. See the [roadmap](docs/phases.md).
+> **Status: prototype, awaiting its first full playtest.** All planned phases (trait, darkness, click
+> echolocation, passive hearing) are implemented and statically verified. See the [roadmap](docs/phases.md).
+
+## How it plays
+
+- Take **Total Blindness** (negative, +12 points; incompatible with Deaf). The world is black and only your
+  own character is visible.
+- Press **K** (rebindable in mod options) to click your tongue. White dashed outlines of walls, doors,
+  windows, furniture, trees, cars and zombies spread out from you and fade. Walls block the echo, and
+  zombies hear the click.
+- Between clicks, sounds around you appear as faint rings: doors, shots, glass, and zombies moving,
+  approaching or attacking.
 
 ## Install (development build)
 

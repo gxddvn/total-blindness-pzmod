@@ -54,4 +54,9 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: require() did not return module tables` | The game's `require` does not return module values, so the module pattern is wrong | Send the log. The module layout needs to change (architecture.md → Module loading). |
 | `WARN: module files ran more than once` | The game executes module files both on auto-load and on `require` | Send the log. Harmless now; it matters once modules keep state. |
 | `ERROR: trait 'totalblindness:totalblindness' is not registered` | `CharacterTrait.get` found no trait: `media/registries.lua` did not run or failed | Send the log, including lines around `registries`. |
-| `darkness on for player N` / `darkness off for player N` | The SearchMode overlay was taken over or released for that player | Informational. |
+| `darkness on for player N` / `darkness off for player N` | The black canvas was switched on or off for that player | Informational. |
+| `avatar on for player N` / `avatar off for player N` | The character model over the darkness was created or removed | Informational. |
+| `ERROR: darkness drawing failed and is switched off: …` | Drawing the black canvas threw (e.g. a renderer API mismatch). The world stays visible for the session | Send the log line. |
+| `ERROR: echo drawing failed and is switched off: …` | Drawing echo lines threw. Darkness keeps working; outlines are gone for the session | Send the log line. |
+| `WARN: Events.OnWorldSound is not available` | This game version has no world-sound event; passive world-sound rings are off, zombie hearing still works | Send the log line. |
+| `avatar calibration: …` | Output of the debug calibration keys | Send the last one. |

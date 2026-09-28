@@ -214,7 +214,7 @@ This is the closest vanilla analogue to our click.
 - `character:playSoundLocal("Name")` plays for the local player only (15 call sites, e.g. `ISUI/Maps/ISMap.lua:210`).
 - Playing a sound and attracting zombies look like **separate** mechanisms: vanilla build actions call both
   `playSound` and `addSound`. For the click we call both explicitly.
-- Custom sound definition in a script `[B41]`, not yet confirmed for B42:
+- Custom sound definition in a script, confirmed for 42.21 in §7:
   `sound TB_Click { category = Player, clip { file = media/sound/tb_click.ogg, distanceMax = 10, } }`.
   `distanceMax` is how far players hear it, not how far zombies hear it.
 
@@ -353,7 +353,58 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   vanilla Lua users, so treat them as `[unverified]`. A grid raycast built on `isWallTo` / `isBlockedTo` is the fallback.
 - Square access: `getCell():getGridSquare(x, y, z)` `[B41]`. Standard, but not re-checked here.
 
-## 7. Prior art (all Build 41, implementation not inspected)
+## 7. Echolocation (Phases 5–12)
+
+Everything below was checked against the installed 42.21 files (`[install]`, with a `file:line` example)
+unless tagged otherwise.
+
+**Timing and chance**
+- `getTimestampMs()`, 79 uses (`server/ISObjectClickHandler.lua:352`).
+- `ZombRandFloat(min, max)`, 70 uses (`server/Foraging/forageServer.lua:98`). `math.random` has no vanilla
+  use, so the mod avoids it.
+
+**Entities**
+- `instanceof(obj, "IsoZombie")` and `obj:isDead()`: 854 and 54 uses.
+- `getCell():getObjectList()` (38 uses) enumerates moving objects. `getZombieList()` has **0** Lua uses and
+  is not used.
+- `square:getMovingObjects()`, 33 uses (`server/FireFighting/ISExtinguishCursor.lua:223`).
+- `character:isAttacking()` (`shared/Items/OnBreak.lua:62`). `zombie:getTarget()` and `isMoving()` have
+  **0** Lua uses, so zombie movement is derived from positions between polls.
+
+**Square geometry**
+- `square:isBlockedTo(sq)` (`shared/Foraging/ISForageAction.lua:7`). The 42.20 JavaDocs summary does not list
+  it, but vanilla 42.21 calls it 9 times.
+- `isWallTo(sq)`, `isWindowTo(sq)` (`server/BuildingObjects/ISPlace3DItemCursor.lua:86`), `isHoppableTo(sq)`
+  (`server/Traps/STrapGlobalObject.lua:568`).
+- Edge flags live on the owner square: `has("WallN")` / `has("WallW")`, `has("DoorWallN")` /
+  `has("DoorWallW")` (`shared/Util/AdjacentFreeTileFinder.lua:9`), and `has("WindowN")`. `has(IsoFlagType.collideN)`
+  also exists.
+- `isSolid()` and `isSolidTrans()` (`server/BuildRecipeCode/buildRecipeCode.lua:205`), `HasTree()`
+  (`server/Foraging/forageServer.lua:276`), `getVehicleContainer()` (`client/DebugUIs/AdminContextMenu.lua:62`).
+- `getDoorTo` and `getWindowTo` have 0 Lua uses. `isDoorTo` exists in the JavaDocs only. None of them is used.
+
+**Drawing**
+- `SpriteRenderer.renderline(Texture, int x1, int y1, int x2, int y2, float r, float g, float b, float a[, float thickness])`
+  `[javadoc]`: one overload per argument count, so Kahlua cannot pick the wrong one. It is called with a
+  `nil` texture, as `ISUIElement:drawLine2` passes `nil` to `DrawTexture`.
+- `getTextManager():DrawString(UIFont.Small, x, y, text, r, g, b, a)`
+  (`client/erosion/debug/DebugDemoTime.lua:183`).
+
+**Input and options**
+- `PZAPI.ModOptions:create(id, name)` (`client/PZAPI/ModOptions.lua:247`).
+- `options:addKeyBind(id, name, key, tooltip)` (`:182`) returns an option with `getValue()`. Values are saved
+  to `Zomboid/ModOptions.ini`.
+- Vanilla default bindings (`shared/keyBinding.lua`) use every letter except **K**, plus digits 1–8, `]`,
+  `-`, `=` and `` ` ``. The mod uses K for the click, and 9 / 0 / ; / ' / , / . for debug calibration.
+
+**Sound**
+- Script format (`scripts/generated/sounds/zombies/sounds_zombie_voice_tutorial.txt`):
+  `sound Name { category = X, clip { file = media/sound/name.wav, distanceMax = N, } }`.
+- Vanilla `media/sound` holds 401 WAV and 211 OGG files. Most WAVs are mono, 16-bit, 44.1 kHz; the mod's
+  click uses the same format.
+- `player:getEmitter():playSound(name)` plays it (40 vanilla uses). `addSound(...)` makes the zombie noise.
+
+## 8. Prior art (all Build 41, implementation not inspected)
 
 - [Murdock Blind Trait](https://steamcommunity.com/sharedfiles/filedetails/?id=2908975227): echolocation from sounds.
 - [Immersive Blind Trait](https://steamcommunity.com/sharedfiles/filedetails/?id=3121062639): yelling or whispering briefly lights the world.

@@ -91,6 +91,59 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 **Expected** in `console.txt`: `darkness on for player 0` and `avatar on for player 0` in blind games, and
 none in the game without the trait.
 
+### TF: full test (phases 3–12)
+
+One session covers everything built so far. Use **Solo** with `-debug`, and allow about 20 minutes.
+Screenshots go straight into the chat. Don't relaunch the game afterwards before Claude has read
+`console.txt`.
+
+**A. Character creation (Phase 3)**
+1. New Game → Solo. On the traits screen, find **Total Blindness** among the negative traits (crossed-eye
+   icon). Hover over it for the description, and take a screenshot.
+2. Add it: points go **up by 12**.
+3. **Deaf** must disappear from the list. Remove Total Blindness, add Deaf: Total Blindness must disappear.
+   Remove Deaf and add Total Blindness again. Start the game.
+
+**B. Darkness and your character (Phase 4)**
+
+4. Everything is **black** except your character and the UI. The bottom-left corner shows the debug line
+   `Total Blindness echoes … dashes …`.
+5. Walk, run, turn and zoom. The character stays under you, faces your way, and walks or runs. If it is
+   offset or the wrong size, hold **Shift** and use `9`/`0` (size), `;`/`'` (feet), `,`/`.` (model zoom).
+6. Right-click the floor right next to you: the context menu still opens.
+
+**C. Click echolocation (Phases 6–8, 12)**
+
+7. Press **K** indoors. You hear a double click. White dashed outlines spread out from you over about half a
+   second, then fade over 2–3 s: walls, doors (a frame with an opening), windows (a pane), furniture (boxes).
+8. Nothing behind a wall appears. Open a door and click next to it: the wave now reaches the next room.
+9. Go outside and click near trees (trunk and canopy), fences (low rectangles) and cars (blocky boxes).
+10. Press K quickly several times: at most one click every 1.2 s.
+11. Click near a zombie in the open. It shows as a brief dashed standing figure, and it hears the click
+    and comes towards you.
+
+**D. Hearing (Phases 9–11)**
+
+12. Stand still while zombies wander nearby. Faint widening rings appear near them now and then, more
+    often as one approaches. A zombie's ring has a short vertical tick.
+13. Make world noise: slam a door, break a window, fire a gun if you have one. Each makes a ring near its
+    source. Quiet or far sounds are fainter and land less precisely.
+
+**E. Performance and lifecycle**
+
+14. Click in a large building or a dense street. Note the FPS, and the debug line's `dashes` and
+    `last click: … ms`.
+15. Esc → **Save and quit** → load: black again, with the character, and K works.
+16. New game **without** the trait: normal visuals, and K does nothing.
+
+**Send:**
+- screenshots from steps 1, 4, 7, 9 and 12;
+- anything that looked wrong, with the step number;
+- a rough FPS for step 14.
+
+**Expected log lines:** `darkness on`, `avatar on`, `exclusion with base:deaf is mutual`, and in `-debug`
+`DEBUG: click: N shapes in M ms`. There must be no `ERROR` from `[TotalBlindness]`.
+
 ## Experiments
 
 ### E1: SearchMode as the darkness layer (no code needed)

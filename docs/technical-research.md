@@ -107,6 +107,18 @@ The click radius and volume are config values, tuned against the vanilla shout (
 
 E1 needs no code and resolves the biggest risk. Worth doing before Phase 4.
 
+## Approximations in the implementation (2026-09-29)
+
+Where the engine gives Lua no direct signal, the mod approximates it. Each approximation is isolated in
+one module and uses real game state as input.
+
+| What | Why an approximation | How | Where |
+|---|---|---|---|
+| Hearing zombies | Lua gets no event for zombie voices or footsteps. Only `addSound` noises reach `OnWorldSound` | Zombies within range are polled every 0.4 s. Movement and approach are derived from positions between polls; `isAttacking()` is read directly. A chance per activity decides whether one is heard | `Hearing.lua`, `Config.hearing` |
+| Wave propagation | There is no acoustic simulation | A flood fill over the floor grid that stops at blocking edges, with reveal time = distance / speed | `GeometryScanner.lua` |
+| Object shapes | Real silhouettes are not available to Lua drawing | Tile-sized boxes for furniture and vehicles, a trunk and canopy for trees, a standing figure for zombies | `EchoRenderer.lua` |
+| The player's own body | The world renderer cannot show the character alone | A UI 3D model of the player that mirrors idle, walk and run | `PlayerAvatar.lua` |
+
 ## Decisions needed (owner)
 
 1. **Target version: 42.20.2 or 42.21.0?** Steam's stable branch is now 42.21.0. The mod and the game must match
