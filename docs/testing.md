@@ -22,3 +22,21 @@ Mac and are no substitute. Setup: [development.md](development.md#one-time-setup
 ## Tests
 
 Each phase adds its test here.
+
+### T2: the mod loads (Phase 2)
+
+1. Main menu → **Mods**: **Total Blindness** is listed, with a black poster showing dashed walls. Enable it
+   and go back.
+2. Start a new singleplayer game with any character and wait until you can move.
+3. Quit to the main menu and open `console.txt`.
+
+**Expected** in `console.txt`:
+
+```
+[TotalBlindness] v0.1.0 loaded (game 42.x.x)
+[TotalBlindness] player 0 entered the game
+```
+
+**Pass:** both lines are present; there is no `[TotalBlindness] ERROR` or `WARN`; there is no Lua error that
+mentions `TotalBlindness`. The first line may appear more than once, because the game reloads Lua when mods
+are toggled. That is fine.

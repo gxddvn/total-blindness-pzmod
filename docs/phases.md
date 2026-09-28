@@ -14,7 +14,7 @@ and the geometry reveal forward and move passive sound markers after them. The c
 |---|---|---|---|
 | 0 | Research and technical discovery | Phase 0 | COMPLETE |
 | 1 | Repository and project architecture | Phase 1 | COMPLETE |
-| 2 | Minimal valid mod | Phase 2 | TODO |
+| 2 | Minimal valid mod | Phase 2 | IN PROGRESS |
 | 3 | Total Blindness trait | Phase 3 | TODO |
 | 4 | Basic visual blindness | Phase 4 | TODO |
 | 5 | Echo event data model | Phase 5 | TODO |
@@ -69,6 +69,14 @@ the owner's server; not yet confirmed for the mod).
 
 **Acceptance:** the game lists and enables the mod; it loads into a game with no Lua errors from the mod;
 install/test steps documented.
+
+**Implemented (2026-09-28), awaiting in-game test [T2](testing.md#t2-the-mod-loads-phase-2):**
+- `42/mod.info` (`versionMin=42.15`, because the mod needs registries (42.13) and JSON translations (42.15))
+  and `poster.png`.
+- `shared/TotalBlindness/Config.lua`, `Log.lua` (with the loader probe), and `client/TotalBlindness/Main.lua`,
+  which logs at boot and when a player enters the game.
+- The first test also checks two architecture assumptions: `require` returns module tables, and module
+  files are not executed twice.
 
 ## Phase 3 — Total Blindness trait
 
