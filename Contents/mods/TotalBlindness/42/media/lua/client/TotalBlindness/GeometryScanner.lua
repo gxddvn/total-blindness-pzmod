@@ -54,7 +54,18 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     local shapes = {}
     local z = math.floor(oz)
     local sx, sy = math.floor(ox), math.floor(oy)
-    local start = grid.square(sx, sy, z)
+    -- Each square is asked for by up to four neighbours; remember the answers for this scan.
+    local squares = {}
+    local function squareAt(x, y)
+        local key = squareKey(x, y)
+        local square = squares[key]
+        if square == nil then
+            square = grid.square(x, y, z) or false
+            squares[key] = square
+        end
+        return square or nil
+    end
+    local start = squareAt(sx, sy)
     if start == nil then
         return shapes, 0
     end
@@ -78,7 +89,7 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
         head = head + 1
         for side = 1, 4 do
             local nx, ny = x + STEPS[side][1], y + STEPS[side][2]
-            local neighbor = grid.square(nx, ny, z)
+            local neighbor = squareAt(nx, ny)
             local kind, passes = grid.edge(square, neighbor, side)
             if kind ~= nil then
                 local x1, y1, x2, y2 = sideEndpoints(x, y, side)
