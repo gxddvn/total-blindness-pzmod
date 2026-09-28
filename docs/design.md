@@ -34,6 +34,16 @@ Consequences:
   not be faked on the mod side, so zombie reaction stays vanilla.
 - Needs a custom key binding and a click sound.
 
+### D3: Trait defaults for the prototype (taken by default on 2026-09-28; the owner may override)
+
+- **Cost −12** (gives 12 points), equal to Deaf, the largest vanilla negative trait. This is temporary:
+  spec §19 says balance follows playtests of the finished echolocation.
+- **Mutually exclusive with Deaf.** Echolocation depends on hearing, so Blind + Deaf would be unplayable.
+  Hard of Hearing is left open for now (its id is unverified). It could later weaken echolocation instead.
+- **Disabled in multiplayer** until the click noise is relayed to the server (technical-research.md →
+  Multiplayer).
+- The description admits it is a prototype, so it does not promise effects that are not implemented (spec §7).
+
 ## Open design questions
 
 Proposed defaults — **not confirmed by the owner yet**.

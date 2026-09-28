@@ -1,8 +1,9 @@
 ---Client entry point: subscribes to game events and calls into modules. Keeps no logic of its own.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
+local BlindnessManager = require("TotalBlindness/BlindnessManager")
 
-if type(Config) ~= "table" or type(Log) ~= "table" then
+if type(Config) ~= "table" or type(Log) ~= "table" or type(BlindnessManager) ~= "table" then
     print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
     return
 end
@@ -15,10 +16,27 @@ local function onGameBoot()
     end
 end
 
+---@param player IsoPlayer|nil
+---@return string
+local function blindnessState(player)
+    return BlindnessManager.isActive(player) and "ACTIVE" or "inactive"
+end
+
+---Fires for every local player entering the game: new characters and loaded saves.
 ---@param playerIndex integer
-local function onCreatePlayer(playerIndex)
-    Log.info("player " .. tostring(playerIndex) .. " entered the game")
+---@param player IsoPlayer|nil
+local function onCreatePlayer(playerIndex, player)
+    player = player or getSpecificPlayer(playerIndex)
+    Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
+end
+
+---Fires once per newly created character, not on save load.
+---@param player IsoPlayer
+local function onNewGame(player)
+    Log.info("new character for player " .. tostring(player:getPlayerNum()) .. "; Total Blindness "
+        .. blindnessState(player))
 end
 
 Events.OnGameBoot.Add(onGameBoot)
 Events.OnCreatePlayer.Add(onCreatePlayer)
+Events.OnNewGame.Add(onNewGame)

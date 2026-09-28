@@ -15,7 +15,7 @@ and the geometry reveal forward and move passive sound markers after them. The c
 | 0 | Research and technical discovery | Phase 0 | COMPLETE |
 | 1 | Repository and project architecture | Phase 1 | COMPLETE |
 | 2 | Minimal valid mod | Phase 2 | IN PROGRESS |
-| 3 | Total Blindness trait | Phase 3 | TODO |
+| 3 | Total Blindness trait | Phase 3 | IN PROGRESS |
 | 4 | Basic visual blindness | Phase 4 | TODO |
 | 5 | Echo event data model | Phase 5 | TODO |
 | 6 | Click ability: key, sound, zombie-audible noise | D2 | TODO |
@@ -83,6 +83,20 @@ install/test steps documented.
 **Acceptance:** negative trait in character creation, gives points (configurable value), selectable,
 game starts with it, detected through one central check (e.g. `BlindnessManager.isActive(player)`),
 survives save/load, no errors for characters without it.
+
+**Implemented (2026-09-28), awaiting in-game test [T3](testing.md#t3-the-trait-phase-3):**
+- `media/registries.lua` registers `totalblindness:totalblindness`.
+- `media/scripts/TotalBlindness_Traits.txt` sets `Cost = -12`, disables the trait in multiplayer, and makes it
+  exclusive with `base:deaf` (design D3).
+- `Translate/EN/UI.json` holds the name and description. The 18×18 icon comes from `tools/gen_images.py`.
+- `Registries` looks the trait up with `CharacterTrait.get(ResourceLocation.of(id))`, the vanilla pattern.
+- `BlindnessManager.isActive(player)` is the only trait check. `Main` logs the state on `OnCreatePlayer`
+  (new games and loaded saves) and on `OnNewGame`.
+- `tools/validate.py` cross-checks the id across `registries.lua`, the script, Lua string literals, the
+  translations and the icon. It was verified by mutation (positive cost, missing key, id drift, B41 API, missing `end`).
+- Unconfirmed until T3: the exact script syntax, the `base:deaf` id, and when `OnCreatePlayer` fires
+  relative to trait assignment.
+- The balance value is temporary (spec §19).
 
 ## Phase 4 — Basic visual blindness
 

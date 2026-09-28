@@ -39,10 +39,10 @@ Status: ✅ exists · ⏳ planned (phase).
 
 | Module | Side | Owns | Status |
 |---|---|---|---|
-| `media/registries.lua` | game-loaded | Registers the trait id; creates the global `TotalBlindness` | ✅ Phase 3 |
+| `media/registries.lua` | game-loaded | Registers the trait id (`CharacterTrait.register`) | ✅ Phase 3 |
 | `Config` | shared | Every tunable value (radii, timings, debug flags) | ✅ Phase 2 |
 | `Log` | shared | Prefixed logging to `console.txt`; debug output behind a flag | ✅ Phase 2 |
-| `Registries` | shared | Lua access to registered ids, resolved lazily | ✅ Phase 3 |
+| `Registries` | shared | Id constants; looks registered objects up by id (`CharacterTrait.get`) and caches them | ✅ Phase 3 |
 | `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
 | `Darkness` | client | Hides the world for blind players (SearchMode or fallback) | ⏳ 4 |
@@ -87,7 +87,7 @@ Status: ✅ exists · ⏳ planned (phase).
 |---|---|
 | Mod id (`mod.info`) | `TotalBlindness` |
 | Trait id | `totalblindness:totalblindness` |
-| Lua global | `TotalBlindness`. The only global; created by `media/registries.lua` |
+| Lua global | `TotalBlindness`: diagnostics only (the loader probe in `Log`). Module code never relies on globals |
 | `require` paths | `TotalBlindness/<Module>` |
 | Translation keys | `UI_trait_totalblindness`, `UI_trait_totalblindnessDesc` |
 | Trait icon | `media/ui/Traits/trait_totalblindness.png` (18×18) |
@@ -102,6 +102,10 @@ checked at runtime:
 - `Log` counts how many times its file is executed. If the game runs module files twice (once by
   auto-load, once by `require`), `Main` logs a warning at boot. Until that is confirmed not to happen,
   modules keep no important state at file level.
+
+Registered objects such as the trait are looked up by id with `CharacterTrait.get(ResourceLocation.of(id))`,
+as vanilla does, and are not handed over through a global from `registries.lua`. A Lua reload, for example
+after toggling mods in the main menu, therefore cannot leave them dangling.
 
 Assumed load order: `media/registries.lua` → scripts → `lua/shared` → `lua/client` → `lua/server`.
 The first two are documented for B42 on PZwiki; the Lua folder order comes from B41 knowledge.

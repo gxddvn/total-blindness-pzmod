@@ -44,8 +44,13 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
 - Keep one copy only. Copies in `Zomboid/mods/`, `Zomboid/Workshop/` or a Workshop subscription with the
   same mod id clash silently. `[wiki]`
 - Folder and file names are case-sensitive on Linux and macOS: `common`, not `Common`. `[wiki]`
-- `mod.info` fields seen: `name`, `id`, `description`, `poster`, `versionMin` (e.g. `versionMin=42.14`).
-  Which fields are required is `[unverified]`.
+- `mod.info` fields in the community template [`pzmc-template`](https://github.com/Project-Zomboid-Community-Modding/pzmc-template):
+  `id`, `name`, `description`, `poster`, `tags=Build 42`, `versionMin=42.0`. The template keeps an empty
+  `common/.placeholder`. Poster and `preview.png` are 256×256. `workshop.txt` holds `version=1`, `title=`,
+  repeated `description=` lines, `tags=` and `visibility=`.
+- **Lua modules:** vanilla uses `require "Path"` only as a statement and never uses the return value
+  (0 cases of `local x = require(...)`). Returning module tables comes from the PZwiki trait guide `[wiki]`,
+  and `Main` checks it at runtime (architecture.md → Module loading).
 - Cache folder contents: `Zomboid/console.txt`, `Zomboid/logs/`, `Zomboid/mods/`, `Zomboid/Workshop/`,
   `Zomboid/Lua/`. On Windows this is `C:\Users\<you>\Zomboid\`. `[wiki]`
 - Debug mode: `-debug` Steam launch option. The main menu then has "Reset Lua", and F11 opens single-file
@@ -57,39 +62,55 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
 
 The B42 trait system replaced the B41 `TraitFactory.addTrait` API; the change landed around 42.13.
 
-**Registration** `[wiki]` ([Creating a trait mod](https://pzwiki.net/wiki/Creating_a_trait_mod)):
+**Registration** `[wiki]`. Sources: [Registries](https://pzwiki.net/wiki/Registries), which quotes the
+official TIS example, and [Creating a trait mod](https://pzwiki.net/wiki/Creating_a_trait_mod).
+Registries were introduced in 42.13. `media/registries.lua` must have exactly this name and location, and the
+game runs it **before all Lua files and scripts**:
 
 ```lua
--- media/registries.lua  (note: under media/, not media/lua/)
-TotalBlindnessRegistries = {}
-TotalBlindnessRegistries.traits = {
-    TotalBlindness = CharacterTrait.register("totalblindness:totalblindness"),
-}
+-- media/registries.lua
+CharacterTrait.register("totalblindness:totalblindness")
 ```
 
-**Definition script** `[wiki]`:
+**Lookup by id** `[vanilla]` (`shared/Foraging/forageSystem.lua:1718`, `client/OptionScreens/LastStandPlayerSelect.lua:187`):
+
+```lua
+local trait = CharacterTrait.get(ResourceLocation.of("totalblindness:totalblindness"))  -- nil if unknown
+```
+
+Vanilla guards the result with `trait and ...`. The same `X.get(ResourceLocation.of(id))` pattern is used for
+`ItemTag`, `ItemBodyLocation`, `CharacterProfession` and `Brochure`.
+
+**Definition script** `[wiki]` (as shipped in `media/scripts/TotalBlindness_Traits.txt`):
 
 ```
-module TotalBlindness {
-    character_trait_definition totalblindness:totalblindness {
+module TotalBlindness
+{
+    character_trait_definition totalblindness:totalblindness
+    {
         CharacterTrait = totalblindness:totalblindness,
-        UIName = UI_trait_totalblindness:totalblindness,
-        UIDescription = UI_trait_totalblindness:totalblindness_Desc,
+        UIName = UI_trait_totalblindness,
+        UIDescription = UI_trait_totalblindnessDesc,
         Cost = -12,
         IsProfessionTrait = false,
-        DisabledInMultiplayer = false,
-        MutuallyExclusiveTraits = base:deaf;base:...,
+        DisabledInMultiplayer = true,
+        MutuallyExclusiveTraits = base:deaf,
     }
 }
 ```
+
+Translation keys are free-form. The TIS example uses `UI_trait_<name>` and `UI_trait_<name>Desc`.
 
 - **Negative trait means a negative `Cost`.** `[vanilla]` Character creation lists traits with
   `getCost() < 0` as negative (`client/OptionScreens/CharacterCreationProfession.lua:912`) and those with
   `getCost() > 0` as positive (`:901`).
 - The script file lives in `media/scripts/` (standard location). The exact file name is free. `[unverified]` for B42
 - Other fields: `GrantedRecipes`, `GrantedTraits`, `XPBoosts` (list separator `;`). `[wiki]`
-- Vanilla ids use the `base:` namespace, e.g. `base:deaf`, `base:clumsy`. `[wiki]` The ids for Short Sighted and
-  Eagle Eyed are `[unverified]`.
+- Vanilla ids use the `base:` namespace, e.g. `base:deaf` and `base:clumsy` in the wiki's example. `[wiki]`
+  No vanilla Lua file contains `base:` trait id strings, because traits live in scripts and the mirror has none.
+  So `base:deaf` stays `[wiki]` until it is checked against `media/scripts` or in-game (testing.md T3, step 4).
+  The ids for Short Sighted and Eagle Eyed are `[unverified]`.
+- Vanilla Deaf: +12 points, exclusive with Hard of Hearing and Keen Hearing. `[wiki]` ([Deaf](https://pzwiki.net/wiki/Deaf), 42.8 page)
 - Lua alternative: `CharacterTraitDefinition.addCharacterTraitDefinition(trait, name, cost, desc, bool, bool)`
   in `Events.OnGameBoot`. `[wiki]`
 - Icon: `media/ui/Traits/trait_<id without namespace>.png`, 18×18. `[wiki]`
@@ -114,8 +135,8 @@ Deaf +12 (the largest vanilla negative), Illiterate / Puny / Unfit +10, Thin-ski
 no language code in the file name, e.g. `media/lua/shared/Translate/EN/UI.json`:
 
 ```json
-{ "UI_trait_totalblindness:totalblindness": "Total Blindness",
-  "UI_trait_totalblindness:totalblindness_Desc": "..." }
+{ "UI_trait_totalblindness": "Total Blindness",
+  "UI_trait_totalblindnessDesc": "..." }
 ```
 
 The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` and `description`.
@@ -135,11 +156,18 @@ The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` a
 
 | Event | Args | Evidence |
 |---|---|---|
-| `OnGameBoot` | none | `[wiki]` |
-| `OnNewGame` | `player`. Fires for every new character, not only new worlds | `[wiki]` |
+| `OnGameBoot` | none | `[vanilla]` (14 users, e.g. `shared/NPCs/MainCreationMethods.lua:6364`) |
+| `OnGameStart` | none | `[vanilla]` (36 users, e.g. `client/Chat/ISChat.lua:1186`) |
+| `OnNewGame` | `player`. Fires for every new character, not only new worlds | `[vanilla]` (`shared/Items/SpawnItems.lua:299`); args `[wiki]` |
 | `OnCreatePlayer` | `playerIndex` first (e.g. `ISPlayerData.lua:158`, `createPlayerData(id)`) | `[vanilla]` |
 | `OnPlayerUpdate` | `player` | `[vanilla]` usage (`Tutorial/Steps.lua:1919`); args `[B41]` |
 | `OnTick`, `OnRenderTick` | not confirmed | `[unverified]` |
+
+Helpers used with these events `[vanilla]`:
+- `getSpecificPlayer(index)` (587 uses)
+- `player:getPlayerNum()` (467 uses)
+- `isDebugEnabled()`: true when launched with `-debug` (41 uses)
+- `getCore():getVersion()`: the game version string (`client/OptionScreens/MainScreen.lua:1668`)
 
 ## 5. Sound
 

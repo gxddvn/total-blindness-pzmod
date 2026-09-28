@@ -19,9 +19,22 @@ With `-debug`, Lua errors also show an on-screen error counter.
   only one folder has `id=TotalBlindness`.
 - **Folder name case.** It must be `common`, `media`, `lua`, all lowercase. `tools/validate.py` catches this.
 
+## The trait is missing or looks wrong
+
+- **Not in the list at all.** The trait script failed to load. Search `console.txt` for
+  `character_trait_definition`, `TotalBlindness_Traits` or `registries`. A likely suspect is
+  `MutuallyExclusiveTraits = base:deaf`: that id comes from the wiki example and is not yet confirmed against
+  vanilla scripts.
+- **Name shows as `UI_trait_totalblindness`.** The translation file was not found or is invalid. It must be
+  `42/media/lua/shared/Translate/EN/UI.json`.
+- **No icon.** Check that `42/media/ui/Traits/trait_totalblindness.png` exists.
+- **"Reset Lua" from the debug menu** may re-run `media/registries.lua` and fail on a duplicate id. Restart the
+  game instead of using Reset Lua.
+
 ## Our log lines
 
 | Line | Meaning | Action |
 |---|---|---|
 | `ERROR: require() did not return module tables` | The game's `require` does not return module values, so the module pattern is wrong | Send the log. The module layout needs to change (architecture.md → Module loading). |
 | `WARN: module files ran more than once` | The game executes module files both on auto-load and on `require` | Send the log. Harmless now; it matters once modules keep state. |
+| `ERROR: trait 'totalblindness:totalblindness' is not registered` | `CharacterTrait.get` found no trait: `media/registries.lua` did not run or failed | Send the log, including lines around `registries`. |

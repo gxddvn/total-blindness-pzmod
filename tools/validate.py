@@ -338,6 +338,15 @@ def check_traits(version_dir):
                 report("FAIL", f"{where}: '{trait_id}' is a negative trait; Cost must be < 0 (got {cost})")
         icon = media / "ui" / "Traits" / f"trait_{trait_id.split(':')[-1]}.png"
         check_png(icon, (18, 18))
+
+    # Lua code looks traits up by id string; every id in our namespace must be a registered one.
+    namespaces = {trait_id.split(":")[0] for trait_id in registered}
+    for lua_file in sorted((media / "lua").rglob("*.lua")) if (media / "lua").is_dir() else []:
+        text = lua_file.read_text(encoding="utf-8")
+        for line_no, line in enumerate(text.splitlines(), 1):
+            for literal in re.findall(r"[\"']([a-z0-9_]+:[a-z0-9_]+)[\"']", line):
+                if literal.split(":")[0] in namespaces and literal not in registered:
+                    report("FAIL", f"{rel(lua_file)}:{line_no}: '{literal}' is not registered in media/registries.lua")
     report("OK", f"traits: {len(definitions)} defined, {len(registered)} registered")
 
 

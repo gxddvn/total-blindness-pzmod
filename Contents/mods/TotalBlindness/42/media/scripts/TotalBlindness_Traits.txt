@@ -1,0 +1,20 @@
+module TotalBlindness
+{
+    character_trait_definition totalblindness:totalblindness
+    {
+        /* Must match CharacterTrait.register(...) in media/registries.lua. */
+        CharacterTrait = totalblindness:totalblindness,
+        UIName = UI_trait_totalblindness,
+        UIDescription = UI_trait_totalblindnessDesc,
+
+        /* Negative trait: Cost < 0 gives the player points. -12 equals Deaf, the largest vanilla
+           negative trait. Temporary until playtests (docs/design.md, D3). */
+        Cost = -12,
+
+        IsProfessionTrait = false,
+        /* Singleplayer only until the click noise is relayed to the server. */
+        DisabledInMultiplayer = true,
+        /* Echolocation needs hearing. */
+        MutuallyExclusiveTraits = base:deaf,
+    }
+}
