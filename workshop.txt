@@ -1,0 +1,7 @@
+version=1
+title=Total Blindness
+description=A negative trait for Build 42: the world goes dark and you perceive it through echolocation.
+description=
+description=Early prototype. Not ready for general use.
+tags=Build 42
+visibility=unlisted

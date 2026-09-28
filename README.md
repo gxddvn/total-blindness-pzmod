@@ -1,1 +1,37 @@
-# total-blindness-pzmod
+# Total Blindness: a Project Zomboid mod
+
+A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes dark, and the character
+perceives it only through echolocation. At the press of a key the character clicks, and a wave reveals
+nearby walls and obstacles as dashed outlines that fade. The click is a real noise, so zombies hear it.
+
+> **Status: early prototype.** Nothing playable yet. See the [roadmap](docs/phases.md).
+
+## Install (development build)
+
+On Windows, clone the repo into the Workshop folder and enable the mod in the main menu:
+
+```powershell
+cd $env:USERPROFILE\Zomboid\Workshop
+git clone -b development https://github.com/gxddvn/total-blindness-pzmod.git TotalBlindness
+```
+
+Details, including the `-debug` launch option: [docs/development.md](docs/development.md).
+
+## Documentation
+
+| Doc | What's in it |
+|---|---|
+| [design.md](docs/design.md) | The gameplay idea and design decisions |
+| [phases.md](docs/phases.md) | Roadmap and status |
+| [architecture.md](docs/architecture.md) | Layout, modules, rules, identifiers |
+| [game-api.md](docs/game-api.md) | Every game API used, with evidence |
+| [technical-research.md](docs/technical-research.md) | Feasibility and chosen approaches |
+| [development.md](docs/development.md) | Setup, checks, conventions |
+| [testing.md](docs/testing.md) | In-game test procedures |
+| [troubleshooting.md](docs/troubleshooting.md) | Logs and common problems |
+| [master-spec.md](docs/master-spec.md) | The original brief |
+
+## Limitations
+
+- Build 42 only.
+- Singleplayer only for now.

@@ -13,7 +13,7 @@ and the geometry reveal forward and move passive sound markers after them. The c
 | # | Phase | Spec ref | Status |
 |---|---|---|---|
 | 0 | Research and technical discovery | Phase 0 | COMPLETE |
-| 1 | Repository and project architecture | Phase 1 | TODO |
+| 1 | Repository and project architecture | Phase 1 | COMPLETE |
 | 2 | Minimal valid mod | Phase 2 | TODO |
 | 3 | Total Blindness trait | Phase 3 | TODO |
 | 4 | Basic visual blindness | Phase 4 | TODO |
@@ -52,6 +52,18 @@ the owner's server; not yet confirmed for the mod).
 **Goal:** directory layout per real B42 requirements; `architecture.md`, `development.md`, `testing.md`,
 `troubleshooting.md`; build/validation scripts skeleton.
 **Acceptance:** structure matches Phase 0 findings; docs describe module boundaries (detection ↔ event ↔ renderer).
+
+**Result (2026-09-28):** COMPLETE.
+- Layout: the repo root is the Workshop folder (`Contents/mods/TotalBlindness/{common,42}`), following
+  PZwiki and the community `pzmc-template`. It is cloned straight into `Zomboid\Workshop\TotalBlindness`
+  on the game PC, with no copy step.
+- Docs: `architecture.md` (modules, data flow, rules, identifiers, module-loading assumption),
+  `development.md`, `testing.md`, `troubleshooting.md`, and README.
+- Tools: `tools/validate.py` (static checks, stdlib only), `tools/gen_images.py` (placeholder images, stdlib
+  only), and `tests/test_validate.py` (11 unit tests for the Lua checker).
+- Limitations: no Lua parser on the Mac, so Lua is checked structurally only (see development.md).
+- Decisions taken by default, since the owner said to proceed: Build 42 `42/` folder compatible with
+  42.20 and 42.21, with no 42.21-only APIs yet; Workshop-folder repo; trait exclusive with Deaf.
 
 ## Phase 2 — Minimal valid mod
 

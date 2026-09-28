@@ -1,0 +1,70 @@
+"""Unit tests for the Lua structural checker in tools/validate.py.
+
+Run: python3 -m unittest discover -s tests
+"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from validate import check_lua_source  # noqa: E402
+
+
+def errors(src):
+    return [message for _, message in check_lua_source(src)[0]]
+
+
+class LuaStructureTest(unittest.TestCase):
+    def test_valid_blocks(self):
+        src = """
+local M = {}
+function M.f(a)
+    for i = 1, 3 do
+        while a do a = nil end
+    end
+    repeat local x = 1 until true
+    if a then return 1 elseif not a then return 2 else return 3 end
+end
+local t = { g = function() do end end, [1] = "x" }
+return M
+"""
+        self.assertEqual(errors(src), [])
+
+    def test_missing_end(self):
+        self.assertIn("'function' is never closed", errors("function f()\n  if x then\n  end\n"))
+
+    def test_extra_end(self):
+        self.assertIn("'end' without an open function/if/do block", errors("local x = 1\nend\n"))
+
+    def test_brackets(self):
+        self.assertIn("'(' is never closed", errors("print((1)\n"))
+        self.assertIn("unmatched '}'", errors("local t = 1 }\n"))
+
+    def test_keywords_in_strings_and_comments_are_ignored(self):
+        src = 'local s = "end if do"\n-- function end\n--[[ if\n do ]]\nlocal l = [==[ end ]==]\n'
+        self.assertEqual(errors(src), [])
+
+    def test_escaped_quotes(self):
+        self.assertEqual(errors('local s = "a \\" end"\n'), [])
+
+    def test_unterminated_string(self):
+        self.assertIn("unterminated string", errors('local s = "abc\nlocal y = 1\n'))
+
+    def test_non_51_syntax(self):
+        self.assertIn("operator '//' is not Lua 5.1 (Kahlua)", errors("local x = 5 // 2\n"))
+        self.assertIn("'goto' is not Lua 5.1 (Kahlua)", errors("goto continue\n"))
+
+    def test_repeat_until(self):
+        self.assertIn("'until' without 'repeat'", errors("until x\n"))
+
+    def test_line_numbers(self):
+        found = check_lua_source("local a = 1\n\nfunction f()\n")[0]
+        self.assertEqual(found, [(3, "'function' is never closed")])
+
+    def test_names_are_collected(self):
+        _, names = check_lua_source("player:hasTrait(t)\n")
+        self.assertIn(("hasTrait", 1), names)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,12 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+__pycache__/
+
+# Local build output
+build/
+
+# Vanilla game files copied for reference (not ours to redistribute)
+reference/

@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Static checks for the Total Blindness mod. Standard library only.
+
+Catches mistakes that would otherwise cost an in-game test round:
+  - missing or misplaced files, wrong folder case, empty files
+  - broken mod.info / workshop.txt / JSON, wrong image sizes
+  - Lua: unbalanced blocks and brackets, non-5.1 syntax, Build 41 APIs
+    (a structural check; real parsing too if `luac` is on PATH)
+  - trait id drift between registries.lua, scripts, translations and the icon
+  - unknown phase statuses in docs/phases.md
+
+Passing this proves nothing about in-game behaviour; see docs/testing.md.
+
+Usage: python3 tools/validate.py        (exit code 1 on any FAIL)
+"""
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MOD_ID = "TotalBlindness"
+MOD_DIR = ROOT / "Contents" / "mods" / MOD_ID
+VERSION_DIR_PATTERN = re.compile(r"^\d+(\.\d+){0,2}$")
+NEGATIVE_TRAITS = {"totalblindness:totalblindness"}
+BANNED_LUA_NAMES = {
+    "HasTrait": "Build 41 string trait check; use player:hasTrait(<CharacterTrait>)",
+    "TraitFactory": "Build 41 trait API; B42 uses media/registries.lua + character_trait_definition",
+    "loadstring": "removed in 42.20.4",
+    "loadstream": "removed in 42.20.4",
+}
+KAHLUA_UNSUPPORTED_OPS = {"//", "::", "<<", ">>", "&", "~", "|"}
+WRONG_CASE_DIRS = {"Common", "Media", "Lua", "Client", "Server", "Shared", "Scripts", "Textures", "Sound", "UI"}
+PHASE_STATUSES = {"TODO", "IN PROGRESS", "BLOCKED", "COMPLETE"}
+
+results = []
+
+
+def report(level, message):
+    results.append((level, message))
+
+
+def rel(path):
+    return path.relative_to(ROOT).as_posix()
+
+
+def png_size(path):
+    data = path.read_bytes()[:24]
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">II", data[16:24])
+
+
+def check_png(path, expected, level="WARN"):
+    if not path.is_file():
+        report(level, f"{rel(path)}: missing")
+        return
+    size = png_size(path)
+    if size is None:
+        report("FAIL", f"{rel(path)}: not a PNG")
+    elif size != expected:
+        report(level, f"{rel(path)}: {size[0]}x{size[1]}, expected {expected[0]}x{expected[1]}")
+
+
+def read_key_values(path):
+    """Parse key=value files (mod.info, workshop.txt). Repeated keys are kept as lists."""
+    values = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if "=" in line:
+            key, value = line.split("=", 1)
+            values.setdefault(key.strip(), []).append(value.strip())
+    return values
+
+
+# --- Lua lexing -----------------------------------------------------------------------------
+
+class LuaSyntaxError(Exception):
+    def __init__(self, line, message):
+        super().__init__(message)
+        self.line = line
+        self.message = message
+
+
+LONG_BRACKET = re.compile(r"\[(=*)\[")
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+NUMBER = re.compile(r"0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+OPS = sorted(["...", "..", "==", "~=", "<=", ">=", "//", "::", "<<", ">>", "+", "-", "*", "/", "%", "^",
+              "#", "&", "~", "|", "<", ">", "=", "(", ")", "{", "}", "[", "]", ";", ":", ",", "."],
+             key=len, reverse=True)
+
+
+def lua_tokens(src):
+    """Yield (kind, value, line) with kind in {name, number, string, op}. Comments are dropped."""
+    i, line, n = 0, 1, len(src)
+    while i < n:
+        c = src[i]
+        if c == "\n":
+            line += 1
+            i += 1
+            continue
+        if c in " \t\r\f\v":
+            i += 1
+            continue
+        if src.startswith("--", i):
+            m = LONG_BRACKET.match(src, i + 2)
+            if m:
+                close = "]" + m.group(1) + "]"
+                j = src.find(close, m.end())
+                if j < 0:
+                    raise LuaSyntaxError(line, "unterminated long comment")
+                line += src.count("\n", i, j)
+                i = j + len(close)
+            else:
+                j = src.find("\n", i)
+                i = n if j < 0 else j
+            continue
+        m = LONG_BRACKET.match(src, i)
+        if m:
+            close = "]" + m.group(1) + "]"
+            j = src.find(close, m.end())
+            if j < 0:
+                raise LuaSyntaxError(line, "unterminated long string")
+            yield "string", "", line
+            line += src.count("\n", i, j)
+            i = j + len(close)
+            continue
+        if c in "'\"":
+            start_line = line
+            j = i + 1
+            while j < n and src[j] != c:
+                if src[j] == "\\":
+                    if j + 1 < n and src[j + 1] == "\n":
+                        line += 1
+                    j += 2
+                    continue
+                if src[j] == "\n":
+                    raise LuaSyntaxError(start_line, "unterminated string")
+                j += 1
+            if j >= n:
+                raise LuaSyntaxError(start_line, "unterminated string")
+            yield "string", "", start_line
+            i = j + 1
+            continue
+        m = NAME.match(src, i)
+        if m:
+            yield "name", m.group(), line
+            i = m.end()
+            continue
+        m = NUMBER.match(src, i)
+        if m and m.group():
+            yield "number", m.group(), line
+            i = m.end()
+            continue
+        for op in OPS:
+            if src.startswith(op, i):
+                yield "op", op, line
+                i += len(op)
+                break
+        else:
+            raise LuaSyntaxError(line, f"unexpected character {c!r}")
+
+
+def check_lua_source(src):
+    """Return (errors, names_used). Errors are (line, message)."""
+    errors, names = [], []
+    blocks, brackets = [], []
+    closing = {")": "(", "]": "[", "}": "{"}
+    try:
+        for kind, value, line in lua_tokens(src):
+            if kind == "op":
+                if value in "([{":
+                    brackets.append((value, line))
+                elif value in closing:
+                    if brackets and brackets[-1][0] == closing[value]:
+                        brackets.pop()
+                    else:
+                        errors.append((line, f"unmatched '{value}'"))
+                elif value in KAHLUA_UNSUPPORTED_OPS:
+                    errors.append((line, f"operator '{value}' is not Lua 5.1 (Kahlua)"))
+            elif kind == "name":
+                names.append((value, line))
+                if value in ("function", "if", "do", "repeat"):
+                    blocks.append((value, line))
+                elif value == "end":
+                    if blocks and blocks[-1][0] != "repeat":
+                        blocks.pop()
+                    else:
+                        errors.append((line, "'end' without an open function/if/do block"))
+                elif value == "until":
+                    if blocks and blocks[-1][0] == "repeat":
+                        blocks.pop()
+                    else:
+                        errors.append((line, "'until' without 'repeat'"))
+                elif value == "goto":
+                    errors.append((line, "'goto' is not Lua 5.1 (Kahlua)"))
+    except LuaSyntaxError as e:
+        errors.append((e.line, e.message))
+        return errors, names
+    errors += [(line, f"'{kw}' is never closed") for kw, line in blocks]
+    errors += [(line, f"'{b}' is never closed") for b, line in brackets]
+    return errors, names
+
+
+# --- checks ---------------------------------------------------------------------------------
+
+def check_layout():
+    if not MOD_DIR.is_dir():
+        report("FAIL", f"{rel(MOD_DIR)}: mod folder missing")
+        return []
+    if not (MOD_DIR / "common").is_dir():
+        report("WARN", f"{rel(MOD_DIR)}/common: missing (template keeps it with a .placeholder)")
+    for path in MOD_DIR.rglob("*"):
+        if path.is_dir() and path.name in WRONG_CASE_DIRS:
+            report("FAIL", f"{rel(path)}: folder names are case-sensitive; use lowercase")
+    version_dirs = sorted(p for p in MOD_DIR.iterdir() if p.is_dir() and VERSION_DIR_PATTERN.match(p.name))
+    if not version_dirs:
+        report("WARN", f"{rel(MOD_DIR)}: no version folder (e.g. 42/) yet; the game will not list the mod")
+    return version_dirs
+
+
+def check_mod_info(version_dir):
+    path = version_dir / "mod.info"
+    if not path.is_file():
+        report("FAIL", f"{rel(path)}: missing")
+        return
+    info = read_key_values(path)
+    for key in ("id", "name", "poster", "versionMin"):
+        if key not in info:
+            report("FAIL" if key != "versionMin" else "WARN", f"{rel(path)}: no '{key}='")
+    if info.get("id", [None])[0] != MOD_ID:
+        report("FAIL", f"{rel(path)}: id must stay '{MOD_ID}' (changing it breaks saves and dependencies)")
+    for poster in info.get("poster", []):
+        check_png(version_dir / poster, (256, 256), level="FAIL" if not (version_dir / poster).is_file() else "WARN")
+
+
+def check_workshop():
+    path = ROOT / "workshop.txt"
+    if not path.is_file():
+        report("WARN", "workshop.txt: missing (needed only for Workshop upload)")
+    else:
+        info = read_key_values(path)
+        for key in ("version", "title", "visibility"):
+            if key not in info:
+                report("WARN", f"workshop.txt: no '{key}='")
+    check_png(ROOT / "preview.png", (256, 256))
+
+
+def check_files():
+    for path in MOD_DIR.rglob("*"):
+        if path.is_file() and path.stat().st_size == 0 and path.name != ".placeholder":
+            report("FAIL", f"{rel(path)}: empty file")
+    for path in MOD_DIR.rglob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (ValueError, UnicodeDecodeError) as e:
+            report("FAIL", f"{rel(path)}: invalid JSON: {e}")
+            continue
+        if "Translate" in path.parts:
+            if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+                report("FAIL", f"{rel(path)}: translation file must be a flat object of strings")
+            if re.search(r"_[A-Z]{2}\.json$", path.name):
+                report("WARN", f"{rel(path)}: since 42.15 the language code is not part of the file name")
+
+
+def check_lua():
+    lua_files = sorted(MOD_DIR.rglob("*.lua"))
+    luac = shutil.which("luac5.1") or shutil.which("luac")
+    for path in lua_files:
+        src = path.read_text(encoding="utf-8")
+        errors, names = check_lua_source(src)
+        for line, message in errors:
+            report("FAIL", f"{rel(path)}:{line}: {message}")
+        for name, line in names:
+            if name in BANNED_LUA_NAMES:
+                report("FAIL", f"{rel(path)}:{line}: '{name}': {BANNED_LUA_NAMES[name]}")
+        if luac:
+            proc = subprocess.run([luac, "-p", str(path)], capture_output=True, text=True)
+            if proc.returncode != 0:
+                report("FAIL", f"{rel(path)}: luac: {proc.stderr.strip()}")
+    parser = f"structural check + {Path(luac).name}" if luac else "structural check only (no luac on PATH)"
+    report("OK", f"Lua: {len(lua_files)} file(s), {parser}")
+
+
+def strip_script_comments(text):
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+
+def check_traits(version_dir):
+    media = version_dir / "media"
+    registries = media / "registries.lua"
+    registered = []
+    if registries.is_file():
+        registered = re.findall(r'CharacterTrait\.register\(\s*"([^"]+)"\s*\)', registries.read_text(encoding="utf-8"))
+    definitions = {}
+    for script in sorted((media / "scripts").rglob("*.txt")) if (media / "scripts").is_dir() else []:
+        text = strip_script_comments(script.read_text(encoding="utf-8"))
+        for trait_id, body in re.findall(r"character_trait_definition\s+(\S+)\s*\{(.*?)\}", text, flags=re.S):
+            props = dict(re.findall(r"(\w+)\s*=\s*([^,\n]*?)\s*,", body))
+            definitions[trait_id] = (script, props)
+    if not registered and not definitions:
+        return
+    translation_path = media / "lua" / "shared" / "Translate" / "EN" / "UI.json"
+    translations = {}
+    if translation_path.is_file():
+        try:
+            translations = json.loads(translation_path.read_text(encoding="utf-8"))
+        except ValueError:
+            pass  # reported by check_files
+    else:
+        report("FAIL", f"{rel(translation_path)}: missing (trait names are looked up here)")
+
+    for trait_id in registered:
+        if trait_id not in definitions:
+            report("FAIL", f"{rel(registries)}: '{trait_id}' is registered but has no character_trait_definition")
+        if not re.fullmatch(r"[a-z0-9_]+:[a-z0-9_]+", trait_id):
+            report("WARN", f"'{trait_id}': expected lowercase 'namespace:name'")
+    for trait_id, (script, props) in definitions.items():
+        where = rel(script)
+        if trait_id not in registered:
+            report("FAIL", f"{where}: '{trait_id}' is defined but not registered in media/registries.lua")
+        if props.get("CharacterTrait") != trait_id:
+            report("FAIL", f"{where}: CharacterTrait must equal the definition id '{trait_id}'")
+        for key in ("UIName", "UIDescription"):
+            value = props.get(key)
+            if not value:
+                report("FAIL", f"{where}: '{trait_id}' has no {key}")
+            elif value not in translations:
+                report("FAIL", f"{where}: {key} '{value}' is not in {rel(translation_path)}")
+        try:
+            cost = int(props.get("Cost", ""))
+        except ValueError:
+            report("FAIL", f"{where}: '{trait_id}' Cost is missing or not an integer")
+        else:
+            if trait_id in NEGATIVE_TRAITS and cost >= 0:
+                report("FAIL", f"{where}: '{trait_id}' is a negative trait; Cost must be < 0 (got {cost})")
+        icon = media / "ui" / "Traits" / f"trait_{trait_id.split(':')[-1]}.png"
+        check_png(icon, (18, 18))
+    report("OK", f"traits: {len(definitions)} defined, {len(registered)} registered")
+
+
+def check_phases():
+    path = ROOT / "docs" / "phases.md"
+    if not path.is_file():
+        report("WARN", "docs/phases.md: missing")
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[0].isdigit() and cells[3] not in PHASE_STATUSES:
+            report("FAIL", f"docs/phases.md: phase {cells[0]} has unknown status '{cells[3]}'")
+
+
+def main():
+    version_dirs = check_layout()
+    for version_dir in version_dirs:
+        check_mod_info(version_dir)
+        check_traits(version_dir)
+    if MOD_DIR.is_dir():
+        check_files()
+        check_lua()
+    check_workshop()
+    check_phases()
+
+    for level, message in results:
+        print(f"{level:4}  {message}")
+    fails = sum(1 for level, _ in results if level == "FAIL")
+    warns = sum(1 for level, _ in results if level == "WARN")
+    print(f"\n{'FAILED' if fails else 'PASSED'}: {fails} fail, {warns} warning(s)")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
