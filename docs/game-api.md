@@ -303,6 +303,33 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
 
 `screenToIsoX/Y` and `IsoUtils.XToScreen` also exist. `[javadoc]`
 
+### Blank canvas (Phase 4)
+
+- **`Events.OnPreUIDraw`** fires after the world is drawn and before UI elements. Vanilla draws there
+  (`client/erosion/debug/DebugDemoTime.lua:117,178`). `[install]`
+- `getRenderer():renderRect(x, y, w, h, r, g, b, a)`. Only a disabled vanilla file uses it
+  (`server/ISBuildingBlueprintManager.lua:41`), so it is proven at runtime by T4. `[install]`
+- `getPlayerScreenLeft/Top/Width/Height(playerIndex)` give the viewport (split-screen aware), with 100+
+  vanilla uses. `isoToScreenX/Y` return absolute screen coordinates: `ISBaseIcon:getScreenDelta` subtracts
+  the viewport origin only because its parent sits there (`client/Foraging/ISBaseIcon.lua:390`). `[install]`
+- **`ISUI3DModel`** (`client/ISUI/ISUI3DModel.lua`) is a UI element wrapping Java `UI3DModel`. Methods:
+  - `setCharacter(character)` copies the look of a live character
+  - `setIsometric(bool)`
+  - `setDirection(IsoDirections)`
+  - `setState(state)`
+  - `setAnimSetName`
+  - `setVariable`
+  - `setZoom`, `setXOffset`, `setYOffset`, where vanilla's default is 0 (`ISDebugAvatarUI.lua:316`)
+
+  The default anim set's states, listed in `media/AnimSets/player-avatar/`, are `idle`, `walk`, `run` and
+  `ext`. Vanilla uses it for avatars (`ISMakeUpUI.lua:26`, `ISDebugAvatarUI.lua`). `[install]`
+- UI elements: `setWantMouseEvents(false)` becomes `setConsumeMouseEvents(false)` (`ISUIElement.lua:1837`).
+  The other methods are `addToUIManager` (`:1365`), `removeFromUIManager` (`:1373`) and `backMost`
+  (`:1381`). `[install]`
+- Player state: `getDir()`, `isPlayerMoving()`, `isRunning()`, `isSprinting()`, `isSneaking()`. `[install]`
+- Events: `OnPlayerDeath(player)`, and `OnClothingUpdated(player)` (`client/Hotbar/ISHotbar.lua:836`).
+  `isShiftKeyDown()` and `Keyboard.KEY_*` (LWJGL codes) are also available. `[install]`
+
 ### Engine outlines `[vanilla]`
 
 `obj:setOutlineHighlight(playerIndex, bool)` and `obj:setOutlineHighlightCol(playerIndex, color)` are used at

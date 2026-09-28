@@ -46,7 +46,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
-| `Darkness` | client | Hides the world for blind players with the SearchMode vignette; owns the overlay while blind | ✅ Phase 4 |
+| `Darkness` | client | Black "blank canvas" over each blind player's viewport (`OnPreUIDraw`); keeps foraging search mode off | ✅ Phase 4 |
+| `PlayerAvatar` | client | The player's own character drawn over the darkness as an isometric `ISUI3DModel` that follows position, zoom, direction and movement | ✅ Phase 4 |
 | `EchoEvent` | shared | The standard echo record: position, time, intensity, radius, source type, confidence | ⏳ 5 |
 | `EchoStore` | client | Active echoes per player, expiry, caps | ⏳ 5 |
 | `ClickAbility` | client | Key → cooldown → click sound → zombie-audible noise → echo event | ⏳ 6 |
@@ -66,7 +67,8 @@ Status: ✅ exists · ⏳ planned (phase).
                                   GeometryScanner ─────┘
 
  BlindnessManager.isActive(player) gates every step for every player.
- Darkness runs independently: on while the player is blind.
+ Screen stack for a blind player: world (hidden) → Darkness (black, OnPreUIDraw) → echo outlines →
+ PlayerAvatar (UI model) → the rest of the UI.
 ```
 
 ## Rules

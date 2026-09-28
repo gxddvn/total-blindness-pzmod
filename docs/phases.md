@@ -120,13 +120,21 @@ survives save/load, no errors for characters without it.
 **Acceptance:** without trait: normal visuals. With trait: world obscured, player controllable,
 player visible (or a marker for them), UI usable, no significant performance drop.
 
-**Implemented (2026-09-28), awaiting in-game test [T4](testing.md#t4-darkness-phase-4):**
-- `client/TotalBlindness/Darkness.lua` uses the SearchMode vignette. `setOverrideSearchManager(i, true)`
-  takes the overlay from the vanilla foraging manager. Radius, gradient, darkness, blur and desaturation
-  targets come from `Config.darkness`, clamped to the engine's ranges. `setEnabled(i, true)` turns it on.
-  The module releases the overlay when the player is not blind, and on player re-creation.
-- It replaces experiment E1: the test itself shows whether SearchMode reaches black while keeping the
-  player visible. If it does not, the fallback is the UI overlay (technical-research.md → Darkness approach).
+**Attempt 1 (2026-09-28), rejected by the owner:** the SearchMode vignette. It leaves a clear oval of the world
+around the player and also darkens the character. See design D4.
+
+**Attempt 2 (2026-09-29), awaiting in-game test [T4](testing.md#t4-darkness-phase-4). "Blank canvas":**
+- `Darkness.lua` fills each blind player's viewport with black in `OnPreUIDraw`, after the world and before
+  the UI. It takes the SearchMode/foraging manager so search mode stays off; its item icons are UI and would
+  show through.
+- `PlayerAvatar.lua` draws the character on top as an `ISUI3DModel`: the player's outfit, isometric view,
+  the same direction, and `idle`/`walk`/`run` following movement. It is placed at the player's screen
+  position and sized from the on-screen height of one floor level, so it follows zoom. Mouse clicks pass
+  through it.
+- Calibration of size and feet position is expected to take a round. In `-debug` it can be tuned live
+  (Shift + `[` `]` `;` `'` `,` `.`) and the values are logged.
+- Known simplifications: the avatar only mirrors idle, walk and run, not attacks, sitting or other actions.
+  In a vehicle it still stands.
 
 ## Phase 5 — Echo event data model
 

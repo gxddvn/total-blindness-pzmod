@@ -4,9 +4,10 @@ local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local TraitSetup = require("TotalBlindness/TraitSetup")
 local Darkness = require("TotalBlindness/Darkness")
+local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
 
 if type(Config) ~= "table" or type(Log) ~= "table" or type(BlindnessManager) ~= "table"
-    or type(TraitSetup) ~= "table" or type(Darkness) ~= "table" then
+    or type(TraitSetup) ~= "table" or type(Darkness) ~= "table" or type(PlayerAvatar) ~= "table" then
     print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
     return
 end
@@ -32,6 +33,7 @@ end
 local function onCreatePlayer(playerIndex, player)
     player = player or getSpecificPlayer(playerIndex)
     Darkness.onPlayerCreated(playerIndex)
+    PlayerAvatar.onPlayerCreated(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
 end
 
@@ -42,7 +44,17 @@ local function onNewGame(player)
         .. blindnessState(player))
 end
 
+---@param player IsoPlayer
+local function onPlayerUpdate(player)
+    Darkness.update(player)
+    PlayerAvatar.update(player)
+end
+
 Events.OnGameBoot.Add(onGameBoot)
 Events.OnCreatePlayer.Add(onCreatePlayer)
 Events.OnNewGame.Add(onNewGame)
-Events.OnPlayerUpdate.Add(Darkness.update)
+Events.OnPlayerUpdate.Add(onPlayerUpdate)
+Events.OnPreUIDraw.Add(Darkness.render)
+Events.OnPlayerDeath.Add(PlayerAvatar.onPlayerDeath)
+Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
+Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)

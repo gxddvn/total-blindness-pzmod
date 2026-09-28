@@ -66,7 +66,12 @@ Candidates in order of preference:
 
 Whichever wins, echo outlines are drawn **above** it in the UI layer, so they cannot be hidden by it.
 
-**Chosen for Phase 4 (2026-09-28):** option 1. `Darkness.lua` takes the overlay with
+**Superseded 2026-09-29 (design D4):** option 1 was built, and the owner rejected it because it reveals a
+circle of the world and darkens the character. The implementation is now a **blank canvas**: a black fill in
+`OnPreUIDraw` plus the character drawn on top as a UI 3D model (`ISUI3DModel`). Echo outlines will be drawn
+on the same canvas. Nothing from the world renderer is shown.
+
+**First choice for Phase 4 (2026-09-28):** option 1. `Darkness.lua` takes the overlay with
 `setOverrideSearchManager`, the engine's handover from vanilla foraging, and sets the targets from
 `Config.darkness`. Test T4 decides whether option 2 or 3 is needed.
 

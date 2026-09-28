@@ -34,6 +34,18 @@ Consequences:
   not be faked on the mod side, so zombie reaction stays vanilla.
 - Needs a custom key binding and a click sound.
 
+### D4: Only your own character is visible (owner, 2026-09-29)
+
+> Не має бути жодної видимої області, окрім перса. Все темне; перешкоди чи речі обрисовуються білими
+> лініями, коли на них попадає ехо. Показувати область зору теж не треба, вона під капотом.
+
+- The screen shows **nothing of the world**: no clear circle, no vignette, no dimmed surroundings. Only the
+  player's own character is drawn, together with the UI.
+- Obstacles and things appear **only** as **white** outlines when an echo reaches them (refines D1).
+- Perception range (hearing/echo radius) exists internally and is **never drawn**.
+- Rejected: the SearchMode vignette, which leaves a clear oval of the world around the player and also
+  darkens the character itself.
+
 ### D3: Trait defaults for the prototype (taken by default on 2026-09-28; the owner may override)
 
 - **Cost −12** (gives 12 points), equal to Deaf, the largest vanilla negative trait. This is temporary:

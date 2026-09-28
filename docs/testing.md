@@ -76,19 +76,20 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 
 1. **New Game** → Solo → traits screen. While you are there, finish T3 steps 3–4 (+12 points, and Deaf
    excluded in both orders). Then take Total Blindness and start.
-2. **Expected:** within a second or two of spawning, the world fades to dark. Your character stays visible
-   in a small clear area. UI such as inventory, health and the clock looks normal, and you can move.
-   *Screenshot outdoors and inside a building.*
-3. Walk around, go into a building, and press the foraging (search mode) key once. Darkness should stay,
-   and foraging should simply not turn on.
-4. Esc → **Save and quit** → load the same save: the darkness comes back.
-5. Start a new game **without** the trait: normal visuals, no darkness.
+2. **Expected:** the whole game view is **black**. The only things visible are **your own character**
+   and the UI (inventory, health, hotbar, clock). There is no lit circle and no outline of the room.
+   *Screenshot standing still, and one while walking.*
+3. Walk, run, and turn in different directions. The character should stand where you are, face where you
+   face, and walk or run in place of the real one. Scroll the zoom in and out. Clicks near the character
+   still reach the world, for example right-clicking the floor next to you opens a context menu.
+4. If the character is offset or the wrong size: hold **Shift** and press `[` / `]` (smaller or bigger),
+   `;` / `'` (feet up or down), `,` / `.` (model zoom) until it matches. The values go to `console.txt`
+   and Claude copies them into the config.
+5. Esc → **Save and quit** → load the same save: black again, with the character.
+6. New game **without** the trait: normal visuals.
 
-**Expected** in `console.txt`: `darkness on for player 0` in the blind games, and no darkness line in the
-game without the trait. Loading or leaving a blind game may also log `darkness off for player 0`; that is fine.
-
-**Answer:** is the world **fully** black or only dim? Is your character fully visible, or cut off at the
-edge of the clear area? Is anything else still visible, such as zombies, lights or the cursor highlight?
+**Expected** in `console.txt`: `darkness on for player 0` and `avatar on for player 0` in blind games, and
+none in the game without the trait.
 
 ## Experiments
 

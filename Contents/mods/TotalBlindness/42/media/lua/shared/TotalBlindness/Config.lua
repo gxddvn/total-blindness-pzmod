@@ -9,14 +9,14 @@ local Config = {
     ---@type boolean|nil
     debugLogging = nil,
 
-    ---World darkness through the SearchMode vignette (client/TotalBlindness/Darkness.lua).
-    ---Each value is clamped to the engine's range for that parameter.
-    darkness = {
-        radius = 1.5,        -- clear area around the player, in the engine's radius units
-        gradientWidth = 1.0, -- soft edge between the clear area and the darkness
-        darkness = 1.0,      -- 1 = black
-        blur = 1.0,
-        desaturation = 1.0,
+    ---The player's own character drawn over the darkness (client/TotalBlindness/PlayerAvatar.lua).
+    ---Sizes are relative to the on-screen height of one floor level, so they follow the game zoom.
+    ---In -debug mode they can be tuned live (Shift + [ ] ; ' , .) and read back from console.txt.
+    avatar = {
+        panelLevels = 1.0,  -- panel height, in floor-level heights
+        panelAspect = 0.75, -- panel width / height
+        feetAt = 0.92,      -- where the feet are inside the panel, from the top (0..1)
+        modelZoom = 0,      -- ISUI3DModel:setZoom; vanilla avatars use 0
     },
 }
 
