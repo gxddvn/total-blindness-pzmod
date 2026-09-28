@@ -70,12 +70,32 @@ there are no `[TotalBlindness] ERROR` lines.
 like (a raw key such as `UI_trait_totalblindness` means the translation file was not found), and any
 console lines that mention `TotalBlindness`, `character_trait_definition` or `registries`.
 
+### T4: darkness (Phase 4)
+
+Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
+
+1. **New Game** → Solo → traits screen. While you are there, finish T3 steps 3–4 (+12 points, and Deaf
+   excluded in both orders). Then take Total Blindness and start.
+2. **Expected:** within a second or two of spawning, the world fades to dark. Your character stays visible
+   in a small clear area. UI such as inventory, health and the clock looks normal, and you can move.
+   *Screenshot outdoors and inside a building.*
+3. Walk around, go into a building, and press the foraging (search mode) key once. Darkness should stay,
+   and foraging should simply not turn on.
+4. Esc → **Save and quit** → load the same save: the darkness comes back.
+5. Start a new game **without** the trait: normal visuals, no darkness.
+
+**Expected** in `console.txt`: `darkness on for player 0` in the blind games, and no darkness line in the
+game without the trait. Loading or leaving a blind game may also log `darkness off for player 0`; that is fine.
+
+**Answer:** is the world **fully** black or only dim? Is your character fully visible, or cut off at the
+edge of the clear area? Is anything else still visible, such as zombies, lights or the cursor highlight?
+
 ## Experiments
 
 ### E1: SearchMode as the darkness layer (no code needed)
 
-This checks whether the engine's foraging vignette can black out the world while keeping the character
-visible. It decides how Phase 4 is built. Use any game; the trait is not needed.
+Superseded by T4, which applies SearchMode automatically. It remains useful for trying values by hand
+before they go into `Config.darkness`. Use any game; the trait is not needed.
 
 1. In game (launched with `-debug`), open the **debug menu** from the debug button on the left edge of the
    screen → **General** → the **Search** tab.

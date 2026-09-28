@@ -142,6 +142,9 @@ player:hasTrait(TotalBlindnessRegistries.traits.TotalBlindness)
 - Definitions: `CharacterTraitDefinition.getCharacterTraitDefinition(trait)` and
   `CharacterTraitDefinition.getTraits()` (`client/ISUI/PlayerStats/ISPlayerStatsChooseTraitUI.lua:24`). `[vanilla]`
 - Saving and loading, and multiplayer sync of custom traits: `[unverified]`. To be tested in Phase 3.
+- `DisabledInMultiplayer` is **not** checked by character creation in 42.21: `isTraitEnabled` only special-cases
+  sleep traits (`client/OptionScreens/CharacterCreationProfession.lua`). `[install]` Our trait was selectable in a
+  hosted game (observed 2026-09-28).
 
 **Balance reference** (UI "points gained", 42.20.4) `[unverified]` ([pzfans](https://pzfans.com/traits/)):
 Deaf +12 (the largest vanilla negative), Illiterate / Puny / Unfit +10, Thin-skinned +8, Hard of Hearing +4, Short Sighted +2.
@@ -175,7 +178,7 @@ The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` a
 | `OnGameStart` | none | `[vanilla]` (36 users, e.g. `client/Chat/ISChat.lua:1186`) |
 | `OnNewGame` | `player`. Fires for every new character, not only new worlds | `[vanilla]` (`shared/Items/SpawnItems.lua:299`); args `[wiki]` |
 | `OnCreatePlayer` | `playerIndex` first (e.g. `ISPlayerData.lua:158`, `createPlayerData(id)`) | `[vanilla]` |
-| `OnPlayerUpdate` | `player` | `[vanilla]` usage (`Tutorial/Steps.lua:1919`); args `[B41]` |
+| `OnPlayerUpdate` | `player`. Local players only, every tick | `[install]` (`client/Tutorial/Steps.lua:1919,1922`) |
 | `OnTick`, `OnRenderTick` | not confirmed | `[unverified]` |
 
 Helpers used with these events `[vanilla]`:
@@ -239,7 +242,21 @@ This is the closest vanilla analogue to our click.
 - There are 174 vanilla references. It is a real, maintained B42 system.
 - Unknown: whether darkness reaches **full black** outside the radius, and whether the player sprite stays
   visible inside it. `[unverified]` This can be tested with no code (see technical-research.md, E1).
-- Risk: vanilla foraging drives the same system, so our override may fight it when the player toggles search mode.
+- The full API is on `SearchMode` `[javadoc]`: `getSearchModeForPlayer(i)`, `isEnabled/setEnabled(i, b)`,
+  `isOverride/setOverride(i, b)` (direct values instead of targets), `isOverrideSearchManager/setOverrideSearchManager(i, b)`,
+  and `getFadeTime/setFadeTime`.
+- Per-player parameters are `getRadius()`, `getGradientWidth()`, `getBlur()`, `getDesat()` and `getDarkness()`.
+  Each has `getMin()`, `getMax()`, `getStepsize()` and `setTargets(exterior, interior)` (`ISSearchManager.lua:1078-1082`).
+  Direct values are `setExterior`/`setInterior` (debug panel). `[install]`
+- **Vanilla foraging drives the overlay every update.** `ISSearchManager:updateOverlay` (`ISSearchManager.lua:1055`)
+  sets the targets and `setEnabled(player, isSearchMode)`, so a mod that only calls `setEnabled` gets switched
+  off again. The sanctioned handover is `setOverrideSearchManager(i, true)`. The engine then raises
+  `Events.OnOverrideSearchManager(state, playerNum)`, and vanilla's `ISSearchManager.handleOverride` (`:1450`)
+  sets `manager.isOverride`, which makes `updateOverlay` return early (`:1056`). It also leaves search mode,
+  and `checkShouldDisable` keeps foraging off while the override lasts (`:1102`). `[install]`
+- A new player object gets a new search manager (`ISSearchManager.createUI` on `OnCreatePlayer`, `:1395`),
+  which does not know about an earlier override. `Darkness` therefore releases and re-applies it on player creation.
+- Implemented in `client/TotalBlindness/Darkness.lua` (Phase 4).
 
 **Other options** (weaker):
 

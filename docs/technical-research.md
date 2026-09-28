@@ -66,6 +66,10 @@ Candidates in order of preference:
 
 Whichever wins, echo outlines are drawn **above** it in the UI layer, so they cannot be hidden by it.
 
+**Chosen for Phase 4 (2026-09-28):** option 1. `Darkness.lua` takes the overlay with
+`setOverrideSearchManager`, the engine's handover from vanilla foraging, and sets the targets from
+`Config.darkness`. Test T4 decides whether option 2 or 3 is needed.
+
 ## Echo rendering approach (D1)
 
 - **Geometry.** On each click, collect squares within radius R of the player. For each square read its edges:

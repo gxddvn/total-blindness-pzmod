@@ -8,6 +8,16 @@ local Config = {
     ---Debug log output. nil follows the game's -debug flag; true or false forces it.
     ---@type boolean|nil
     debugLogging = nil,
+
+    ---World darkness through the SearchMode vignette (client/TotalBlindness/Darkness.lua).
+    ---Each value is clamped to the engine's range for that parameter.
+    darkness = {
+        radius = 1.5,        -- clear area around the player, in the engine's radius units
+        gradientWidth = 1.0, -- soft edge between the clear area and the darkness
+        darkness = 1.0,      -- 1 = black
+        blur = 1.0,
+        desaturation = 1.0,
+    },
 }
 
 return Config

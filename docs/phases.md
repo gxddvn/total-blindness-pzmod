@@ -14,9 +14,9 @@ and the geometry reveal forward and move passive sound markers after them. The c
 |---|---|---|---|
 | 0 | Research and technical discovery | Phase 0 | COMPLETE |
 | 1 | Repository and project architecture | Phase 1 | COMPLETE |
-| 2 | Minimal valid mod | Phase 2 | IN PROGRESS |
+| 2 | Minimal valid mod | Phase 2 | COMPLETE |
 | 3 | Total Blindness trait | Phase 3 | IN PROGRESS |
-| 4 | Basic visual blindness | Phase 4 | TODO |
+| 4 | Basic visual blindness | Phase 4 | IN PROGRESS |
 | 5 | Echo event data model | Phase 5 | TODO |
 | 6 | Click ability: key, sound, zombie-audible noise | D2 | TODO |
 | 7 | First echo: click → dashed outlines of walls/doors/windows | Phase 6 + D1 | TODO |
@@ -78,6 +78,13 @@ install/test steps documented.
 - The first test also checks two architecture assumptions: `require` returns module tables, and module
   files are not executed twice.
 
+**Verified in-game (2026-09-28, 42.21.0, Mac):** COMPLETE.
+- The mod is listed and loads.
+- There are no Lua errors from the mod.
+- `require` returns module tables, and module files run once per Lua load.
+- Observed harmless noise: the engine logs `NoSuchFileException` for missing `media/AnimSets` and
+  `media/actiongroups` in the mod folders (troubleshooting.md).
+
 ## Phase 3 — Total Blindness trait
 
 **Acceptance:** negative trait in character creation, gives points (configurable value), selectable,
@@ -101,11 +108,25 @@ survives save/load, no errors for characters without it.
 - Unconfirmed until T3: whether the runtime `add` to Deaf's list works (it is logged at boot), and when
   `OnCreatePlayer` fires relative to trait assignment.
 - The balance value is temporary (spec §19).
+- **Partly verified in-game (2026-09-28):** the trait was selected in a hosted co-op game and reported
+  `ACTIVE` on both `OnNewGame` and `OnCreatePlayer`. The Deaf exclusion is `mutual` at boot.
+  Still open from T3: the +12 points in the UI, both exclusion orders in the UI, save/load, and a game
+  without the trait.
+- Found: `DisabledInMultiplayer` is not enforced by the 42.21 character creation screen, so the trait was
+  selectable in a hosted game (game-api.md §2).
 
 ## Phase 4 — Basic visual blindness
 
 **Acceptance:** without trait: normal visuals. With trait: world obscured, player controllable,
 player visible (or a marker for them), UI usable, no significant performance drop.
+
+**Implemented (2026-09-28), awaiting in-game test [T4](testing.md#t4-darkness-phase-4):**
+- `client/TotalBlindness/Darkness.lua` uses the SearchMode vignette. `setOverrideSearchManager(i, true)`
+  takes the overlay from the vanilla foraging manager. Radius, gradient, darkness, blur and desaturation
+  targets come from `Config.darkness`, clamped to the engine's ranges. `setEnabled(i, true)` turns it on.
+  The module releases the overlay when the player is not blind, and on player re-creation.
+- It replaces experiment E1: the test itself shows whether SearchMode reaches black while keeping the
+  player visible. If it does not, the fallback is the UI overlay (technical-research.md → Darkness approach).
 
 ## Phase 5 — Echo event data model
 

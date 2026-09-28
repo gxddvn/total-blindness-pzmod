@@ -34,6 +34,19 @@ With `-debug`, Lua errors also show an on-screen error counter.
 - **"Reset Lua" from the debug menu** may re-run `media/registries.lua` and fail on a duplicate id. Restart the
   game instead of using Reset Lua.
 
+## Known log noise and limitations (observed 2026-09-28, 42.21.0)
+
+- **`ERROR ... AdvancedAnimator$1.visitFileFailed ... NoSuchFileException ... media/AnimSets`** (and
+  `actiongroups`), once per mod folder. The engine looks for animation folders the mod does not have.
+  The load continues normally. Harmless.
+- **Multiplayer (Host) with the symlinked mod** logs `NetChecksum$Checksummer.addFile ... NullPointerException
+  ... absPath:null` on client and server, very likely because the mod's real path is outside `Zomboid/`.
+  Test in **Solo**. For multiplayer tests, replace the symlink with a real copy of the repo.
+- **`DisabledInMultiplayer = true` does not hide the trait** in 42.21 character creation
+  (`CharacterCreationProfession:isTraitEnabled` ignores it), so it can be picked in a hosted game.
+- **A hosted server logs `Missing translation "UI_trait_totalblindness"`.** The server process does not load
+  translations; about 200 vanilla keys are missing there too. Harmless.
+
 ## Our log lines
 
 | Line | Meaning | Action |
@@ -41,3 +54,4 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: require() did not return module tables` | The game's `require` does not return module values, so the module pattern is wrong | Send the log. The module layout needs to change (architecture.md → Module loading). |
 | `WARN: module files ran more than once` | The game executes module files both on auto-load and on `require` | Send the log. Harmless now; it matters once modules keep state. |
 | `ERROR: trait 'totalblindness:totalblindness' is not registered` | `CharacterTrait.get` found no trait: `media/registries.lua` did not run or failed | Send the log, including lines around `registries`. |
+| `darkness on for player N` / `darkness off for player N` | The SearchMode overlay was taken over or released for that player | Informational. |

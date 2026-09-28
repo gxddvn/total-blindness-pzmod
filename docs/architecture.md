@@ -46,7 +46,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
-| `Darkness` | client | Hides the world for blind players (SearchMode or fallback) | ⏳ 4 |
+| `Darkness` | client | Hides the world for blind players with the SearchMode vignette; owns the overlay while blind | ✅ Phase 4 |
 | `EchoEvent` | shared | The standard echo record: position, time, intensity, radius, source type, confidence | ⏳ 5 |
 | `EchoStore` | client | Active echoes per player, expiry, caps | ⏳ 5 |
 | `ClickAbility` | client | Key → cooldown → click sound → zombie-audible noise → echo event | ⏳ 6 |
