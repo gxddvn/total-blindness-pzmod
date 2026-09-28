@@ -19,9 +19,19 @@ local function setTargets(parameter, value)
     parameter:setTargets(clamped, clamped)
 end
 
+---The engine forwards setOverrideSearchManager to vanilla through Events.OnOverrideSearchManager.
+---Calling vanilla's handler directly as well keeps the foraging manager in sync even if that event does
+---not fire; a second call with the same state changes nothing.
+local function syncForagingManager(playerIndex, overridden)
+    if ISSearchManager and ISSearchManager.handleOverride then
+        ISSearchManager.handleOverride(overridden, playerIndex)
+    end
+end
+
 local function apply(playerIndex)
     local searchMode = getSearchMode()
     searchMode:setOverrideSearchManager(playerIndex, true)
+    syncForagingManager(playerIndex, true)
     local overlay = searchMode:getSearchModeForPlayer(playerIndex)
     local settings = Config.darkness
     setTargets(overlay:getRadius(), settings.radius)
@@ -38,6 +48,7 @@ local function release(playerIndex)
     local searchMode = getSearchMode()
     searchMode:setEnabled(playerIndex, false)
     searchMode:setOverrideSearchManager(playerIndex, false)
+    syncForagingManager(playerIndex, false)
     applied[playerIndex] = nil
     Log.info("darkness off for player " .. tostring(playerIndex))
 end
