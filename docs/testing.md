@@ -169,6 +169,9 @@ afterwards before Claude has read `console.txt`.
      in a dark room, and the Carpentry XP multiplier appears as with the printed book. A sighted character
      cannot read it ("Written in braille").
 17c. Check a bookstore or library shelf (or several houses): braille books turn up, rarer than printed ones.
+17d. Debug-spawn a few `Base.Disc_Retail` (or loot a music store): now and then one is "Audiobook: … for
+     Beginners". Play it in a CD player while blind: the subtitles read the chapters, and the skill gets XP
+     ("+ Carpentry" halos) on the teaching lines. A second character standing next to you gets it too.
 
 **G2. Maps and lifecycle**
 

@@ -337,3 +337,13 @@ around the player and also darkens the character. See design D4.
 - **Loot**: every vanilla loot list that has a skill book also gets its braille edition at
   `BrailleBookRatio` × its weight (sandbox, default 0.5: one braille book for every two printed ones).
 
+**V6b audiobooks implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Media** (spec §44–45): 23 audiobooks, one per skill that has both a book series and a vanilla media XP code
+  (all but Maintenance), recorded on retail CDs in vanilla's own media system (no new infrastructure). Anyone
+  can play them on any CD player; each has 10 lines, 8 of which teach (+1 media code = 50 XP each), up to the
+  sandbox media XP cutoff, like vanilla's educational tapes. They are the only "rare" CDs, so about one retail
+  CD in ten is an audiobook.
+- **Shared listening** (§46–47): vanilla already gives each line's XP to every player within 5 tiles on the
+  same floor, indoors or outdoors alike, once per line per player. That covers audiobooks, TV and radio.
+- Adding them to an existing world is safe: new media ids are appended to the save's list.
+

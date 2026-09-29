@@ -514,6 +514,28 @@ unless tagged otherwise.
   `square:getFloor()` (86 uses), a sprite's `getName()` with street tiles named `blends_street_01_*`
   (`server/BuildingObjects/ISShovelGroundCursor.lua:109`), and `square:getZone():getType()`
   (`server/Map/MapObjects/MOTrap.lua:93`); roads are the map's `Nav` zone type (`shared/Foraging/forageZones.lua:41`).
+- **Skill books and reading** `[install]`: 120 skill books in `scripts/generated/items/literature.txt`
+  (`SkillTrained`, `LvlSkillTrained`, `NumLevelsTrained`, `NumberOfPages`); names in `Translate/EN/ItemName.json`
+  as `"Base.BookCarpentry1"`. `ISReadABook` (`shared/TimedActions/ISReadABook.lua`) checks `tooDarkToRead()` in
+  `isValid` (`:6`), grants the XP multiplier as pages are read (`checkMultiplier`, `addXpMultiplier`), and the
+  inventory menu greys "Read" out in the dark (`ISInventoryPaneContextMenu.doLiteratureMenu`, `:1030`).
+  `SkillBook[skill].perk` maps a book's skill to its perk (`server/XpSystem/XPSystem_SkillBook.lua`).
+- **Loot lists** `[install]`: flat `{ "BookCarpentry1", 10, … }` arrays under `ProceduralDistributions.list.<name>.items`
+  (`server/Items/ProceduralDistributions.lua:5958`) and the room tables; `Events.OnPreDistributionMerge` runs before
+  the merge (`server/Items/SuburbsDistributions.lua:208`).
+- **Recorded media** (VHS, CDs):
+  - Entries are `RecMedia[id] = { itemDisplayName, title, author, extra, spawning, category, lines = { { text,
+    r, g, b, codes } } }`, registered on `Events.OnInitRecordedMedia` (`shared/RecordedMedia/ISRecordedMedia.lua`).
+    A retail CD is one item, `Base.Disc_Retail` (`MediaCategory = CDs`). `[install]`
+  - A new retail CD gets a random entry: 60 % from spawning 0, 30 % from 1, 10 % from 2
+    (`RecordedMedia.getRandomFromCategory`). Vanilla has 36 CDs at 0, 33 at 1 and none at 2. `[bytecode]`
+  - A world saves its ordered list of media ids (`recorded_media.bin`); an id already in it keeps its index and
+    a new one is appended (`RecordedMedia.register`, `load`), so new media never change discs in a save.
+    `[bytecode]`
+  - Playing a line raises `Events.OnDeviceText(guid, codes, x, y, z, line)`. `ISRadioInteractions` applies the
+    codes to every local player within 5 tiles on the same floor, both indoors or both outdoors, awake, once
+    per line (`isKnownMediaLine`): `CRP+1` is 50 XP of Carpentry (`doSkill`), none at or above the sandbox
+    `LevelForMediaXPCutoff`, with a per-code cooldown. `[install]` (`shared/RadioCom/ISRadioInteractions.lua`)
 - **Closing maps** `[install]`:
   - The world map is `ISWorldMap_instance`, closed with `:close()` (`ISWorldMap.lua:1157`). Vanilla's
     `HideWorldMap` and `ToggleWorldMap` check `IsAllowed()` first (`:1575,1582`), so a map that was open when
