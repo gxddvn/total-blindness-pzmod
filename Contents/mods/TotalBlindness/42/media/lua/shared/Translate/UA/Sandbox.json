@@ -28,7 +28,7 @@
     "Sandbox_TotalBlindness_ReadAloudMaxListeners_tooltip": "Скільки найближчих гравців можуть слухати одне читання.",
     "Sandbox_TotalBlindness_SerumSuccessChance": "Шанс успіху сироватки",
     "Sandbox_TotalBlindness_SerumSuccessChance_tooltip": "Шанс, що сироватка для зорового нерва перетворить повну сліпоту на короткозорість. Інакше вона не діє: дозу витрачено, сліпота лишається.",
-    "Sandbox_TotalBlindness_SerumCount": "Сироваток на світ",
+    "Sandbox_TotalBlindness_SerumCount": "Кількість сироваток у світі",
     "Sandbox_TotalBlindness_SerumCount_tooltip": "Скільки сироваток для зорового нерва взагалі може з'явитися в цьому світі. Нових на заміну не буде.",
     "Sandbox_TotalBlindness_SerumChanceSecure": "Шанс сироватки: лабораторії й військові склади",
     "Sandbox_TotalBlindness_SerumChanceSecure_tooltip": "Шанс, що контейнер у лабораторії, на військовому складі чи військовий ящик під час першого обшуку міститиме сироватку (поки сироватки лишаються).",

@@ -84,7 +84,10 @@ the Workshop. Before uploading, `validateContents` refuses:
   (`validatePreviewImage` → `PreviewNotFound`, `PreviewFileSize`, `PreviewFormat`, `PreviewDimensions`).
 
 `workshop.txt` keys (`readWorkshopTxt`): `version`, `id`, `title`, repeated `description`, `tags` separated by `;`,
-and `visibility`: `public`, `friendsOnly`, `private` or `unlisted` (`getVisibilityInteger`). The tag list is
+and `visibility`: `public`, `friendsOnly`, `private` or `unlisted` (`getVisibilityInteger`). The in-game uploader
+writes the file back: the title, description, tags and visibility when you leave its first page, and the new
+item's `id` once Steam creates it (`WorkshopSubmitScreen.lua:346-350` and `:1157-1158`, `writeWorkshopTxt`)
+`[install]`. Without that id, the next upload creates a second item. The tag list is
 `media/WorkshopTags.txt` `[install]` (among others `Build 42`, `Traits`, `Hardmode`, `Multiplayer`, `WIP`).
 `tools/package.py` runs the same checks on its build.
 
@@ -202,7 +205,8 @@ The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` a
 **Translation texts are Java format strings** `[bytecode]` (`Translator.formatFixer`,
 `reportMissingArgumentsFromPastAbuse`). When a file loads, the pattern `%%|%([1-9])` rewrites `%1`…`%9` to
 `%1$s`… and keeps `%%`; `getText(key, args)` then formats the text with `String.formatted(args)`, which turns `%%`
-into `%`. A lone `%` breaks the formatting: the engine logs `ERROR: Formatting "…"` and retries after a regex
+into `%`. Lua's `getText` has a single varargs signature (`LuaManager$GlobalObject.getText(String, Object[])`), so a
+call without arguments formats the text too. A lone `%` breaks the formatting: the engine logs `ERROR: Formatting "…"` and retries after a regex
 repair that leaves `%.` broken. Vanilla writes a literal percent as `%%` (`"%1%% full (%2%% or more required)."`,
 `Translate/EN/IG_UI.json` `[install]`). `tools/validate.py` checks every language for this.
 

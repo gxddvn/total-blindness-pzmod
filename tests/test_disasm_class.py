@@ -48,8 +48,11 @@ def tiny_class():
             + struct.pack(">H", 0))
 
 
-def concat_class():
-    """class T { static String f(String s) { return "media/textures/" + s; } } as javac 9+ compiles it."""
+def concat_class(call="makeConcatWithConstants"):
+    """class T { static String f(String s) { return "media/textures/" + s; } } as javac 9+ compiles it.
+
+    With another `call`, the same String argument belongs to some other bootstrap method (e.g. a switch on strings).
+    """
     pool = [
         utf8("T"),                                           # 1
         b"\x07" + struct.pack(">H", 1),                      # 2 Class T
@@ -60,7 +63,7 @@ def concat_class():
         utf8("Code"),                                        # 7
         utf8("media/textures/\x01"),                         # 8 the recipe; \x01 marks an argument
         b"\x08" + struct.pack(">H", 8),                      # 9 String #8
-        utf8("makeConcatWithConstants"),                     # 10
+        utf8(call),                                          # 10
         b"\x0c" + struct.pack(">HH", 10, 6),                 # 11 NameAndType
         b"\x12" + struct.pack(">HH", 0, 11),                 # 12 InvokeDynamic, bootstrap method 0
         utf8("BootstrapMethods"),                            # 13
@@ -99,6 +102,11 @@ class DisasmTests(unittest.TestCase):
         lines = disasm_class.disassemble(classfile, classfile.methods[0][2])
         self.assertEqual(lines[1], '    1 invokedynamic dynamic makeConcatWithConstants:'
                                    '(Ljava/lang/String;)Ljava/lang/String; "media/textures/{}"')
+
+    def test_other_bootstrap_methods_show_no_template(self):
+        classfile = disasm_class.ClassFile(concat_class(call="typeSwitch"))
+        lines = disasm_class.disassemble(classfile, classfile.methods[0][2])
+        self.assertEqual(lines[1], "    1 invokedynamic dynamic typeSwitch:(Ljava/lang/String;)Ljava/lang/String;")
 
     def test_rejects_other_files(self):
         with self.assertRaises(ValueError):

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from validate import check_lua_source, translation_problems  # noqa: E402
+from validate import check_lua_source, placeholders, translation_problems  # noqa: E402
 
 
 def errors(src):
@@ -78,6 +78,13 @@ class TranslationTest(unittest.TestCase):
         self.assertEqual(translation_problems({"a": "Операція на очах"}, english),
                          ["'a': placeholders differ from the English text"])
         self.assertEqual(translation_problems({"z": "Зайве"}, english), ["'z': not in the English file"])
+
+    def test_placeholders_are_read_like_the_game_reads_them(self):
+        self.assertEqual(placeholders("on %1, %2%% done"), {"1", "2"})
+        self.assertEqual(placeholders("100%%1st"), set(), "%% is a literal percent; the 1 after it is text")
+
+    def test_a_non_text_english_value_does_not_crash_the_check(self):
+        self.assertEqual(translation_problems({"a": "%1"}, {"a": 5}), [])
 
 
 if __name__ == "__main__":

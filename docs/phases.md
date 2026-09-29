@@ -464,7 +464,7 @@ around the player and also darkens the character. See design D4.
   `mod.info` with an id, a square 256 or 512 px PNG preview of at most 1 024 000 bytes, a known visibility and tags.
 - `--install DIR --replace-link` puts a real copy where the development symlink is, because hosted games fail their
   checksum on the link; `--relink DIR` puts the link back. The script replaces only folders it made itself.
-- Verified by 15 unit tests and a real build (68 files, 379 KiB). The upload itself happens in the game, as part
+- Verified by unit tests and a real build (68 files at the time, 379 KiB). The upload itself happens in the game, as part
   of the publication after the final test.
 - Along the way, the class-file disassembler learned to show string templates (`"media/textures/{}"`). They showed
   that translation texts are Java format strings: the surgery chance `…%1%.` would have failed to format in the
@@ -488,3 +488,18 @@ around the player and also darkens the character. See design D4.
 - The icon lookup (`Item_X`, then `media/textures/Item_X.png`, else a question mark) was read from the bytecode
   ([game-api.md §1](game-api.md)). `validate.py` fails when one of the mod's own icons has no file and checks the
   32×32 size.
+- **Review of V11–V13 (2026-09-29).** No blocker; 2 major issues, both fixed:
+  - a copy installed for the Workshop upload gets the new item's `id=` written into its `workshop.txt` by the
+    game's uploader, and `--relink` or a new `--install` would have deleted it, so the next upload would have
+    created a second Workshop item. The marker now lists the files and their hashes, a changed folder is kept, and
+    the error names the id to add to the repository's `workshop.txt`;
+  - `--zip` could overwrite a file of the same name it had not made; it now rewrites only its own zip (marked by
+    the zip comment).
+
+  Minor fixes: installing onto the build itself is refused; folders are compared by identity, so another letter
+  case on the Mac's case-insensitive disk cannot slip into the repository or `Contents/`; a symlinked folder in
+  `Contents/` stops the build instead of being left out; only `42`-series version folders count for `mod.info`;
+  the validator reads `%%1` as a literal percent, no longer crashes on a non-text English value, and finds icons in
+  `common/` and on lines without a trailing comma; the disassembler shows templates only for string
+  concatenation; «Кількість сироваток у світі». Kept on purpose: «Дезинфікуючий засіб» in the surgery list, because
+  the game's Ukrainian item has that exact name. 49 Python tests pass (23 for packaging).

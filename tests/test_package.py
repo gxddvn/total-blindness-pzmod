@@ -55,6 +55,22 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(package.PackageError):
             package.build(foreign)
 
+    def test_building_inside_contents_is_refused(self):
+        with self.assertRaises(package.PackageError):
+            package.build(package.ROOT / "Contents" / "x")
+        variant = package.ROOT / "contents"
+        if variant.exists():  # a case-insensitive disk (macOS): the same folder under another spelling
+            with self.assertRaises(package.PackageError):
+                package.build(variant / "x")
+
+    def test_a_symlinked_folder_is_refused_not_skipped(self):
+        src = self.dir / "src"
+        write(self.dir / "elsewhere" / "a.lua", "x")
+        src.mkdir()
+        (src / "linked").symlink_to(self.dir / "elsewhere", target_is_directory=True)
+        with self.assertRaises(package.PackageError):
+            package.copy_filtered(src, self.dir / "dst")
+
     def test_junk_is_left_out(self):
         src = self.dir / "src"
         for name in ("a.lua", ".DS_Store", "b.pyc", "c.lua~", "__pycache__/d.py", ".placeholder"):
@@ -71,6 +87,16 @@ class BuildTests(unittest.TestCase):
         self.assertIn("TotalBlindness/Contents/mods/TotalBlindness/42/mod.info", names)
         self.assertIn("TotalBlindness/preview.png", names)
         self.assertFalse(any(package.MARKER in n for n in names))
+
+    def test_zip_replaces_only_its_own_zip(self):
+        item, _ = package.build(self.dir)
+        path = self.dir / "t.zip"
+        package.zip_item(item, path)
+        package.zip_item(item, path)  # its own: replaced
+        write(path, "someone else's file")
+        with self.assertRaises(package.PackageError):
+            package.zip_item(item, path)
+        self.assertEqual(path.read_text(encoding="utf-8"), "someone else's file")
 
 
 class WorkshopCheckTests(unittest.TestCase):
@@ -103,6 +129,10 @@ class WorkshopCheckTests(unittest.TestCase):
         write(self.item / "Contents" / "mods" / "C" / "common" / "mod.info", "id=C\n")
         self.assertEqual(package.workshop_problems(self.item), [])
 
+    def test_a_version_folder_the_game_would_not_load_does_not_count(self):
+        (self.item / "Contents" / "mods" / "M" / "42").rename(self.item / "Contents" / "mods" / "M" / "43")
+        self.assertIn("mods/M: no mod.info", "\n".join(package.workshop_problems(self.item)))
+
     def test_mod_info_without_an_id_is_reported(self):
         write(self.item / "Contents" / "mods" / "M" / "42" / "mod.info", "name=M\n")
         self.assertIn("no id", "\n".join(package.workshop_problems(self.item)))
@@ -134,6 +164,33 @@ class InstallTests(unittest.TestCase):
             package.install(self.item, self.target)
         self.assertTrue((self.target / "keep.txt").is_file())
 
+    def test_keeps_its_copy_once_the_game_wrote_a_workshop_id_into_it(self):
+        package.install(self.item, self.target)
+        workshop = self.target / "workshop.txt"
+        workshop.write_text(workshop.read_text(encoding="utf-8") + "id=3456789012\n", encoding="utf-8")
+        for action in (lambda: package.install(self.item, self.target), lambda: package.relink(self.target)):
+            with self.assertRaises(package.PackageError) as caught:
+                action()
+            self.assertIn("id=3456789012", str(caught.exception), "the error names the id to keep")
+        self.assertIn("id=3456789012", workshop.read_text(encoding="utf-8"))
+
+    def test_keeps_its_copy_when_a_file_was_added_or_removed(self):
+        package.install(self.item, self.target)
+        write(self.target / "Contents" / "notes.txt", "mine")
+        with self.assertRaises(package.PackageError):
+            package.install(self.item, self.target)
+        (self.target / "Contents" / "notes.txt").unlink()
+        (self.target / "preview.png").unlink()
+        with self.assertRaises(package.PackageError):
+            package.relink(self.target)
+
+    def test_installing_onto_the_build_itself_is_refused(self):
+        with self.assertRaises(package.PackageError):
+            package.install(self.item, self.item)
+        with self.assertRaises(package.PackageError):
+            package.install(self.item, self.item / "Contents" / "copy")
+        self.assertTrue((self.item / "Contents").is_dir(), "the build is untouched")
+
     def test_a_symlink_is_replaced_only_on_request_and_its_target_survives(self):
         linked = self.dir / "repo-like"
         write(linked / "source.lua", "x")
@@ -157,11 +214,27 @@ class InstallTests(unittest.TestCase):
         with self.assertRaises(package.PackageError):
             package.relink(self.target)
 
+    def test_relink_refuses_broken_and_foreign_links(self):
+        self.target.parent.mkdir(parents=True)
+        self.target.symlink_to(self.dir / "missing", target_is_directory=True)
+        with self.assertRaises(package.PackageError):
+            package.relink(self.target)
+        self.target.unlink()
+        (self.dir / "other").mkdir()
+        self.target.symlink_to(self.dir / "other", target_is_directory=True)
+        with self.assertRaises(package.PackageError):
+            package.relink(self.target)
+        self.assertTrue(self.target.is_symlink(), "the link is left as it was")
+
     def test_targets_inside_the_repository_are_refused(self):
         with self.assertRaises(package.PackageError):
             package.install(self.item, package.ROOT / "build" / "copy")
         with self.assertRaises(package.PackageError):
             package.relink(package.ROOT)
+        variant = package.ROOT.parent / package.ROOT.name.upper()
+        if variant.exists():  # a case-insensitive disk: the repository under another spelling
+            with self.assertRaises(package.PackageError):
+                package.install(self.item, variant / "Contents" / "mods" / "Copy")
 
 
 if __name__ == "__main__":

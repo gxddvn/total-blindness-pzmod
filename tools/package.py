@@ -21,11 +21,15 @@ Usage:
   python3 tools/package.py --install DIR     also copy the build to DIR, e.g. ~/Zomboid/Workshop/TotalBlindness
   python3 tools/package.py --relink DIR      put the development symlink back at DIR, removing the copy there
 
---install replaces only a folder this script made (it holds a .totalblindness-package marker). A symlink at DIR
-(the development setup) stays unless --replace-link is given; then the link itself is removed, never the
-repository it points to. --no-validate skips tools/validate.py; --out DIR builds somewhere other than build/.
+The script deletes or replaces only what it made itself, unchanged: every folder it makes holds a
+.totalblindness-package marker listing its files and their hashes, and a folder whose files differ from that list
+is kept (the game's uploader writes the Workshop id into workshop.txt, for one). A symlink at DIR (the development
+setup) stays unless --replace-link is given; then the link itself is removed, never the repository it points to.
+--no-validate skips tools/validate.py; --out DIR builds somewhere other than build/.
 """
 import argparse
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -38,6 +42,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MOD_ID = "TotalBlindness"
 MARKER = ".totalblindness-package"
+ZIP_COMMENT = b"Made by tools/package.py"
+GAME_MAJOR = 42  # version folders the game loads for Build 42: 42, 42.x (between the minimum and the running version)
 ITEM_FILES = ("preview.png", "workshop.txt")
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", "__pycache__", ".git"}
 JUNK_SUFFIXES = (".pyc", ".swp", "~")
@@ -61,9 +67,15 @@ def is_junk(name):
 
 
 def copy_filtered(src, dst):
-    """Copies the tree at src into dst, leaving out OS and editor junk. Returns the number of files copied."""
+    """Copies the tree at src into dst, leaving out OS and editor junk. Returns the number of files copied.
+
+    A symlinked folder is refused rather than skipped: os.walk does not enter it, so it would silently be missing.
+    """
     count = 0
     for dirpath, dirnames, filenames in os.walk(src):
+        for name in dirnames:
+            if (Path(dirpath) / name).is_symlink():
+                raise PackageError(f"{Path(dirpath) / name}: a symlinked folder would be left out; use a real folder")
         dirnames[:] = sorted(d for d in dirnames if not is_junk(d))
         target = dst / Path(dirpath).relative_to(src)
         target.mkdir(parents=True, exist_ok=True)
@@ -74,30 +86,94 @@ def copy_filtered(src, dst):
     return count
 
 
-def outside_repo(path):
-    """The path, refused when it lies inside the repository (a copy there could replace the sources).
+def absolute(path):
+    """An absolute path, with ~ expanded but links and .. kept (they are compared by identity, see `inside`)."""
+    return Path(path).expanduser().absolute()
 
-    The last part is not resolved: a development symlink pointing at the repository is a valid target.
+
+def inside(path, base):
+    """Whether path is base or lies inside it.
+
+    Existing folders are compared by identity (os.path.samefile), so every spelling of the same folder counts:
+    another letter case on a case-insensitive disk, symlinks among the parents, "..". The last part is not
+    followed when it is a symlink: the development link to the repository is a valid target, not the repository.
     """
-    path = path.expanduser()
-    located = path.parent.resolve() / path.name
-    if located == ROOT or ROOT in located.parents:
+    candidates = ([] if path.is_symlink() else [path]) + list(path.parents)
+    return base.exists() and any(c.exists() and os.path.samefile(c, base) for c in candidates)
+
+
+def outside_repo(path):
+    """The path, refused when it lies inside the repository (a copy there could replace the sources)."""
+    path = absolute(path)
+    if inside(path, ROOT):
         raise PackageError(f"{path}: inside the repository; choose a folder outside it")
     return path
 
 
+def file_hashes(folder):
+    """{relative path: sha1} of every file in folder, the marker excepted; links are recorded by their target."""
+    hashes = {}
+    for dirpath, _, filenames in os.walk(folder):
+        for name in filenames:
+            path = Path(dirpath) / name
+            key = path.relative_to(folder).as_posix()
+            if key != MARKER:
+                hashes[key] = ("link:" + os.readlink(path) if path.is_symlink()
+                               else hashlib.sha1(path.read_bytes()).hexdigest())
+    return hashes
+
+
+def write_marker(folder):
+    record = {"made_by": "tools/package.py", "files": file_hashes(folder)}
+    (folder / MARKER).write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def changes_since_made(folder):
+    """(added, removed, changed) file lists against the marker, or None when the marker cannot be read."""
+    try:
+        recorded = json.loads((folder / MARKER).read_text(encoding="utf-8"))["files"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    now = file_hashes(folder)
+    return (sorted(set(now) - set(recorded)), sorted(set(recorded) - set(now)),
+            sorted(k for k in set(now) & set(recorded) if now[k] != recorded[k]))
+
+
+def workshop_id_hint(folder):
+    """When the game's uploader wrote a Workshop id the repository lacks, what to do with it."""
+    try:
+        found = read_key_values(folder / "workshop.txt").get("id", [""])[0]
+        known = read_key_values(ROOT / "workshop.txt").get("id", [""])[0] if (ROOT / "workshop.txt").is_file() else ""
+    except (OSError, UnicodeDecodeError):
+        return ""
+    if not found or found == known:
+        return ""
+    return (f" Its workshop.txt has id={found}, written by the game's uploader: add that line to the repository's"
+            f" workshop.txt and commit it, so the next upload updates the same Workshop item.")
+
+
 def remove_own_folder(path, what):
-    """Deletes a folder this script made earlier; refuses anything else."""
-    if path.is_symlink() or (path.exists() and not (path / MARKER).is_file()):
+    """Deletes a folder this script made, if nothing in it changed since; refuses anything else."""
+    if not path.exists() and not path.is_symlink():
+        return
+    if path.is_symlink() or not path.is_dir() or not (path / MARKER).is_file():
         raise PackageError(f"{path}: exists and was not made by tools/package.py; {what}")
-    if path.exists():
-        shutil.rmtree(path)
+    changes = changes_since_made(path)
+    if changes is None:
+        raise PackageError(f"{path}: its {MARKER} cannot be read (an older tools/package.py?); "
+                           f"check the folder and delete it yourself")
+    if any(changes):
+        listed = "; ".join(f"{label}: {', '.join(names[:5])}{' …' if len(names) > 5 else ''}"
+                           for label, names in zip(("added", "removed", "changed"), changes) if names)
+        raise PackageError(f"{path}: changed since tools/package.py made it ({listed}), so it was kept."
+                           f"{workshop_id_hint(path)} Save what you need, delete the folder yourself and run again.")
+    shutil.rmtree(path)
 
 
 def build(out):
     """Builds <out>/TotalBlindness. Returns (item folder, number of files in Contents)."""
-    out = out.expanduser().resolve()
-    if out == ROOT / "Contents" or ROOT / "Contents" in out.parents:
+    out = absolute(out)
+    if inside(out, ROOT / "Contents"):
         raise PackageError(f"{out}: cannot build inside Contents/")
     item = out / MOD_ID
     remove_own_folder(item, "choose another --out")
@@ -105,7 +181,7 @@ def build(out):
     for name in ITEM_FILES:
         if (ROOT / name).is_file():
             shutil.copy2(ROOT / name, item / name)
-    (item / MARKER).write_text("Made by tools/package.py; it may replace this folder.\n", encoding="utf-8")
+    write_marker(item)
     return item, count
 
 
@@ -151,10 +227,12 @@ def workshop_problems(item, tags=None):
             problems.append(f"{path.relative_to(item).as_posix()}: the Workshop refuses this file type")
     mods = contents / "mods"
     for mod in sorted(p for p in mods.iterdir() if p.is_dir()) if mods.is_dir() else []:
-        folders = [mod / "common"] + sorted(p for p in mod.iterdir() if p.is_dir() and VERSION_DIR.match(p.name))
+        # The game accepts version folders between its minimum and running version; for Build 42 that is 42(.x).
+        folders = [mod / "common"] + sorted(p for p in mod.iterdir() if p.is_dir() and VERSION_DIR.match(p.name)
+                                            and int(p.name.split(".")[0]) == GAME_MAJOR)
         ids = [read_key_values(f / "mod.info").get("id", [""])[0] for f in folders if (f / "mod.info").is_file()]
         if not ids:
-            problems.append(f"Contents/mods/{mod.name}: no mod.info in common/ or in a version folder")
+            problems.append(f"Contents/mods/{mod.name}: no mod.info in common/ or in a {GAME_MAJOR}/ version folder")
         elif not all(ids):
             problems.append(f"Contents/mods/{mod.name}: a mod.info has no id")
     preview = item / "preview.png"
@@ -187,9 +265,23 @@ def workshop_problems(item, tags=None):
     return problems
 
 
+def own_zip(path):
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return archive.comment == ZIP_COMMENT
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
 def zip_item(item, path):
-    """A zip of the item as TotalBlindness/..., to unzip into another player's Zomboid/Workshop."""
+    """A zip of the item as TotalBlindness/..., to unzip into another player's Zomboid/Workshop.
+
+    An existing file there is replaced only when it is a zip this script made (its comment says so).
+    """
+    if path.is_symlink() or (path.exists() and not own_zip(path)):
+        raise PackageError(f"{path}: exists and was not made by tools/package.py; choose another --out")
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.comment = ZIP_COMMENT
         for file in sorted(p for p in item.rglob("*") if p.is_file() and p.name != MARKER):
             archive.write(file, (Path(MOD_ID) / file.relative_to(item)).as_posix())
     return path
@@ -198,6 +290,8 @@ def zip_item(item, path):
 def install(item, target, replace_link=False):
     """Copies the built item to target (a Workshop item folder), replacing only what this script made."""
     target = outside_repo(target)
+    if inside(target, item) or inside(item, target):
+        raise PackageError(f"{target}: that is where the build is; install it somewhere else")
     if target.is_symlink():
         if not replace_link:
             raise PackageError(f"{target}: a symlink (the development setup); add --replace-link to swap it "
@@ -206,7 +300,7 @@ def install(item, target, replace_link=False):
     else:
         remove_own_folder(target, "move it away first")
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(item, target)
+    shutil.copytree(item, target)  # the marker comes along, so the copy is known to be the script's
     return target
 
 
@@ -214,9 +308,9 @@ def relink(target):
     """Replaces a copy this script installed at target with a symlink to the repository."""
     target = outside_repo(target)
     if target.is_symlink():
-        if target.resolve() == ROOT:
+        if target.exists() and os.path.samefile(target, ROOT):
             return False
-        raise PackageError(f"{target}: a symlink to somewhere else; remove it yourself")
+        raise PackageError(f"{target}: a broken symlink or one to somewhere else; remove it yourself")
     remove_own_folder(target, "move it away first")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.symlink_to(ROOT, target_is_directory=True)

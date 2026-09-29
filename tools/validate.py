@@ -387,11 +387,12 @@ def check_references(version_dir):
             if not (version_dir / ref).is_file() and not (MOD_DIR / "common" / ref).is_file():
                 report("FAIL", f"{rel(script)}: '{ref}' does not exist in 42/ or common/")
         # Icon = X shows the texture Item_X: the game's packs first, then media/textures/Item_X.png ([bytecode]).
-        for icon in re.findall(r"^\s*Icon\s*=\s*([\w.]+)\s*,", text, flags=re.M):
-            png = media / "textures" / f"Item_{icon}.png"
-            if png.is_file():
+        for icon in re.findall(r"^\s*Icon\s*=\s*([\w.]+)\s*,?\s*$", text, flags=re.M):
+            pngs = [d / "media" / "textures" / f"Item_{icon}.png" for d in (version_dir, MOD_DIR / "common")]
+            found = [png for png in pngs if png.is_file()]
+            for png in found:
                 check_png(png, (32, 32))
-            elif icon.startswith(MOD_ID):
+            if not found and icon.startswith(MOD_ID):
                 report("FAIL", f"{rel(script)}: icon '{icon}' has no media/textures/Item_{icon}.png")
     keys = {}
     translate = media / "lua" / "shared" / "Translate" / "EN"
@@ -407,7 +408,9 @@ def check_references(version_dir):
                     report("FAIL", f"{rel(lua_file)}:{line_no}: translation key '{key}' is missing from Translate/EN")
 
 
-PLACEHOLDER = re.compile(r"%[1-9]")
+def placeholders(text):
+    """The %1..%9 in a text, read left to right like the game's `%%|%([1-9])`: in "%%1" the 1 is literal."""
+    return {digit for digit in re.findall(r"%%|%([1-9])", text) if digit}
 
 
 def translation_problems(values, english=None):
@@ -427,7 +430,7 @@ def translation_problems(values, english=None):
         if english is not None:
             if key not in english:
                 problems.append(f"'{key}': not in the English file")
-            elif set(PLACEHOLDER.findall(text)) != set(PLACEHOLDER.findall(english[key])):
+            elif isinstance(english[key], str) and placeholders(text) != placeholders(english[key]):
                 problems.append(f"'{key}': placeholders differ from the English text")
     return problems
 

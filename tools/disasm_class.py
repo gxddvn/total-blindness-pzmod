@@ -197,7 +197,8 @@ class ClassFile:
         if entry is None or entry[0] != "name" or entry[2] != 8:  # the first argument must be a String
             return None
         recipe = self.text(args[0]).replace("\x01", "{}").replace("\x02", "{const}")
-        return recipe.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        return (recipe.replace("\\", "\\\\").replace('"', '\\"')
+                .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t"))
 
     def text(self, index):
         """A constant-pool entry as readable text."""
@@ -216,9 +217,10 @@ class ClassFile:
             if tag == 12:
                 return self.text(first) + ":" + self.text(second)
             if tag in (17, 18):
-                recipe = self.concat_recipe(first) if tag == 18 else None
+                call = self.text(second)
+                recipe = self.concat_recipe(first) if tag == 18 and call.startswith("makeConcatWithConstants:") else None
                 suffix = f' "{recipe}"' if recipe is not None else ""
-                return "dynamic " + self.text(second) + suffix
+                return "dynamic " + call + suffix
             return self.text(first) + "." + self.text(second)
         return "?"
 

@@ -105,9 +105,11 @@ python3 tools/package.py --zip   # also build/TotalBlindness.zip, for another pl
 
 - The build leaves out OS and editor junk (`.DS_Store`, `__pycache__`, swap files). It keeps
   `common/.placeholder`, because the Workshop does not upload empty folders.
-- The checks: `Contents/` holds only `mods/`; no `.exe .dll .bat .app .dylib .sh .so .zip` anywhere; each mod has a
-  `mod.info` with an id; `preview.png` is a square PNG of 256 or 512 px and at most 1 024 000 bytes;
-  `workshop.txt` has a title, a known visibility and only tags from the game's `WorkshopTags.txt`.
+- The checks: `Contents/` holds only the folders the game allows (`buildings/`, `creative/`, `mods/`; ours is
+  `mods/`); no `.exe .dll .bat .app .dylib .sh .so .zip` anywhere; each mod has a `mod.info` with an id in
+  `common/` or `42/`; `preview.png` is a square PNG of 256 or 512 px and at most 1 024 000 bytes; `workshop.txt` has
+  a version and a title, a known visibility and only tags from the game's `WorkshopTags.txt`. A symlinked folder
+  inside `Contents/` stops the build (it would be left out).
 - **Hosted games need a copy, not the symlink.** On the linked folder a hosted game fails its file checksum
   ([troubleshooting.md](troubleshooting.md)). Swap the link for a copy before a multiplayer test and back after:
 
@@ -116,11 +118,15 @@ python3 tools/package.py --zip   # also build/TotalBlindness.zip, for another pl
   python3 tools/package.py --relink ~/Zomboid/Workshop/TotalBlindness
   ```
 
-  `--install` replaces only a folder the script made itself (it holds a `.totalblindness-package` marker).
-  `--replace-link` removes the symlink itself, never the repository behind it. While the copy is installed, code
-  changes reach the game only after another `--install`.
+  The script replaces or deletes only what it made itself and only while it is unchanged: every folder it makes
+  holds a `.totalblindness-package` marker listing its files and their hashes, and `--zip` rewrites only its own
+  zip. `--replace-link` removes the symlink itself, never the repository behind it. While the copy is installed,
+  code changes reach the game only after another `--install`.
 - **Uploading to the Workshop** happens in the game (main menu → Workshop), from the item in
   `Zomboid/Workshop/TotalBlindness`. Install the build there first, as above, so the upload takes the clean copy.
+  The first upload writes the new item's `id=` into that copy's `workshop.txt` (the uploader also saves the title,
+  description, tags and visibility there). From then on the script keeps the copy and names the id: add the `id=`
+  line to the repository's `workshop.txt` and commit it, so every later upload updates the same Workshop item.
 
 ## Reference sources for the game API
 
