@@ -43,7 +43,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V5 | Map and minimap blocked for blind players | IN PROGRESS |
 | V6 | Blind books, audiobooks, shared learning | IN PROGRESS |
 | V7 | Serum: item, two global spawns, treatment to Short Sighted | IN PROGRESS |
-| V8 | Multiplayer surgery | TODO |
+| V8 | Multiplayer surgery | IN PROGRESS |
 | V9 | Balance, multiplayer, save/load, performance | TODO |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
@@ -373,4 +373,17 @@ around the player and also darkens the character. See design D4.
   ModData, so logins, restarts and reloads never add more; serums are ordinary items after that.
 - **Not verified**: which B42 map rooms carry these names (the vanilla loot tables use them); if the secure
   places turn out to be elsewhere, the room list in `Serum.lua` is the one place to change.
+
+**V8 eye surgery implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Who** (spec §54, §57): another player with First Aid at `SurgeryMinLevel` (10). First Aid is vanilla's
+  `Perks.Doctor`, the spec's "Medicine". Nobody can operate on themselves.
+- **Where and with what** (§55): both in a hospital room, medical room or laboratory (vanilla room names
+  `hospitalroom`, `medical`, `medicaloffice`, `laboratory`); the patient seated, lying or asleep within 2 tiles;
+  the surgeon carries a scalpel, tweezers, a suture needle and alcohol wipes or disinfectant.
+- **Procedure**: right-click next to the blind player → "Eye surgery on <name>"; when something is missing the
+  option is greyed out and lists every missing item. The surgeon walks up and operates for 3 000 ticks (about a
+  minute), facing the patient; it stops if the patient moves or a requirement disappears.
+- **Outcome** (§56, §58): the suture needle and a wipe are used up either way. With `SurgerySuccessChance`
+  (25 %) Total Blindness is removed entirely: normal sight, unlike the serum's Short Sighted. Otherwise nothing
+  else happens. Applied in `complete()` (the server in multiplayer), which syncs the patient's traits.
 

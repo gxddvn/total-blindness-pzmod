@@ -104,3 +104,15 @@ option TotalBlindness.SerumChancePharmacy
     type = double, min = 0, max = 1, default = 0.02,
     page = TotalBlindness, translation = TotalBlindness_SerumChancePharmacy,
 }
+
+option TotalBlindness.SurgerySuccessChance
+{
+    type = double, min = 0, max = 1, default = 0.25,
+    page = TotalBlindness, translation = TotalBlindness_SurgerySuccessChance,
+}
+
+option TotalBlindness.SurgeryMinLevel
+{
+    type = integer, min = 0, max = 10, default = 10,
+    page = TotalBlindness, translation = TotalBlindness_SurgeryMinLevel,
+}

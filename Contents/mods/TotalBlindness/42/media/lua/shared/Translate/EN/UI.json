@@ -15,5 +15,17 @@
     "UI_TotalBlindness_CannotSeeTextTooltip": "You are blind: print and pictures are closed to you. Braille editions, audiobooks and someone reading aloud still teach you.",
     "UI_TotalBlindness_BrailleTooltip": "Written in braille. Only a blind reader can read it.",
     "UI_TotalBlindness_InjectSerum": "Inject the serum",
-    "UI_TotalBlindness_SerumOnlyBlind": "It treats total blindness. You can see."
+    "UI_TotalBlindness_SerumOnlyBlind": "It treats total blindness. You can see.",
+    "UI_TotalBlindness_EyeSurgery": "Eye surgery on %1",
+    "UI_TotalBlindness_Surgery_Needs": "Needed:",
+    "UI_TotalBlindness_Surgery_Ready": "A long operation. Chance of success: %1%.",
+    "UI_TotalBlindness_Surgery_NotYourself": "Someone else must operate on you.",
+    "UI_TotalBlindness_Surgery_NotBlind": "The patient is not blind.",
+    "UI_TotalBlindness_Surgery_Skill": "First Aid at the highest level.",
+    "UI_TotalBlindness_Surgery_Room": "A hospital room, medical room or laboratory, for both of you.",
+    "UI_TotalBlindness_Surgery_Patient": "The patient seated or lying down, next to you.",
+    "UI_TotalBlindness_Surgery_Scalpel": "A scalpel.",
+    "UI_TotalBlindness_Surgery_Tweezers": "Tweezers.",
+    "UI_TotalBlindness_Surgery_SutureNeedle": "A suture needle (used up).",
+    "UI_TotalBlindness_Surgery_Disinfectant": "Alcohol wipes (one is used up) or disinfectant."
 }

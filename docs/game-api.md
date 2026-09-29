@@ -557,6 +557,15 @@ unless tagged otherwise.
   repeat lives in `ModData.getOrCreate(name)` (vanilla `UniqueVehiclesSpawned`,
   `server/Vehicles/ProfessionVehicles.lua:18`). Loot room names: `laboratory`, `armystorage`, `militarycrate`,
   `medicalstorage`, `pharmacystorage` (`server/Items/Distributions.lua`).
+- **Actions on another player** `[install]`: vanilla `ISStitch` / `ISApplyBandage` keep `self.otherPlayer`,
+  face it (`faceThisObject`, `shouldBeTurning` in `waitToStart`), animate with `CharacterActionAnims.Bandage` and
+  `BandageType` ("Head", "UpperBody", …) and apply the result to the other player in `complete()`.
+  `ISHealthPanel.DidPatientMove` is client-only (`client/XpSystem/ISUI/ISHealthPanel.lua:887`).
+- **World context menu** `[install]`: `Events.OnFillWorldObjectContextMenu(playerIndex, context, worldobjects, test)`
+  (`client/ISUI/ISBBQMenu.lua:7`); `ISWorldObjectContextMenu.addToolTip()`, `luautils.walkAdj(player, square)`
+  (`server/Traps/ISUI/ISTrapMenu.lua:93`); tooltip lines join with `" <LINE> "`. Room names:
+  `square:getRoom():getRoomDef():getName()` (`server/Farming/SFarmingSystem.lua:164`); hospital rooms are
+  `hospitalroom`, `medical`, `medicaloffice` (`server/Items/Distributions.lua`).
 - **Inventory context menu** `[install]`: `Events.OnFillInventoryObjectContextMenu(playerIndex, context, items)`
   (`client/ISUI/ISInventoryPaneContextMenu.lua:935`); `ISInventoryPane.getActualItems(items)` flattens stacks.
 - **Closing maps** `[install]`:

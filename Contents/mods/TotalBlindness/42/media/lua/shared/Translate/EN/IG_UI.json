@@ -5,5 +5,8 @@
     "IGUI_TotalBlindness_CannotReadBraille": "It's in braille. I can't read it.",
     "IGUI_TotalBlindness_Listening": "Listening to the reading",
     "IGUI_TotalBlindness_SerumWorked": "Light... shapes... I can see a little!",
-    "IGUI_TotalBlindness_SerumFailed": "Nothing. Still dark."
+    "IGUI_TotalBlindness_SerumFailed": "Nothing. Still dark.",
+    "IGUI_TotalBlindness_SurgeryWorked": "I can see! It's all so bright...",
+    "IGUI_TotalBlindness_SurgeryWorkedSurgeon": "It worked.",
+    "IGUI_TotalBlindness_SurgeryFailed": "The surgery didn't work."
 }

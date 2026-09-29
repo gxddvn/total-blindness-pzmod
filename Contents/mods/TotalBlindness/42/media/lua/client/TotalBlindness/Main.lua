@@ -16,11 +16,12 @@ local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 local MapBlock = require("TotalBlindness/MapBlock")
 local ReadingMenu = require("TotalBlindness/ReadingMenu")
 local SerumMenu = require("TotalBlindness/SerumMenu")
+local SurgeryMenu = require("TotalBlindness/SurgeryMenu")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
     SoundFigures, EcholocationController, EcholocationRenderer, Hearing, SpatialMemory, MemoryRenderer, MapBlock,
-    ReadingMenu, SerumMenu, DebugOverlay }
+    ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -98,6 +99,7 @@ Events.OnTick.Add(EcholocationRenderer.onTick)
 Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnFillInventoryObjectContextMenu.Add(SerumMenu.onFillInventoryContextMenu)
+Events.OnFillWorldObjectContextMenu.Add(SurgeryMenu.onFillWorldObjectContextMenu)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
 -- Draw order before the UI: black canvas (tile technique), remembered structure, pulse picture, sounds, debug

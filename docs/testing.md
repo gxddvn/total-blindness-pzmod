@@ -185,6 +185,13 @@ afterwards before Claude has read `console.txt`.
 17g. In a new world, loot a laboratory or a military storage room: a serum may be there (log line "serum 1
      placed in …"). Never more than two per world, even after reloading.
 
+**G4. Eye surgery (split-screen, or two players on a server)**
+
+17h. Player B (sighted) right-clicks next to blind player A: "Eye surgery on A" is greyed out and lists what is
+     missing. Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
+     hospital room; A sits on the floor. The option works: B operates for about a minute. Set the sandbox
+     chance to 1 to see a success: A's world returns fully (no blur), the trait is gone.
+
 **G2. Maps and lifecycle**
 
 17. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the

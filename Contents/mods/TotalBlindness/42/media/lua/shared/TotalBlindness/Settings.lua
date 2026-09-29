@@ -22,6 +22,8 @@ Settings.DEFAULTS = {
     SerumCount = 2,
     SerumChanceSecure = 0.3,
     SerumChancePharmacy = 0.02,
+    SurgerySuccessChance = 0.25,
+    SurgeryMinLevel = 10,
 }
 
 ---@param name string option name as in media/sandbox-options.txt

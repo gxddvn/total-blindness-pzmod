@@ -33,5 +33,9 @@
     "Sandbox_TotalBlindness_SerumChanceSecure": "Serum chance: labs and military storage",
     "Sandbox_TotalBlindness_SerumChanceSecure_tooltip": "Chance for each container in a laboratory, military storage room or military crate, when it is first looted, to hold a serum (while serums are left).",
     "Sandbox_TotalBlindness_SerumChancePharmacy": "Serum chance: pharmacy storerooms",
-    "Sandbox_TotalBlindness_SerumChancePharmacy_tooltip": "The same for medical and pharmacy storerooms. Keep it much lower than the lab chance."
+    "Sandbox_TotalBlindness_SerumChancePharmacy_tooltip": "The same for medical and pharmacy storerooms. Keep it much lower than the lab chance.",
+    "Sandbox_TotalBlindness_SurgerySuccessChance": "Eye surgery success chance",
+    "Sandbox_TotalBlindness_SurgerySuccessChance_tooltip": "Chance that eye surgery by another player restores a blind character's sight completely. It fails otherwise: the supplies are used and the blindness stays.",
+    "Sandbox_TotalBlindness_SurgeryMinLevel": "Eye surgery: First Aid level",
+    "Sandbox_TotalBlindness_SurgeryMinLevel_tooltip": "The surgeon's First Aid level needed to operate. 10 = the highest."
 }
