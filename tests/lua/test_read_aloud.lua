@@ -36,4 +36,13 @@ function tests.listeners_get_the_pages_they_heard_and_the_multiplier_for_them()
     T.eq(multiplier, 0, "under 10 % gives nothing yet, like reading")
 end
 
+function tests.the_same_pages_twice_teach_nothing_new()
+    local pages = ReadAloud.progress(100, 100, 220, 3, 100)
+    T.eq(pages, 100, "a second reader going over pages 0-100 adds nothing")
+    pages = ReadAloud.progress(100, 20, 220, 3, 120)
+    T.eq(pages, 120, "pages past what was heard before do count")
+    pages = ReadAloud.progress(150, 10, 220, 3, 60)
+    T.eq(pages, 150, "never less than already heard")
+end
+
 return tests

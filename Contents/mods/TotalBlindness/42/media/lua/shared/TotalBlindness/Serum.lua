@@ -8,6 +8,7 @@
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
 local Registries = require("TotalBlindness/Registries")
+local BlindnessManager = require("TotalBlindness/BlindnessManager")
 
 local Serum = {}
 
@@ -33,16 +34,20 @@ function Serum.placeKind(roomName, containerType)
     return (roomName ~= nil and ROOMS[roomName]) or (containerType ~= nil and CONTAINERS[containerType]) or nil
 end
 
----Pure: whether a filled container gets a serum.
----@param place string|nil from placeKind
----@param spawned integer serums already in the world
+---Pure: whether a filled container gets a serum. Two serums should be at two different places (§51), so a
+---building that already had one gets no other; pharmacies may take at most one, so the rest is left for the
+---secure places (§49–50).
+---facts: { place (from placeKind), spawned, maxCount, secureChance, pharmacyChance, pharmacySpawned,
+---  buildingHasOne }
 ---@param roll number 0..1
-function Serum.shouldSpawn(place, spawned, maxCount, secureChance, pharmacyChance, roll)
-    if place == nil or spawned >= maxCount then
+function Serum.shouldSpawn(facts, roll)
+    if facts.place == nil or facts.spawned >= facts.maxCount or facts.buildingHasOne then
         return false
     end
-    local chance = place == Serum.SECURE and secureChance or pharmacyChance
-    return roll < chance
+    if facts.place == Serum.PHARMACY then
+        return facts.pharmacySpawned < math.min(1, facts.maxCount - 1) and roll < facts.pharmacyChance
+    end
+    return roll < facts.secureChance
 end
 
 ---Pure: whether a treatment works.
@@ -54,6 +59,9 @@ end
 ---player, or the server in multiplayer).
 ---@return boolean cured
 function Serum.treat(player, item)
+    if not BlindnessManager.isActive(player) then
+        return false -- checked again where it is applied: a dose is never wasted on someone who can see
+    end
     local inventory = player:getInventory()
     inventory:Remove(item)
     if isServer() then

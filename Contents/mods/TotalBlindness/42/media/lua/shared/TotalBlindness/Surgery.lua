@@ -82,8 +82,9 @@ function Surgery.findTool(inventory, tool)
     return nil
 end
 
----Everything Surgery.missing needs, read from the game.
-function Surgery.facts(surgeon, patient, isBlind)
+---Everything Surgery.missing needs, read from the game. withPosture = false skips the patient's posture (seated
+---or lying), which a server may not know for a remote player; everything else is checked everywhere.
+function Surgery.facts(surgeon, patient, isBlind, withPosture)
     local inventory = surgeon:getInventory()
     local tools = {}
     for i = 1, #Surgery.TOOLS do
@@ -96,18 +97,11 @@ function Surgery.facts(surgeon, patient, isBlind)
         surgeonLevel = surgeon:getPerkLevel(Perks.Doctor),
         minLevel = Settings.get("SurgeryMinLevel"),
         roomOk = Surgery.roomOk(patient:getCurrentSquare()) and Surgery.roomOk(surgeon:getCurrentSquare()),
-        patientSettled = patient:isSitOnGround() or patient:isSittingOnFurniture() or patient:isAsleep(),
+        patientSettled = withPosture == false or patient:isSitOnGround() or patient:isSittingOnFurniture()
+            or patient:isAsleep(),
         distance = math.sqrt(dx * dx + dy * dy),
         tools = tools,
     }
-end
-
-local function useUp(surgeon, item)
-    local inventory = item:getContainer() or surgeon:getInventory()
-    inventory:Remove(item)
-    if isServer() then
-        sendRemoveItemFromContainer(inventory, item)
-    end
 end
 
 ---Uses the supplies and applies the result. Runs where the game applies action results (single player, or
@@ -120,7 +114,9 @@ function Surgery.operate(surgeon, patient)
         if tool.used or tool.usedFirst then
             local item = inventory:getFirstTypeRecurse(tool.items[1])
             if item ~= nil then
-                useUp(surgeon, item) -- the disinfectant bottle itself is kept; only a wipe is used up
+                -- One use: the needle, or one wipe of a pack (AlcoholWipes is drainable); a disinfectant bottle is
+                -- kept. As vanilla ISStitch:complete does.
+                item:UseAndSync()
             end
         end
     end

@@ -535,6 +535,15 @@ unless tagged otherwise.
   directly in single player and, on a server, sends it to that player (`GameServer.addXpMultiplier`); vanilla
   counts pages only where `not isClient()` (`ISReadABook.lua:28`). `getOnlinePlayers()` lists players on a
   server (`server/Foraging/forageServer.lua:463`) `[install]`.
+- **Reading on a multiplayer server** `[install]`: the server does not run `ISReadABook:update` (it uses the
+  client-only `self.action`); it counts pages in `ISReadABook:animEvent("ReadAPage")` under `isServer()`,
+  emulated by `ISReadABook:serverStart` → `emulateAnimEvent(netAction, interval, "ReadAPage")`
+  (`shared/TimedActions/ISReadABook.lua:390-440`), and `complete()` sets the book to fully read.
+- **Using up tools** `[install]`: vanilla `ISStitch:complete` calls `item:UseAndSync()` (`:101`); `AlcoholWipes` is
+  a drainable pack with `UseDelta = 0.2` (`scripts/generated/items/drainable.txt`), so one use is one wipe.
+  Treating someone else animates as `setActionAnim("Loot")` + `LootPosition = "Mid"` (`ISStitch.lua:54-56`).
+- **Buildings** `[install]`: `square:getBuilding():getDef():getKeyId()` identifies a building
+  (`server/ClientCommands.lua:676-678`).
 - **Loot lists** `[install]`: flat `{ "BookCarpentry1", 10, … }` arrays under `ProceduralDistributions.list.<name>.items`
   (`server/Items/ProceduralDistributions.lua:5958`) and the room tables; `Events.OnPreDistributionMerge` runs before
   the merge (`server/Items/SuburbsDistributions.lua:208`).

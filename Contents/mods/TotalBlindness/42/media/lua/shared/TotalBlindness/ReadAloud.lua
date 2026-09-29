@@ -3,8 +3,11 @@
 ---as vanilla gives it to the reader (ISReadABook.checkMultiplier). It needs real presence (§47): close by
 ---(sandbox ReadAloudRadius), same floor and same room, staying put, awake, not reading themselves and not deaf;
 ---at most ReadAloudMaxListeners, the nearest. The book must suit the listener's level, as for reading.
----It runs where vanilla counts pages: in single player, and on the server in multiplayer, where the global
----addXpMultiplier sends the multiplier to the listener's client (docs/game-api.md §8).
+---It follows vanilla's page counting: in single player ISReadABook:update counts pages; on a multiplayer server
+---update does not run, and pages are counted in animEvent("ReadAPage"), emulated by serverStart
+---(ISReadABook.lua:390-440). The global addXpMultiplier sends the multiplier to the listener's client
+---(docs/game-api.md §8). Pages are shared from the start of a reading (seeded in start/serverStart) to its end
+---(flushed in complete).
 ---Audiobooks, TV and radio need nothing here: vanilla already shares them (ISRadioInteractions).
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
@@ -27,11 +30,13 @@ function ReadAloud.canLearn(level, bookLevel, bookMaxLevel)
     return bookLevel <= level + 1 and bookMaxLevel > level
 end
 
----Pure: pages heard after the reader read `delta` more, capped at the book, and the multiplier those pages
----give (vanilla checkMultiplier: every 10 % of the book adds 10 % of the book's maximum).
+---Pure: pages heard after the reader read `delta` more, capped at the book and at the reader's page (hearing
+---the same pages twice, from two readers, teaches nothing new), and the multiplier those pages give (vanilla
+---checkMultiplier: every 10 % of the book adds 10 % of the book's maximum).
 ---@return integer pages, number multiplier
-function ReadAloud.progress(heard, delta, total, maxMultiplier)
-    local pages = math.min(total, heard + delta)
+function ReadAloud.progress(heard, delta, total, maxMultiplier, readerPage)
+    local pages = math.min(total, heard + delta, readerPage or total)
+    pages = math.max(pages, heard)
     local percent = math.min(100, pages / total * 100)
     return pages, math.floor(percent / 10) * (maxMultiplier / 10)
 end
@@ -96,7 +101,7 @@ local function listenersOf(reader)
     return found
 end
 
-local function share(action, skillBook, delta)
+local function share(action, skillBook, delta, readerPage)
     local item = action.item
     local fullType, total = item:getFullType(), item:getNumberOfPages()
     local bookLevel, bookMaxLevel = item:getLvlSkillTrained(), item:getMaxLevelTrained()
@@ -106,7 +111,7 @@ local function share(action, skillBook, delta)
         local listener = listeners[i][1]
         if ReadAloud.canLearn(listener:getPerkLevel(skillBook.perk), bookLevel, bookMaxLevel) then
             local pages, multiplier = ReadAloud.progress(listener:getAlreadyReadPages(fullType), delta, total,
-                action.maxMultiplier or 1)
+                action.maxMultiplier or 1, readerPage)
             listener:setAlreadyReadPages(fullType, pages)
             if isServer() then
                 sendSyncPlayerFields(listener, 0x00000004) -- PF_AlreadyReadBook (vanilla ISReadABook.lua:372)
@@ -122,50 +127,112 @@ local function share(action, skillBook, delta)
     end
 end
 
----Runs after vanilla's ISReadABook:update where pages are counted (not on a multiplayer client).
-function ReadAloud.tick(action)
+local function skillBookOf(action)
     local item = action.item
     local skillBook = SkillBook ~= nil and item ~= nil and SkillBook[item:getSkillTrained()] or nil
     if skillBook == nil or item:getNumberOfPages() <= 0 then
+        return nil
+    end
+    return skillBook
+end
+
+---Shares the pages read since the last share.
+function ReadAloud.flush(action)
+    local skillBook = skillBookOf(action)
+    if skillBook == nil then
         return
     end
+    local pages = action.item:getAlreadyReadPages()
+    local last = action.tbLastPages or pages -- listeners only get pages read from now on
+    action.tbLastPages = pages
+    if pages > last then
+        share(action, skillBook, pages - last, pages)
+    end
+end
+
+---Where a reading starts: listeners get pages read from here on.
+function ReadAloud.seed(action)
+    if action.item ~= nil then
+        action.tbLastPages = action.item:getAlreadyReadPages()
+    end
+end
+
+---Single player: after vanilla's ISReadABook:update, every CHECK_TICKS.
+function ReadAloud.tick(action)
     action.tbListenTimer = (action.tbListenTimer or 0) + getGameTime():getMultiplier()
     if action.tbListenTimer < CHECK_TICKS then
         return
     end
     action.tbListenTimer = 0
-    local pages = item:getAlreadyReadPages()
-    local last = action.tbLastPages or pages -- listeners only get pages read from now on
-    action.tbLastPages = pages
-    if pages > last then
-        share(action, skillBook, pages - last)
-    end
+    ReadAloud.flush(action)
 end
 
 local installed = false
 local failed = false
 
----Wraps the reading action's update once (OnGameBoot, after vanilla's shared files have loaded).
+local function run(fn, action)
+    if failed or not Settings.get("ReadAloud") then
+        return
+    end
+    local ok, err = pcall(fn, action)
+    if not ok then
+        failed = true
+        Log.error("reading aloud failed and is switched off: " .. tostring(err))
+    end
+end
+
+local function singlePlayer()
+    return not isClient() and not isServer()
+end
+
+---Wraps the reading action once (OnGameBoot, after vanilla's shared files have loaded): start and serverStart
+---seed, update (single player) and animEvent "ReadAPage" (server) share as pages are counted, complete flushes.
 function ReadAloud.install()
     if installed then
         return
     end
-    if ISReadABook == nil or ISReadABook.update == nil then
-        Log.warn("ISReadABook.update not found yet; reading aloud is not installed")
+    if ISReadABook == nil or ISReadABook.update == nil or ISReadABook.complete == nil then
+        Log.warn("ISReadABook not found yet; reading aloud is not installed")
         return
     end
     installed = true
-    local original = ISReadABook.update
+    local originalStart = ISReadABook.start
+    ISReadABook.start = function(self)
+        originalStart(self)
+        if singlePlayer() then
+            run(ReadAloud.seed, self)
+        end
+    end
+    if ISReadABook.serverStart ~= nil then
+        local originalServerStart = ISReadABook.serverStart
+        ISReadABook.serverStart = function(self)
+            originalServerStart(self)
+            run(ReadAloud.seed, self)
+        end
+    end
+    local originalUpdate = ISReadABook.update
     ISReadABook.update = function(self)
-        original(self)
-        if failed or isClient() or not Settings.get("ReadAloud") then
-            return
+        originalUpdate(self)
+        if singlePlayer() then
+            run(ReadAloud.tick, self)
         end
-        local ok, err = pcall(ReadAloud.tick, self)
-        if not ok then
-            failed = true
-            Log.error("reading aloud failed and is switched off: " .. tostring(err))
+    end
+    if ISReadABook.animEvent ~= nil then
+        local originalAnimEvent = ISReadABook.animEvent
+        ISReadABook.animEvent = function(self, event, parameter)
+            originalAnimEvent(self, event, parameter)
+            if event == "ReadAPage" and isServer() then
+                run(ReadAloud.flush, self)
+            end
         end
+    end
+    local originalComplete = ISReadABook.complete
+    ISReadABook.complete = function(self)
+        local result = originalComplete(self)
+        if not isClient() then
+            run(ReadAloud.flush, self)
+        end
+        return result
     end
 end
 

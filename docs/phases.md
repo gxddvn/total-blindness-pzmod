@@ -397,4 +397,17 @@ around the player and also darkens the character. See design D4.
 - **Reading aloud**: the server also syncs a listener's read pages (`sendSyncPlayerFields`, PF_AlreadyReadBook).
 - Serum, surgery and read progress already apply their results where the game does (action `complete()`,
   server-side events).
+- **Review of V6–V8 (2026-09-29).** No blocker; 3 major issues, all fixed: reading aloud now follows vanilla's
+  server-side page counting (`animEvent("ReadAPage")`, emulated by `serverStart`), so it works on a multiplayer
+  server and not only in single player; surgery checks every requirement again in `complete()` (the patient's
+  posture only on the client, which a server may not know); the serum only works on a blind character, checked
+  where it is applied, so no dose is wasted. Minor fixes: a listener cannot be credited the same pages twice,
+  a reading is shared from its first to its last page, the surgery requirements are checked every 30 ticks
+  instead of every tick, the surgeon animates like vanilla treating someone else, tools are used up with
+  `UseAndSync` (one wipe, not the pack), and serums spread out: one per building at most, pharmacies take at
+  most one of them.
+- **Performance.** Measured in plain Lua 5.1 (Kahlua is slower): a pulse's scan at the maximum sandbox range
+  (radius 50, about 7 800 squares) takes 27 ms; memory learning is limited to the 24-tile draw radius (6 ms);
+  pruning a full memory (36 ms) runs every 10 game minutes, never during a pulse; a frame of memory drawing
+  uses cached data. At the default ranges (4–16 tiles) a pulse touches at most about 800 squares.
 
