@@ -3,7 +3,7 @@
 ---table (`data`) that the game saves with the character (SpatialMemory keeps it in the player's modData).
 ---Layers, per floor level, in chunks of CHUNK × CHUNK squares:
 ---  * edges: walls, doors, windows and fences, each on the north or the west side of a square;
----  * objects: big furniture, trees and stairs on a square;
+---  * objects: furniture by kind (a table, a seat facing south), trees and stairs by their part of the flight;
 ---  * routes: squares the character walked on;
 ---  * roads: road squares walked on or scanned close by.
 ---Each entry has a familiarity 0..1. Every observation adds a share of what is still unknown, so memory
@@ -20,9 +20,40 @@ MemoryMap.OBJECTS = "o"
 MemoryMap.ROUTES = "r"
 MemoryMap.ROADS = "d"
 
--- Edge and object values keep their kind in the integer part and the familiarity in the fraction.
+-- Edge and object values keep their kind in the integer part and the familiarity in the fraction. Saved memories
+-- hold these codes, so kinds are only ever appended, never reordered or removed.
 MemoryMap.EDGE_KINDS = { "wall", "door", "window", "fence" }
 MemoryMap.OBJECT_KINDS = { "object", "tree", "stairs" }
+
+-- What each object kind is, for drawing it again (objectParts): { base = "box" | "tree" | "stairs", category, facing,
+-- stairs, piece }.
+local OBJECT_PARTS = {
+    object = { base = "box" },
+    tree = { base = "tree" },
+    stairs = { base = "stairs" }, -- remembered before stairs kept their direction
+}
+
+local function addObjectKind(name, parts)
+    MemoryMap.OBJECT_KINDS[#MemoryMap.OBJECT_KINDS + 1] = name
+    OBJECT_PARTS[name] = parts
+end
+
+-- Spec v3: furniture by kind (ObjectKinds' categories), seats and couches with the way they face (their back is on
+-- the other side), stairs with their direction and part of the flight.
+for _, category in ipairs({ "table", "seat", "couch", "bed", "counter", "tall", "shelf", "appliance", "fixture",
+    "crate" }) do
+    addObjectKind(category, { base = "box", category = category })
+end
+for _, category in ipairs({ "seat", "couch" }) do
+    for _, facing in ipairs({ "N", "S", "E", "W" }) do
+        addObjectKind(category .. ":" .. facing, { base = "box", category = category, facing = facing })
+    end
+end
+for _, direction in ipairs({ "north", "west" }) do
+    for piece = 0, 2 do
+        addObjectKind("stairs:" .. direction .. ":" .. piece, { base = "stairs", stairs = direction, piece = piece })
+    end
+end
 
 local CHUNK = MemoryMap.CHUNK
 local MAX_FAMILIARITY = 0.999 -- keeps the kind code intact in the integer part
@@ -180,6 +211,32 @@ function MemoryMap:observeSquare(layer, x, y, z, gain)
     local key, lx, ly = locate(x, y, z)
     self:touch(x, y, z, lx, ly)
     return grow(self, layer, key, squareIndex(lx, ly), 0, gain)
+end
+
+---Pure: the object kind to remember for what a scan found (OBJECT_KINDS): a tree; stairs with their direction and
+---part of the flight; furniture by its category, a seat or couch with the way it faces; otherwise "object".
+---@param scanned string "object", "tree" or "stairs"
+function MemoryMap.objectKindFor(scanned, category, facing, stairs, piece)
+    if scanned == "tree" then
+        return "tree"
+    elseif scanned == "stairs" then
+        local kind = stairs ~= nil and piece ~= nil and ("stairs:" .. stairs .. ":" .. piece) or nil
+        return (kind ~= nil and OBJECT_CODE[kind] ~= nil) and kind or "stairs"
+    elseif category ~= nil then
+        local faced = facing ~= nil and (category .. ":" .. facing) or nil
+        if faced ~= nil and OBJECT_CODE[faced] ~= nil then
+            return faced
+        elseif OBJECT_CODE[category] ~= nil then
+            return category
+        end
+    end
+    return "object"
+end
+
+---Pure: what a remembered object kind says, for drawing it: { base = "box" | "tree" | "stairs", category, facing,
+---stairs, piece }; nil for a kind this version does not know.
+function MemoryMap.objectParts(kind)
+    return OBJECT_PARTS[kind]
 end
 
 ---A scan passed where memory has an edge: it is no longer there as remembered.

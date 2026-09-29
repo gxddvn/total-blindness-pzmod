@@ -1,6 +1,6 @@
 ---Builds a blind character's spatial memory (MemoryMap; spec v2 §28–38) from what they do:
----  * every echolocation pulse strengthens the structure it reached: walls, doors, windows, fences, big
----    furniture, trees and stairs, and roads close by. Nearer things count more; automatic pulses count less.
+---  * every echolocation pulse strengthens the structure it reached: walls, doors, windows, fences, furniture by
+---    kind, trees and stairs, and roads close by. Nearer things count more; automatic pulses count less.
 ---    Where the wave passed through a remembered wall or object that is no longer there, memory weakens.
 ---  * every square walked on strengthens the route through it, and the road if it is one.
 ---Memory lives in the character's modData, so it is saved and loaded with the character. It is loaded the first
@@ -126,7 +126,8 @@ local function learnPulse(map, snapshot, reached, automatic)
             map:observeEdge(x, y, z, vertical, edgeKind, gain)
             seenEdges[edgeKey(x, y, vertical)] = true
         elseif OBJECT_KINDS[shape.kind] ~= nil then
-            map:observeObject(shape.x, shape.y, z, OBJECT_KINDS[shape.kind], gain)
+            map:observeObject(shape.x, shape.y, z, MemoryMap.objectKindFor(OBJECT_KINDS[shape.kind], shape.category,
+                shape.facing, shape.stairs, shape.piece), gain)
             seenObjects[squareKey(shape.x, shape.y)] = true
         elseif shape.kind == GeometryScanner.VEHICLE then
             seenObjects[squareKey(shape.x, shape.y)] = true -- a car hides what stands under it: no verdict

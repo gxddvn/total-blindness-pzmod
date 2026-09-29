@@ -50,7 +50,7 @@ end
 local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geometry_scanner", "test_hearing",
     "test_echolocation", "test_sound_classifier", "test_memory_map", "test_spatial_memory", "test_braille",
     "test_audiobooks", "test_read_aloud", "test_serum", "test_surgery",
-    "test_echo_server", "test_echo_shapes", "test_line_painter", "test_echo_painter" }
+    "test_echo_server", "test_echo_shapes", "test_line_painter", "test_echo_painter", "test_memory_renderer" }
 if arg and #arg > 0 then SUITES = arg end
 
 local failures, passed = 0, 0

@@ -55,7 +55,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V17 | Spec v3 detection model: furniture categories, door states, stair parts, character poses; snapshots as data | IN PROGRESS |
 | V18 | Spec v3 picture: abstract shapes drawn per player over a black world; no circular reveal, no tile snapshot | IN PROGRESS |
 | V19 | Recognized sounds in the same language: characters as skeletal silhouettes, objects as shapes, vehicles as wireframes | IN PROGRESS |
-| V20 | Memory in the same visual language, furniture remembered by kind | TODO |
+| V20 | Memory in the same visual language, furniture remembered by kind | IN PROGRESS |
 | V21 | Spec v3 cleanup: docs, tests, final test plan, review | TODO |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
@@ -618,3 +618,14 @@ around the player and also darkens the character. See design D4.
 - The character models (`SoundFigures`, `FigurePool`) and the redrawn tile sprites are gone, so no part of the
   game's own image is shown for sounds either. `VehicleShape` keeps only the footprint.
 - Partially recognized sounds keep the indicator with a sign of their kind; unknown ones the indicator alone.
+
+**V20 memory in the pulse's language (2026-09-29, spec v3), awaiting the final test:**
+- Memory keeps what a pulse told it: furniture by kind (a table, a seat facing south), stairs with their direction
+  and part of the flight. `MemoryMap.OBJECT_KINDS` only grows, so memories saved before keep their meaning. An
+  object remembered as a plain "object" becomes a table when a pulse tells it so, with its familiarity kept.
+- `MemoryRenderer` draws memory with `EchoPainter`, plainly: outlines without stripes or door leaves, dim and blue-grey,
+  as strong as the familiarity. Walls are planes, doors doorways, windows frames with a cross, furniture its kind's
+  volume, seats with their backs, stairs as steps. On the camera's side of the player they are cut down, as in a
+  pulse. Characters and open door leaves are never remembered. Its line budget grew from 900 to 1500, since a wall is
+  now four lines instead of one.
+- Routes and roads keep their dotted and warm lines.

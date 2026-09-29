@@ -169,4 +169,27 @@ function tests.forgetting_fades_everything_and_drops_what_is_left_faint()
     T.eq(data.chunks["5,5,0"], nil, "the emptied chunk is dropped")
 end
 
+function tests.furniture_is_remembered_by_kind_and_old_codes_keep_their_meaning()
+    T.eq(MemoryMap.OBJECT_KINDS[1], "object", "codes saved before spec v3 are unchanged")
+    T.eq(MemoryMap.OBJECT_KINDS[2], "tree", "tree")
+    T.eq(MemoryMap.OBJECT_KINDS[3], "stairs", "stairs")
+    T.eq(MemoryMap.objectKindFor("object", "table", nil), "table", "a table")
+    T.eq(MemoryMap.objectKindFor("object", "seat", "S"), "seat:S", "a seat and which way it faces")
+    T.eq(MemoryMap.objectKindFor("object", "table", "S"), "table", "a table's facing does not matter")
+    T.eq(MemoryMap.objectKindFor("object", nil, nil), "object", "an unknown object")
+    T.eq(MemoryMap.objectKindFor("stairs", nil, nil, "west", 2), "stairs:west:2", "stairs and their part")
+    T.eq(MemoryMap.objectKindFor("tree"), "tree", "a tree")
+    local parts = MemoryMap.objectParts("couch:W")
+    T.eq(parts.base, "box", "a couch is drawn as a box")
+    T.eq(parts.facing, "W", "facing west")
+    T.eq(MemoryMap.objectParts("stairs:north:1").piece, 1, "the middle of a flight")
+    T.eq(MemoryMap.objectParts("stairs").base, "stairs", "old stairs still draw")
+    local map = MemoryMap.new({})
+    map:observeObject(2, 2, 0, "object", 0.5)
+    map:observeObject(2, 2, 0, "table", 0.2)
+    local kind, familiarity = map:object(2, 2, 0)
+    T.eq(kind, "table", "a closer look tells what it is")
+    T.truthy(familiarity > 0.5, "without losing what was known")
+end
+
 return tests
