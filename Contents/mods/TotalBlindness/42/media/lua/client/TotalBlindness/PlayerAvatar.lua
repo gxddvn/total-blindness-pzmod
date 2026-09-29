@@ -5,6 +5,7 @@
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local ModelLayout = require("TotalBlindness/ModelLayout")
 
 local PlayerAvatar = {}
 
@@ -26,22 +27,7 @@ end
 ---Places the panel so the model stands where the real character is. Runs every UI frame.
 local function layout(entry, playerIndex)
     local player = entry.player
-    local settings = Config.avatar
-    local x, y, z = player:getX(), player:getY(), player:getZ()
-    -- Absolute screen coordinates: this panel is top-level (vanilla ISBaseIcon subtracts the viewport
-    -- origin only because its parent sits there).
-    local footX = isoToScreenX(playerIndex, x, y, z)
-    local footY = isoToScreenY(playerIndex, x, y, z)
-    local levelHeight = footY - isoToScreenY(playerIndex, x, y, z + 1)
-    local height = math.max(8, math.floor(levelHeight * settings.panelLevels))
-    local width = math.floor(height * settings.panelAspect)
-    if width ~= entry.width or height ~= entry.height then
-        entry.panel:setWidth(width)
-        entry.panel:setHeight(height)
-        entry.width, entry.height = width, height
-    end
-    entry.panel:setX(footX - width / 2)
-    entry.panel:setY(footY - height * settings.feetAt)
+    ModelLayout.place(entry.panel, entry, playerIndex, player:getX(), player:getY(), player:getZ())
 
     local dir = player:getDir()
     if dir ~= entry.dir then

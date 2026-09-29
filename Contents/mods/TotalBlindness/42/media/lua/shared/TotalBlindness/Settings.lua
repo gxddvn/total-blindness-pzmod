@@ -1,0 +1,29 @@
+---Server/world settings (media/sandbox-options.txt, spec v2 §19, §69), read as SandboxVars.TotalBlindness.
+---The same defaults apply when the sandbox table is not ready (main menu, unit tests).
+---Per-player preferences (key, automatic mode, picture) live in client/TotalBlindness/PlayerOptions.lua.
+local Settings = {}
+
+-- Keep in sync with media/sandbox-options.txt (tools/validate.py checks names and defaults).
+Settings.DEFAULTS = {
+    EchoRangeBase = 4,
+    EchoRangeMax = 16,
+    EchoRangeCurve = 1,
+    EchoXPManual = 1,
+    EchoXPAutoMultiplier = 0.001,
+    EchoAutoMinInterval = 0.5,
+    EchoNoiseRadius = 8,
+    EchoNoiseSpread = 0.5,
+    FreezeMovingEntities = true,
+}
+
+---@param name string option name as in media/sandbox-options.txt
+function Settings.get(name)
+    local vars = SandboxVars and SandboxVars.TotalBlindness
+    local value = vars and vars[name]
+    if value == nil then
+        return Settings.DEFAULTS[name]
+    end
+    return value
+end
+
+return Settings

@@ -1,0 +1,22 @@
+VERSION = 1,
+
+/* Echolocation skill (spec v2 §11–14). Custom perks are read from media/perks.txt before scripts and Lua
+   (PZwiki Scripts page; Build 41.51 notes), and appear in Lua as Perks.Echolocation.
+   Only blind characters can gain XP in it: echolocation needs the Total Blindness trait.
+   xpN is the XP needed to go from level N-1 to level N. Tuned after playtests. */
+perk Echolocation
+{
+    parent = Survivalist,
+    translation = Echolocation,
+    passive = false,
+    xp1 = 50,
+    xp2 = 100,
+    xp3 = 200,
+    xp4 = 500,
+    xp5 = 1000,
+    xp6 = 2000,
+    xp7 = 3500,
+    xp8 = 5000,
+    xp9 = 7000,
+    xp10 = 9000,
+}

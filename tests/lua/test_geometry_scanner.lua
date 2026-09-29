@@ -101,6 +101,29 @@ function tests.shapes_are_sorted_by_distance_and_objects_skip_the_start_square()
     T.eq(shapes[1].kind, "object", "the nearby object comes first")
 end
 
+function tests.reached_squares_come_in_wave_order_with_distance()
+    local world = room()
+    local _, _, squares = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { squares = true })
+    T.eq(#squares, 25, "all squares of the closed 5x5 room, none outside")
+    T.eq(squares[1].x .. "," .. squares[1].y, "2,2", "the player's square first")
+    for i = 2, #squares do
+        T.truthy(squares[i - 1].dist <= squares[i].dist + 1.0, "roughly nearest first (flood order)")
+    end
+    local _, _, none = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10)
+    T.eq(none, nil, "not collected unless asked")
+end
+
+function tests.zombie_shapes_carry_the_object()
+    local world = room()
+    world.grid.zombies = function(square, fn)
+        if square.x == 1 and square.y == 1 then fn(1.5, 1.5, 0, "zombie-object") end
+    end
+    local shapes = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { zombies = true })
+    local found
+    for _, shape in ipairs(shapes) do if shape.kind == "zombie" then found = shape end end
+    T.eq(found.object, "zombie-object", "object passed through")
+end
+
 function tests.missing_start_square_gives_nothing()
     local world = fakeWorld(0, 1, 0, 1)
     local shapes, farthest = GeometryScanner.scan(world.grid, 10.5, 10.5, 0, 10)

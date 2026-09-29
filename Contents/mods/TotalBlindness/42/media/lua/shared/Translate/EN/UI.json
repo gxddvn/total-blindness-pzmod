@@ -3,5 +3,13 @@
     "UI_trait_totalblindnessDesc": "Completely blind: the world is dark. Click your tongue (K) to see your surroundings as echoes, and listen for what moves around you. Zombies can hear the clicks.",
     "UI_TotalBlindness_Options": "Total Blindness",
     "UI_TotalBlindness_EchoKey": "Echolocation click",
-    "UI_TotalBlindness_EchoKeyTooltip": "Click your tongue: the echo briefly outlines what is around you. Zombies nearby can hear it."
+    "UI_TotalBlindness_EchoKeyTooltip": "Click your tongue: the echo briefly outlines what is around you. Zombies nearby can hear it.",
+    "UI_TotalBlindness_AutoEcho": "Automatic echolocation",
+    "UI_TotalBlindness_AutoEchoTooltip": "Click repeatedly on your own. Every click makes noise, and automatic clicks teach almost nothing.",
+    "UI_TotalBlindness_AutoEchoInterval": "Automatic interval (seconds)",
+    "UI_TotalBlindness_AutoEchoIntervalTooltip": "Time between automatic clicks. The server may set a lower limit.",
+    "UI_TotalBlindness_RenderMode": "Echolocation picture",
+    "UI_TotalBlindness_RenderModeTooltip": "Scanned world uses the mod's screen shader. Tile snapshot redraws the tiles it captured, for when the shader does not work.",
+    "UI_TotalBlindness_RenderMode_Shader": "Scanned world (shader)",
+    "UI_TotalBlindness_RenderMode_Tiles": "Tile snapshot"
 }

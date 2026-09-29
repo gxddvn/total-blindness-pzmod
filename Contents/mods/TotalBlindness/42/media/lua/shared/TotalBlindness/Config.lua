@@ -19,24 +19,17 @@ local Config = {
         modelZoom = 0,      -- ISUI3DModel:setZoom; vanilla avatars use 0
     },
 
-    ---The echolocation click (client/TotalBlindness/ClickAbility.lua). Its key is in the game's mod options.
+    ---The echolocation click (client/TotalBlindness/EcholocationController.lua). Key and automatic mode are mod options.
     click = {
         sound = "TotalBlindness_Click", -- media/scripts/TotalBlindness_Sounds.txt
-        cooldownMs = 1200,
-        noiseRadius = 8,                -- tiles: zombies within it can hear the click (addSound)
-        noiseVolume = 8,                -- addSound volume: its weight when zombies pick a sound to follow
+        cooldownMs = 1200,              -- between manual pulses; the noise itself is a sandbox option
     },
 
-    ---What a click reveals and how it fades (GeometryScanner, EchoRenderer). The radius is never drawn.
+    ---The pulse picture (EcholocationRenderer). Its range comes from the Echolocation skill (Settings).
     echo = {
-        radius = 12,           -- tiles the wave reaches; scaled by hearing traits
-        waveSpeed = 18,        -- tiles per second: outlines appear as the wave front passes them
-        fadeMs = 2600,         -- how long an outline stays after the front passed
-        fadePower = 1.6,       -- > 1: bright at first, then a long faint tail
-        distanceDimming = 0.6, -- outlines at the edge of the radius are this much fainter
-        maxClicks = 3,         -- click echoes kept per player
-        objects = true,        -- outline furniture, trees and vehicles on reached squares
-        zombies = true,        -- brief silhouettes of zombies the wave reaches
+        waveSpeed = 18, -- tiles per second: the front's speed
+        holdMs = 1500,  -- the picture stays fully visible this long after the front stops
+        fadeMs = 1500,  -- then fades out over this long
     },
 
     ---Passive hearing: world sounds and nearby zombies become faint markers (client/TotalBlindness/Hearing.lua).
@@ -59,12 +52,11 @@ local Config = {
         hardMultiplier = 0.7,    -- base:hardofhearing: hear less far
     },
 
-    ---Line drawing (client/TotalBlindness/EchoRenderer.lua). Screen pixels unless noted.
+    ---Line drawing for sound markers (client/TotalBlindness/SoundRenderer.lua). Screen pixels unless noted.
     render = {
         dash = 7,
         gap = 5,
         thickness = 2,
-        wallHeight = 1.0,         -- floor levels
         maxDashesPerFrame = 3000, -- safety cap; the farthest outlines are dropped first
     },
 

@@ -1,5 +1,5 @@
 ---The standard record of one thing a blind player perceived through sound. Detection creates it
----(ClickAbility, Hearing), EchoStore keeps it until it has faded, and EchoRenderer draws it. Detection
+---(Hearing), EchoStore keeps it until it has faded, and SoundRenderer draws it. Detection
 ---and rendering meet only here (docs/architecture.md, rule 2). Pure Lua: no game calls.
 local EchoEvent = {}
 

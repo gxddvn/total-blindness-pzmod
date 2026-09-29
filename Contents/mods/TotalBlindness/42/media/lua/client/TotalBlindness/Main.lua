@@ -6,14 +6,15 @@ local TraitSetup = require("TotalBlindness/TraitSetup")
 local Darkness = require("TotalBlindness/Darkness")
 local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
 local EchoStore = require("TotalBlindness/EchoStore")
-local EchoRenderer = require("TotalBlindness/EchoRenderer")
-local ClickAbility = require("TotalBlindness/ClickAbility")
+local SoundRenderer = require("TotalBlindness/SoundRenderer")
+local EcholocationController = require("TotalBlindness/EcholocationController")
+local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local Hearing = require("TotalBlindness/Hearing")
+local MapBlock = require("TotalBlindness/MapBlock")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
-local Experiments = require("TotalBlindness/Experiments")
 
-local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, EchoRenderer,
-    ClickAbility, Hearing, DebugOverlay, Experiments }
+local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
+    EcholocationController, EcholocationRenderer, Hearing, MapBlock, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -28,6 +29,7 @@ local function onGameBoot()
         Log.warn("module files ran more than once (" .. tostring(runs) .. "x); see docs/troubleshooting.md")
     end
     TraitSetup.makeExclusionsMutual()
+    MapBlock.install()
 end
 
 ---@param player IsoPlayer|nil
@@ -43,6 +45,8 @@ local function onCreatePlayer(playerIndex, player)
     player = player or getSpecificPlayer(playerIndex)
     Darkness.onPlayerCreated(playerIndex)
     PlayerAvatar.onPlayerCreated(playerIndex)
+    EcholocationRenderer.reset(playerIndex)
+    EcholocationController.reset(playerIndex)
     EchoStore.clear(playerIndex)
     Hearing.reset(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
@@ -59,14 +63,17 @@ end
 local function onPlayerUpdate(player)
     Darkness.update(player)
     PlayerAvatar.update(player)
+    EcholocationController.update(player)
+    EcholocationRenderer.update(player)
     Hearing.update(player)
-    Experiments.update(player)
 end
 
 ---@param player IsoPlayer
 local function onPlayerDeath(player)
+    local playerIndex = player:getPlayerNum()
     PlayerAvatar.onPlayerDeath(player)
-    EchoStore.clear(player:getPlayerNum())
+    EcholocationRenderer.reset(playerIndex)
+    EchoStore.clear(playerIndex)
 end
 
 Events.OnGameBoot.Add(onGameBoot)
@@ -75,14 +82,14 @@ Events.OnNewGame.Add(onNewGame)
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
 Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
-Events.OnKeyPressed.Add(ClickAbility.onKeyPressed)
+Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
-Events.OnKeyPressed.Add(Experiments.onKeyPressed)
--- Draw order on the canvas: black, echoes, debug numbers. The avatar and the rest of the UI come after.
+-- Draw order before the UI: black canvas (tile technique), pulse picture, sound markers, debug numbers.
+-- Frozen characters and the player's own body are UI models and come after.
 Events.OnPreUIDraw.Add(Darkness.render)
-Events.OnPreUIDraw.Add(EchoRenderer.render)
+Events.OnPreUIDraw.Add(EcholocationRenderer.render)
+Events.OnPreUIDraw.Add(SoundRenderer.render)
 Events.OnPreUIDraw.Add(DebugOverlay.render)
-Events.OnPreUIDraw.Add(Experiments.render)
 if Events.OnWorldSound ~= nil then
     Events.OnWorldSound.Add(Hearing.onWorldSound)
 else

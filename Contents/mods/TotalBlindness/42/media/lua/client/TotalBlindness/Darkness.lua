@@ -1,14 +1,18 @@
----Hides the world for blind players (design D4: nothing of the world is visible). After the world is drawn
----and before the UI (OnPreUIDraw), each blind player's part of the screen is filled with black.
----Whatever the player perceives is drawn on top: PlayerAvatar now, echo outlines later.
----Foraging search mode is taken over and kept off, because its item icons are UI and would show through.
+---Hides the world for blind players (design D4). The technique follows the player's mod option:
+---  * shader (default): the mod's screen.frag draws black outside echolocation pulses (ScanShader);
+---  * tiles: a black rectangle over the player's viewport in OnPreUIDraw, after the world, before the UI.
+---What the player perceives is drawn on top: pulses (EcholocationRenderer), sound rings (SoundRenderer),
+---their own body (PlayerAvatar). Foraging search mode is taken over and kept off, because its item icons
+---are UI and would show through.
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local PlayerOptions = require("TotalBlindness/PlayerOptions")
+local ScanShader = require("TotalBlindness/ScanShader")
 
 local Darkness = {}
 
----playerIndex -> true while that player is blind and the darkness is on
-local active = {}
+---playerIndex -> PlayerOptions.MODE_* while that player is blind
+local modes = {}
 
 ---The engine forwards setOverrideSearchManager to vanilla through Events.OnOverrideSearchManager.
 ---Calling vanilla's handler directly as well keeps the foraging manager in sync even if that event does
@@ -31,47 +35,53 @@ local function releaseForaging(playerIndex)
     syncForagingManager(playerIndex, false)
 end
 
----Runs on every player update: switches the darkness when blindness changes.
+---Runs on every player update: switches the darkness, and its technique, when they change.
 ---@param player IsoPlayer
 function Darkness.update(player)
     local playerIndex = player:getPlayerNum()
-    local blind = BlindnessManager.isActive(player)
-    if blind and not active[playerIndex] then
-        takeForaging(playerIndex)
-        active[playerIndex] = true
-        Log.info("darkness on for player " .. tostring(playerIndex))
-    elseif not blind and active[playerIndex] then
-        releaseForaging(playerIndex)
-        active[playerIndex] = nil
-        Log.info("darkness off for player " .. tostring(playerIndex))
+    local current = modes[playerIndex]
+    local wanted = BlindnessManager.isActive(player) and PlayerOptions.renderMode() or nil
+    if wanted == current then
+        return
     end
+    if current == nil then
+        takeForaging(playerIndex)
+    end
+    if current == PlayerOptions.MODE_SHADER then
+        ScanShader.disable(playerIndex)
+    end
+    if wanted == PlayerOptions.MODE_SHADER then
+        ScanShader.enable(playerIndex)
+    elseif wanted == nil then
+        releaseForaging(playerIndex)
+    end
+    modes[playerIndex] = wanted
+    Log.info("darkness for player " .. tostring(playerIndex) .. ": " .. tostring(wanted or "off"))
 end
 
 ---A new player object took this index (new character, loaded save, respawn). Its fresh vanilla search
----manager doesn't know about our override, so hand foraging back; the next update takes it again if
+---manager doesn't know about our override, so hand everything back; the next update takes it again if
 ---the new player is blind.
 ---@param playerIndex integer
 function Darkness.onPlayerCreated(playerIndex)
-    if active[playerIndex] or getSearchMode():isOverrideSearchManager(playerIndex) then
+    if modes[playerIndex] ~= nil or getSearchMode():isOverrideSearchManager(playerIndex) then
+        ScanShader.disable(playerIndex)
         releaseForaging(playerIndex)
-        active[playerIndex] = nil
+        modes[playerIndex] = nil
     end
 end
 
----@param playerIndex integer
 ---@return boolean whether the player is blind and the darkness is on
 function Darkness.isActive(playerIndex)
-    return active[playerIndex] == true
+    return modes[playerIndex] ~= nil
+end
+
+---@return string|nil the player's darkness technique (PlayerOptions.MODE_*), nil when not blind
+function Darkness.mode(playerIndex)
+    return modes[playerIndex]
 end
 
 local failed = false
-local suspended = false
-
----Stops drawing the black canvas while something else (the shader experiment) darkens the world.
----@param on boolean
-function Darkness.setSuspended(on)
-    suspended = on
-end
 
 -- SpriteRenderer.renderRect has no live vanilla Lua caller; if it throws, fall back to a renderPoly quad.
 local FILL_MODES = { "renderRect", "renderPoly" }
@@ -86,20 +96,20 @@ local function blackRect(x, y, w, h)
 end
 
 local function fill()
-    for playerIndex in pairs(active) do
+    for playerIndex, mode in pairs(modes) do
         if getSpecificPlayer(playerIndex) == nil then
-            active[playerIndex] = nil
-        else
+            modes[playerIndex] = nil -- left the game
+        elseif mode == PlayerOptions.MODE_TILES then
             blackRect(getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex),
                 getPlayerScreenWidth(playerIndex), getPlayerScreenHeight(playerIndex))
         end
     end
 end
 
----OnPreUIDraw: black over each blind player's viewport. Forgets players that no longer exist, such as
----after quitting to the main menu. A failure is logged once instead of erroring every frame.
+---OnPreUIDraw: black over the viewport of each blind player using the tile technique. A failure tries the
+---fallback quad, then is logged once instead of erroring every frame.
 function Darkness.render()
-    if failed or suspended then
+    if failed then
         return
     end
     local ok, err = pcall(fill)

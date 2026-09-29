@@ -1,0 +1,58 @@
+VERSION = 1,
+
+/* Server/world settings (spec v2 §19, §69), read in Lua as SandboxVars.TotalBlindness.<Name>
+   (client/TotalBlindness/Settings.lua holds the same defaults for when SandboxVars is not ready). */
+
+option TotalBlindness.EchoRangeBase
+{
+    type = double, min = 1, max = 30, default = 4,
+    page = TotalBlindness, translation = TotalBlindness_EchoRangeBase,
+}
+
+option TotalBlindness.EchoRangeMax
+{
+    type = double, min = 1, max = 40, default = 16,
+    page = TotalBlindness, translation = TotalBlindness_EchoRangeMax,
+}
+
+option TotalBlindness.EchoRangeCurve
+{
+    type = double, min = 0.2, max = 3, default = 1,
+    page = TotalBlindness, translation = TotalBlindness_EchoRangeCurve,
+}
+
+option TotalBlindness.EchoXPManual
+{
+    type = double, min = 0, max = 100, default = 1,
+    page = TotalBlindness, translation = TotalBlindness_EchoXPManual,
+}
+
+option TotalBlindness.EchoXPAutoMultiplier
+{
+    type = double, min = 0, max = 1, default = 0.001,
+    page = TotalBlindness, translation = TotalBlindness_EchoXPAutoMultiplier,
+}
+
+option TotalBlindness.EchoAutoMinInterval
+{
+    type = double, min = 0.25, max = 10, default = 0.5,
+    page = TotalBlindness, translation = TotalBlindness_EchoAutoMinInterval,
+}
+
+option TotalBlindness.EchoNoiseRadius
+{
+    type = integer, min = 0, max = 40, default = 8,
+    page = TotalBlindness, translation = TotalBlindness_EchoNoiseRadius,
+}
+
+option TotalBlindness.EchoNoiseSpread
+{
+    type = double, min = 0, max = 1, default = 0.5,
+    page = TotalBlindness, translation = TotalBlindness_EchoNoiseSpread,
+}
+
+option TotalBlindness.FreezeMovingEntities
+{
+    type = boolean, default = true,
+    page = TotalBlindness, translation = TotalBlindness_FreezeMovingEntities,
+}

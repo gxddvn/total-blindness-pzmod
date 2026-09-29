@@ -44,12 +44,14 @@ local function distance(ax, ay, bx, by)
     return math.sqrt(dx * dx + dy * dy)
 end
 
----Scans from (ox, oy, oz) and returns shapes sorted by distance, plus the farthest distance reached.
+---Scans from (ox, oy, oz) and returns shapes sorted by distance, the farthest distance reached, and (with
+---options.squares) the reached squares in the order the wave reached them.
 ---Edge shapes: { kind, dist, x1, y1, x2, y2, z }. Square shapes (objects): { kind, dist, x, y, z }.
----Zombie shapes: { kind, dist, x, y, z } at the zombie's exact position.
+---Zombie shapes: { kind, dist, x, y, z, object } at the zombie's exact position.
+---Reached squares: { x, y, z, square, dist }.
 ---@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square), zombies(square, fn)
----@param options table|nil { objects = bool, zombies = bool }
----@return table shapes, number farthest
+---@param options table|nil { objects = bool, zombies = bool, squares = bool }
+---@return table shapes, number farthest, table|nil squares
 function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     local shapes = {}
     local z = math.floor(oz)
@@ -71,6 +73,7 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     end
     local wantObjects = options ~= nil and options.objects
     local wantZombies = options ~= nil and options.zombies
+    local reached = (options ~= nil and options.squares) and {} or nil
     local radiusSq = radius * radius
     local farthest = 0
     local seenEdges = {}
@@ -78,15 +81,18 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     local queueX, queueY, queueSquare = { sx }, { sy }, { start }
     local head, tail = 1, 1
 
-    local function addZombie(zx, zy, zz)
+    local function addZombie(zx, zy, zz, object)
         local dist = distance(ox, oy, zx, zy)
-        shapes[#shapes + 1] = { kind = GeometryScanner.ZOMBIE, dist = dist, x = zx, y = zy, z = zz }
+        shapes[#shapes + 1] = { kind = GeometryScanner.ZOMBIE, dist = dist, x = zx, y = zy, z = zz, object = object }
         if dist > farthest then farthest = dist end
     end
 
     while head <= tail do
         local x, y, square = queueX[head], queueY[head], queueSquare[head]
         head = head + 1
+        if reached ~= nil then
+            reached[#reached + 1] = { x = x, y = y, z = z, square = square, dist = distance(ox, oy, x + 0.5, y + 0.5) }
+        end
         for side = 1, 4 do
             local nx, ny = x + STEPS[side][1], y + STEPS[side][2]
             local neighbor = squareAt(nx, ny)
@@ -127,7 +133,7 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     end
 
     table.sort(shapes, function(a, b) return a.dist < b.dist end)
-    return shapes, farthest
+    return shapes, farthest, reached
 end
 
 -- Game adapter ------------------------------------------------------------------------------------
@@ -192,7 +198,7 @@ local function eachZombie(square, fn)
     for i = 0, moving:size() - 1 do
         local object = moving:get(i)
         if instanceof(object, "IsoZombie") and not object:isDead() then
-            fn(object:getX(), object:getY(), object:getZ())
+            fn(object:getX(), object:getY(), object:getZ(), object)
         end
     end
 end

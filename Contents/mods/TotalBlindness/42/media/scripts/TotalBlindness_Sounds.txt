@@ -1,6 +1,6 @@
 module TotalBlindness
 {
-    /* Echolocation click (client/TotalBlindness/ClickAbility.lua). distanceMax is how far other players
+    /* Echolocation click (client/TotalBlindness/EcholocationController.lua). distanceMax is how far other players
        hear it; zombies hear it through a separate world noise (addSound, Config.click). */
     sound TotalBlindness_Click
     {

@@ -261,7 +261,7 @@ def check_files():
         if "Translate" in path.parts:
             if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
                 report("FAIL", f"{rel(path)}: translation file must be a flat object of strings")
-            if re.search(r"_[A-Z]{2}\.json$", path.name):
+            if path.stem.endswith("_" + path.parent.name):  # e.g. UI_EN.json inside EN/
                 report("WARN", f"{rel(path)}: since 42.15 the language code is not part of the file name")
 
 
@@ -400,6 +400,69 @@ def check_references(version_dir):
                     report("FAIL", f"{rel(lua_file)}:{line_no}: translation key '{key}' is missing from Translate/EN")
 
 
+def parse_script_value(raw):
+    raw = raw.strip()
+    if raw in ("true", "false"):
+        return raw == "true"
+    try:
+        return float(raw)
+    except ValueError:
+        return raw
+
+
+def check_settings(version_dir):
+    """sandbox-options.txt, Settings.DEFAULTS and the Sandbox translations agree; perks have names."""
+    media = version_dir / "media"
+    sandbox = media / "sandbox-options.txt"
+    settings_lua = media / "lua" / "shared" / "TotalBlindness" / "Settings.lua"
+    translate = media / "lua" / "shared" / "Translate" / "EN"
+    if sandbox.is_file():
+        text = strip_script_comments(sandbox.read_text(encoding="utf-8"))
+        options = {}
+        for name, body in re.findall(r"option\s+TotalBlindness\.(\w+)\s*\{(.*?)\}", text, flags=re.S):
+            match = re.search(r"default\s*=\s*([^,\n]+)", body)
+            options[name] = parse_script_value(match.group(1)) if match else None
+        defaults = {}
+        if settings_lua.is_file():
+            lua = settings_lua.read_text(encoding="utf-8")
+            block = re.search(r"Settings\.DEFAULTS\s*=\s*\{(.*?)\n\}", lua, flags=re.S)
+            if block:
+                defaults = {k: parse_script_value(v) for k, v in re.findall(r"(\w+)\s*=\s*([^,\n]+),", block.group(1))}
+        for name in sorted(set(options) | set(defaults)):
+            if name not in options:
+                report("FAIL", f"{rel(settings_lua)}: '{name}' is not in media/sandbox-options.txt")
+            elif name not in defaults:
+                report("FAIL", f"{rel(sandbox)}: '{name}' has no default in Settings.DEFAULTS")
+            elif options[name] != defaults[name]:
+                report("FAIL", f"'{name}': sandbox default {options[name]} differs from Settings.DEFAULTS {defaults[name]}")
+        keys = {}
+        sandbox_json = translate / "Sandbox.json"
+        if sandbox_json.is_file():
+            try:
+                keys = json.loads(sandbox_json.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
+        for key in ["Sandbox_TotalBlindness"] + [f"Sandbox_TotalBlindness_{n}" for n in options]:
+            if key not in keys:
+                report("FAIL", f"{rel(sandbox_json)}: missing translation '{key}'")
+        report("OK", f"sandbox options: {len(options)} defined")
+    perks = media / "perks.txt"
+    if perks.is_file():
+        ig_ui = {}
+        if (translate / "IG_UI.json").is_file():
+            try:
+                ig_ui = json.loads((translate / "IG_UI.json").read_text(encoding="utf-8"))
+            except ValueError:
+                pass
+        text = strip_script_comments(perks.read_text(encoding="utf-8"))
+        for name, body in re.findall(r"perk\s+(\w+)\s*\{(.*?)\}", text, flags=re.S):
+            match = re.search(r"translation\s*=\s*(\w+)", body)
+            if not match:
+                report("FAIL", f"{rel(perks)}: perk '{name}' has no translation")
+            elif f"IGUI_perks_{match.group(1)}" not in ig_ui:
+                report("FAIL", f"{rel(perks)}: 'IGUI_perks_{match.group(1)}' is missing from Translate/EN/IG_UI.json")
+
+
 def check_phases():
     path = ROOT / "docs" / "phases.md"
     if not path.is_file():
@@ -417,6 +480,7 @@ def main():
         check_mod_info(version_dir)
         check_traits(version_dir)
         check_references(version_dir)
+        check_settings(version_dir)
     if MOD_DIR.is_dir():
         check_files()
         check_lua()

@@ -1,0 +1,21 @@
+{
+    "Sandbox_TotalBlindness": "Total Blindness",
+    "Sandbox_TotalBlindness_EchoRangeBase": "Echolocation range at skill 0",
+    "Sandbox_TotalBlindness_EchoRangeBase_tooltip": "Tiles an echolocation pulse reaches for an untrained character.",
+    "Sandbox_TotalBlindness_EchoRangeMax": "Echolocation range at skill 10",
+    "Sandbox_TotalBlindness_EchoRangeMax_tooltip": "Tiles an echolocation pulse reaches at maximum Echolocation skill.",
+    "Sandbox_TotalBlindness_EchoRangeCurve": "Echolocation range curve",
+    "Sandbox_TotalBlindness_EchoRangeCurve_tooltip": "1 = range grows evenly with each level. Above 1 = slow at first, fast at high levels. Below 1 = the opposite.",
+    "Sandbox_TotalBlindness_EchoXPManual": "Echolocation XP per manual pulse",
+    "Sandbox_TotalBlindness_EchoXPManual_tooltip": "XP awarded each time the player clicks on purpose.",
+    "Sandbox_TotalBlindness_EchoXPAutoMultiplier": "Automatic pulse XP multiplier",
+    "Sandbox_TotalBlindness_EchoXPAutoMultiplier_tooltip": "Share of the manual XP an automatic pulse gives. Keep it tiny: automatic mode is convenient, not a way to train.",
+    "Sandbox_TotalBlindness_EchoAutoMinInterval": "Shortest automatic pulse interval (seconds)",
+    "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Players cannot set automatic echolocation faster than this.",
+    "Sandbox_TotalBlindness_EchoNoiseRadius": "Click noise radius",
+    "Sandbox_TotalBlindness_EchoNoiseRadius_tooltip": "Tiles within which zombies can hear an echolocation click. 0 = silent.",
+    "Sandbox_TotalBlindness_EchoNoiseSpread": "Click noise randomness",
+    "Sandbox_TotalBlindness_EchoNoiseSpread_tooltip": "How much each click's noise radius varies downwards, so farther zombies only sometimes hear it. 0.5 = between half and the full radius.",
+    "Sandbox_TotalBlindness_FreezeMovingEntities": "Freeze moving things in scans",
+    "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies and other moving characters are shown where they were at the moment of the pulse, not live."
+}
