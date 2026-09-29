@@ -25,5 +25,13 @@
     "Sandbox_TotalBlindness_ReadAloudRadius": "Reading aloud: distance (tiles)",
     "Sandbox_TotalBlindness_ReadAloudRadius_tooltip": "How close a listener must be. They must also be on the same floor, in the same room, standing still and awake.",
     "Sandbox_TotalBlindness_ReadAloudMaxListeners": "Reading aloud: listeners",
-    "Sandbox_TotalBlindness_ReadAloudMaxListeners_tooltip": "How many players, the nearest, can follow one reader."
+    "Sandbox_TotalBlindness_ReadAloudMaxListeners_tooltip": "How many players, the nearest, can follow one reader.",
+    "Sandbox_TotalBlindness_SerumSuccessChance": "Serum success chance",
+    "Sandbox_TotalBlindness_SerumSuccessChance_tooltip": "Chance that the Optic Nerve Serum turns Total Blindness into Short Sighted. It fails otherwise: the dose is used and the blindness stays.",
+    "Sandbox_TotalBlindness_SerumCount": "Serums per world",
+    "Sandbox_TotalBlindness_SerumCount_tooltip": "How many Optic Nerve Serums can ever appear in this world. They are never replaced.",
+    "Sandbox_TotalBlindness_SerumChanceSecure": "Serum chance: labs and military storage",
+    "Sandbox_TotalBlindness_SerumChanceSecure_tooltip": "Chance for each container in a laboratory, military storage room or military crate, when it is first looted, to hold a serum (while serums are left).",
+    "Sandbox_TotalBlindness_SerumChancePharmacy": "Serum chance: pharmacy storerooms",
+    "Sandbox_TotalBlindness_SerumChancePharmacy_tooltip": "The same for medical and pharmacy storerooms. Keep it much lower than the lab chance."
 }

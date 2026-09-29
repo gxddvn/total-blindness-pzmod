@@ -13,5 +13,7 @@
     "UI_TotalBlindness_RenderMode_Shader": "Scanned world (shader)",
     "UI_TotalBlindness_RenderMode_Tiles": "Tile snapshot",
     "UI_TotalBlindness_CannotSeeTextTooltip": "You are blind: print and pictures are closed to you. Braille editions, audiobooks and someone reading aloud still teach you.",
-    "UI_TotalBlindness_BrailleTooltip": "Written in braille. Only a blind reader can read it."
+    "UI_TotalBlindness_BrailleTooltip": "Written in braille. Only a blind reader can read it.",
+    "UI_TotalBlindness_InjectSerum": "Inject the serum",
+    "UI_TotalBlindness_SerumOnlyBlind": "It treats total blindness. You can see."
 }

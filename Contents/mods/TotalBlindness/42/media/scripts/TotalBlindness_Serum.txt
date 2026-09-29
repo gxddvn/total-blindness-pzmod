@@ -1,0 +1,21 @@
+module TotalBlindness
+{
+    imports
+    {
+        Base
+    }
+
+    /* The serum (spec v2 §48–53): may turn Total Blindness into Short Sighted. Two per world, in secure labs,
+       military storage and, rarely, pharmacies (server/TotalBlindness/SerumSpawn.lua). It borrows the
+       antibiotics' icon and model until it gets its own. */
+    item OpticNerveSerum
+    {
+        DisplayCategory = FirstAid,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Antibiotics,
+        Medical = true,
+        Tooltip = Tooltip_TotalBlindness_OpticNerveSerum,
+        WorldStaticModel = Antibiotics,
+    }
+}

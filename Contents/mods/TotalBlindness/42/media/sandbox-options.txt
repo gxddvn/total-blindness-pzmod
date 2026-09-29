@@ -80,3 +80,27 @@ option TotalBlindness.ReadAloudMaxListeners
     type = integer, min = 1, max = 16, default = 4,
     page = TotalBlindness, translation = TotalBlindness_ReadAloudMaxListeners,
 }
+
+option TotalBlindness.SerumSuccessChance
+{
+    type = double, min = 0, max = 1, default = 0.1,
+    page = TotalBlindness, translation = TotalBlindness_SerumSuccessChance,
+}
+
+option TotalBlindness.SerumCount
+{
+    type = integer, min = 0, max = 10, default = 2,
+    page = TotalBlindness, translation = TotalBlindness_SerumCount,
+}
+
+option TotalBlindness.SerumChanceSecure
+{
+    type = double, min = 0, max = 1, default = 0.3,
+    page = TotalBlindness, translation = TotalBlindness_SerumChanceSecure,
+}
+
+option TotalBlindness.SerumChancePharmacy
+{
+    type = double, min = 0, max = 1, default = 0.02,
+    page = TotalBlindness, translation = TotalBlindness_SerumChancePharmacy,
+}

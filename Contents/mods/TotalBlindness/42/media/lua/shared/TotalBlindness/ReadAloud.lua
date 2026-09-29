@@ -108,6 +108,9 @@ local function share(action, skillBook, delta)
             local pages, multiplier = ReadAloud.progress(listener:getAlreadyReadPages(fullType), delta, total,
                 action.maxMultiplier or 1)
             listener:setAlreadyReadPages(fullType, pages)
+            if isServer() then
+                sendSyncPlayerFields(listener, 0x00000004) -- PF_AlreadyReadBook (vanilla ISReadABook.lua:372)
+            end
             if multiplier > listener:getXp():getMultiplier(skillBook.perk) then
                 addXpMultiplier(listener, skillBook.perk, multiplier, bookLevel, bookMaxLevel)
             end

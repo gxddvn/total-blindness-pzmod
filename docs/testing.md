@@ -176,6 +176,15 @@ afterwards before Claude has read `console.txt`.
      Beginners". Play it in a CD player while blind: the subtitles read the chapters, and the skill gets XP
      ("+ Carpentry" halos) on the teaching lines. A second character standing next to you gets it too.
 
+**G3. Serum**
+
+17f. Debug-spawn `TotalBlindness.OpticNerveSerum`. Blind: right-click → "Inject the serum" (about 5 s). Most
+     tries say "Nothing. Still dark."; set the sandbox chance to 1 in a test world to see a cure: the world comes
+     back blurry (Short Sighted), the trait list shows Short Sighted instead of Total Blindness, maps work.
+     A sighted character sees the option greyed out.
+17g. In a new world, loot a laboratory or a military storage room: a serum may be there (log line "serum 1
+     placed in …"). Never more than two per world, even after reloading.
+
 **G2. Maps and lifecycle**
 
 17. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the

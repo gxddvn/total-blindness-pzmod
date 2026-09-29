@@ -42,7 +42,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | IN PROGRESS |
 | V5 | Map and minimap blocked for blind players | IN PROGRESS |
 | V6 | Blind books, audiobooks, shared learning | IN PROGRESS |
-| V7 | Serum: item, two global spawns, treatment to Short Sighted | TODO |
+| V7 | Serum: item, two global spawns, treatment to Short Sighted | IN PROGRESS |
 | V8 | Multiplayer surgery | TODO |
 | V9 | Balance, multiplayer, save/load, performance | TODO |
 
@@ -358,4 +358,19 @@ around the player and also darkens the character. See design D4.
 - **Where it runs**: after vanilla's `ISReadABook:update`, where pages are counted: in single player, and on
   the server in multiplayer, where the global `addXpMultiplier` sends the multiplier to the listener's client
   (`[bytecode]` `LuaManager.GlobalObject.addXpMultiplier`). No new network messages.
+
+**V7 serum implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Item** (spec §48): `TotalBlindness.OpticNerveSerum`, "Optic Nerve Serum (experimental)", one dose (the
+  antibiotics' icon and model for now).
+- **Use** (§52–53): only a blind character can inject it (a 300-tick action). With `SerumSuccessChance` (10 %)
+  Total Blindness becomes vanilla's Short Sighted, so vanilla's own myopia takes over; otherwise the dose is
+  used and nothing else happens. The result is applied in the action's `complete()`, i.e. by the server in
+  multiplayer, which removes the item and syncs the traits (`sendSyncPlayerFields`, PF_Traits). After a cure
+  every blind system switches off by itself: they all ask `BlindnessManager`.
+- **Spawning** (§48–51): when a container is filled with loot for the first time, a laboratory, military
+  storage room or military crate gets a serum with `SerumChanceSecure` (0.3), a medical or pharmacy storeroom
+  with `SerumChancePharmacy` (0.02), until `SerumCount` (2) exist in the world. The count is in world
+  ModData, so logins, restarts and reloads never add more; serums are ordinary items after that.
+- **Not verified**: which B42 map rooms carry these names (the vanilla loot tables use them); if the secure
+  places turn out to be elsewhere, the room list in `Serum.lua` is the one place to change.
 

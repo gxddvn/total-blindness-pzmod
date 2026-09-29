@@ -9,7 +9,7 @@ hears a line (ISRadioInteractions), so shared listening needs no extra code.
 
 Writes (all generated, do not edit by hand):
   42/media/scripts/TotalBlindness_BrailleBooks.txt           item scripts
-  42/media/lua/shared/Translate/EN/ItemName.json             braille book names ("… (Braille)")
+  42/media/lua/shared/Translate/EN/ItemName.json             braille book names ("… (Braille)"), other items
   42/media/lua/shared/TotalBlindness/LearningData.lua        braille and audiobook lists for Lua
   42/media/lua/shared/Translate/EN/Recorded_Media.json       audiobook names and lines
 
@@ -31,6 +31,11 @@ BRAILLE_PREFIX = "Braille"
 WEIGHT_FACTOR = 2.0       # braille is bulky
 AUDIOBOOK_SPAWNING = 2    # rare: vanilla has no rare CDs, so about 10 % of retail CDs are audiobooks
 NARRATOR_COLOR = (0.80, 0.80, 0.60)
+
+# Names of the mod's other items, written into the same ItemName.json.
+EXTRA_ITEM_NAMES = {
+    "TotalBlindness.OpticNerveSerum": "Optic Nerve Serum (experimental)",
+}
 
 # The audiobook's lines. Lines 2-9 teach (media code +1 each, 50 XP in vanilla's doSkill, up to the
 # sandbox media XP cutoff); the first and last only ease boredom, like vanilla CDs.
@@ -92,6 +97,7 @@ def braille_names(game, books):
         if base is None:
             raise SystemExit(f"no English name for Base.{name}")
         names[f"TotalBlindness.{BRAILLE_PREFIX}{name}"] = f"{base} (Braille)"
+    names.update(EXTRA_ITEM_NAMES)
     return names
 
 

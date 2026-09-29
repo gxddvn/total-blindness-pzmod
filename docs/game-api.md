@@ -542,6 +542,23 @@ unless tagged otherwise.
     codes to every local player within 5 tiles on the same floor, both indoors or both outdoors, awake, once
     per line (`isKnownMediaLine`): `CRP+1` is 50 XP of Carpentry (`doSkill`), none at or above the sandbox
     `LevelForMediaXPCutoff`, with a per-code cooldown. `[install]` (`shared/RadioCom/ISRadioInteractions.lua`)
+- **Changing traits at runtime** `[install]`: `player:getCharacterTraits():add(trait)` / `:remove(trait)`
+  (`server/XpSystem/XpUpdate.lua:203-216`), `CharacterTrait.SHORT_SIGHTED`
+  (`shared/Definitions/TraitClothingSelectionDefinitions.lua:101`). Sync to the client with
+  `sendSyncPlayerFields(player, flags)`, flags PF_Recipes 1, PF_Traits 2, PF_AlreadyReadBook 4
+  (`shared/TimedActions/ISReadABook.lua:372`).
+- **Timed actions in B42 multiplayer** `[install]`: results go into `complete()`, which runs in single player
+  and on the server (`ISTakePillAction.lua`); `perform()` is the client's. An action is a global class made
+  with `ISBaseTimedAction:derive("Name")`; the Java side rebuilds it by name (`LuaTimedActionNew`) `[bytecode]`.
+  A consumed item: `inventory:Remove(item)` and, on a server, `sendRemoveItemFromContainer(inventory, item)`
+  (`ISComfreyCataplasm.lua:74-76`).
+- **First loot of a container** `[install]`: `Events.OnFillContainer(roomName, containerType, container)`
+  (`server/Items/LootLog.lua:34`), once per container, where loot is generated. World data that must never
+  repeat lives in `ModData.getOrCreate(name)` (vanilla `UniqueVehiclesSpawned`,
+  `server/Vehicles/ProfessionVehicles.lua:18`). Loot room names: `laboratory`, `armystorage`, `militarycrate`,
+  `medicalstorage`, `pharmacystorage` (`server/Items/Distributions.lua`).
+- **Inventory context menu** `[install]`: `Events.OnFillInventoryObjectContextMenu(playerIndex, context, items)`
+  (`client/ISUI/ISInventoryPaneContextMenu.lua:935`); `ISInventoryPane.getActualItems(items)` flattens stacks.
 - **Closing maps** `[install]`:
   - The world map is `ISWorldMap_instance`, closed with `:close()` (`ISWorldMap.lua:1157`). Vanilla's
     `HideWorldMap` and `ToggleWorldMap` check `IsAllowed()` first (`:1575,1582`), so a map that was open when

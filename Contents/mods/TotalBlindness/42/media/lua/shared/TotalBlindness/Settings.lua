@@ -18,6 +18,10 @@ Settings.DEFAULTS = {
     ReadAloud = true,
     ReadAloudRadius = 3,
     ReadAloudMaxListeners = 4,
+    SerumSuccessChance = 0.1,
+    SerumCount = 2,
+    SerumChanceSecure = 0.3,
+    SerumChancePharmacy = 0.02,
 }
 
 ---@param name string option name as in media/sandbox-options.txt
