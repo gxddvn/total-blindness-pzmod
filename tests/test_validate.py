@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from validate import check_lua_source  # noqa: E402
+from validate import check_lua_source, translation_problems  # noqa: E402
 
 
 def errors(src):
@@ -64,6 +64,20 @@ return M
     def test_names_are_collected(self):
         _, names = check_lua_source("player:hasTrait(t)\n")
         self.assertIn(("hasTrait", 1), names)
+
+
+class TranslationTest(unittest.TestCase):
+    def test_a_literal_percent_must_be_doubled(self):
+        self.assertEqual(translation_problems({"a": "Chance: %1%%.", "b": "on %1", "c": "100%%"}), [])
+        self.assertEqual(translation_problems({"a": "Chance: %1%."}), ["'a': write a literal % as %%"])
+        self.assertEqual(translation_problems({"a": "10 %"}), ["'a': write a literal % as %%"])
+
+    def test_keys_and_placeholders_follow_english(self):
+        english = {"a": "Eye surgery on %1", "b": "Hello"}
+        self.assertEqual(translation_problems({"a": "Операція на очах: %1"}, english), [])
+        self.assertEqual(translation_problems({"a": "Операція на очах"}, english),
+                         ["'a': placeholders differ from the English text"])
+        self.assertEqual(translation_problems({"z": "Зайве"}, english), ["'z': not in the English file"])
 
 
 if __name__ == "__main__":

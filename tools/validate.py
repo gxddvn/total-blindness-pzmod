@@ -400,6 +400,73 @@ def check_references(version_dir):
                     report("FAIL", f"{rel(lua_file)}:{line_no}: translation key '{key}' is missing from Translate/EN")
 
 
+PLACEHOLDER = re.compile(r"%[1-9]")
+
+
+def translation_problems(values, english=None):
+    """Problems in one translation file's {key: text}.
+
+    The game turns %1 into %1$s and then formats every text with Java's String.format ([bytecode]
+    Translator.formatFixer, reportMissingArgumentsFromPastAbuse), so a literal % must be written %%, as vanilla
+    does ("%1%% full"). Given the English file of the same name, a key English lacks and placeholders that
+    differ from the English text are problems too.
+    """
+    problems = []
+    for key, text in values.items():
+        if not isinstance(text, str):
+            continue
+        if "%" in re.sub(r"%%|%[1-9]", "", text):
+            problems.append(f"'{key}': write a literal % as %%")
+        if english is not None:
+            if key not in english:
+                problems.append(f"'{key}': not in the English file")
+            elif set(PLACEHOLDER.findall(text)) != set(PLACEHOLDER.findall(english[key])):
+                problems.append(f"'{key}': placeholders differ from the English text")
+    return problems
+
+
+def load_translation(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None  # reported by check_files
+    return data if isinstance(data, dict) else None
+
+
+def check_translations(version_dir):
+    """Every language against English: known file names, no extra keys, the same placeholders, and %% for %.
+
+    Mod.json (the mod list's name and description) has no English file: English comes from mod.info.
+    """
+    translate = version_dir / "media" / "lua" / "shared" / "Translate"
+    if not (translate / "EN").is_dir():
+        return
+    english = {p.name: load_translation(p) or {} for p in sorted((translate / "EN").glob("*.json"))}
+    for name, values in english.items():
+        for problem in translation_problems(values):
+            report("FAIL", f"{rel(translate / 'EN' / name)}: {problem}")
+    for language in sorted(p for p in translate.iterdir() if p.is_dir() and p.name != "EN"):
+        missing = 0
+        files = sorted(language.glob("*.json"))
+        for path in files:
+            values = load_translation(path)
+            if values is None:
+                continue
+            reference = english.get(path.name)
+            if reference is None and path.name != "Mod.json":
+                report("FAIL", f"{rel(path)}: there is no Translate/EN/{path.name} to translate")
+                continue
+            for problem in translation_problems(values, reference):
+                report("FAIL", f"{rel(path)}: {problem}")
+            missing += len(set(reference or {}) - set(values))
+        for name in sorted(set(english) - {p.name for p in files}):
+            missing += len(english[name])
+        if missing:
+            report("WARN", f"{rel(language)}: {missing} key(s) are not translated and show in English")
+        else:
+            report("OK", f"{rel(language)}: every English key is translated")
+
+
 def parse_script_value(raw):
     raw = raw.strip()
     if raw in ("true", "false"):
@@ -481,6 +548,7 @@ def main():
         check_traits(version_dir)
         check_references(version_dir)
         check_settings(version_dir)
+        check_translations(version_dir)
     if MOD_DIR.is_dir():
         check_files()
         check_lua()

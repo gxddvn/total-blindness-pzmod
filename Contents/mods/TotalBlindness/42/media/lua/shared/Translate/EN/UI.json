@@ -18,7 +18,7 @@
     "UI_TotalBlindness_SerumOnlyBlind": "It treats total blindness. You can see.",
     "UI_TotalBlindness_EyeSurgery": "Eye surgery on %1",
     "UI_TotalBlindness_Surgery_Needs": "Needed:",
-    "UI_TotalBlindness_Surgery_Ready": "A long operation. Chance of success: %1%.",
+    "UI_TotalBlindness_Surgery_Ready": "A long operation. Chance of success: %1%%.",
     "UI_TotalBlindness_Surgery_NotYourself": "Someone else must operate on you.",
     "UI_TotalBlindness_Surgery_NotBlind": "The patient is not blind.",
     "UI_TotalBlindness_Surgery_Skill": "First Aid at the highest level.",

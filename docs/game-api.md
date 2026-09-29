@@ -59,7 +59,8 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
 - Debug mode: `-debug` Steam launch option. The main menu then has "Reset Lua", and F11 opens single-file
   reload. `[unverified]` (third-party B42.19 article)
 - `loadstring` was removed in 42.20.4 and added back in 42.21.0. Do not use it. `[wiki]`
-- Since 42.20.2, a literal `%` in display text must be written `%%`. `[unverified]` (projectzomboid.wiki)
+- A literal `%` in display text must be written `%%`: translation texts are Java format strings (§2 →
+  Translation). `[bytecode]`
 
 ## 2. Traits
 
@@ -159,6 +160,13 @@ no language code in the file name, e.g. `media/lua/shared/Translate/EN/UI.json`:
 ```
 
 The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` and `description`.
+
+**Translation texts are Java format strings** `[bytecode]` (`Translator.formatFixer`,
+`reportMissingArgumentsFromPastAbuse`). When a file loads, the pattern `%%|%([1-9])` rewrites `%1`…`%9` to
+`%1$s`… and keeps `%%`; `getText(key, args)` then formats the text with `String.formatted(args)`, which turns `%%`
+into `%`. A lone `%` breaks the formatting: the engine logs `ERROR: Formatting "…"` and retries after a regex
+repair that leaves `%.` broken. Vanilla writes a literal percent as `%%` (`"%1%% full (%2%% or more required)."`,
+`Translate/EN/IG_UI.json` `[install]`). `tools/validate.py` checks every language for this.
 
 ## 3. Input and key bindings
 
