@@ -63,13 +63,61 @@ function tests.memory_survives_a_save_and_load_as_a_plain_table()
     T.eq(data.version, MemoryMap.VERSION, "versioned")
 end
 
-function tests.pruning_keeps_the_most_familiar()
+function tests.pruning_keeps_the_most_familiar_with_headroom()
+    local data = {}
+    local map = MemoryMap.new(data)
+    for i = 1, 100 do map:observeSquare(MemoryMap.ROUTES, i * 10, 0, 0, i / 200) end -- one square per chunk
+    T.eq(map:prune(100), 0, "not over the limit: nothing forgotten")
+    map:observeSquare(MemoryMap.ROUTES, 5000, 0, 0, 0.001)
+    T.eq(map:prune(100), 101 - 85, "over the limit: down to 85 %, so the next pulses do not prune again")
+    T.eq(map:count(), 85, "count follows")
+    T.eq(map:square(MemoryMap.ROUTES, 5000, 0, 0), 0, "the faintest went")
+    T.near(map:square(MemoryMap.ROUTES, 1000, 0, 0), 0.5, 1e-9, "the strongest stayed")
+    local chunks = 0
+    for _ in pairs(data.chunks) do chunks = chunks + 1 end
+    T.eq(chunks, 85, "emptied chunks are dropped from the saved table")
+end
+
+function tests.forgetting_the_last_entry_drops_empty_tables()
+    local data = {}
+    local map = MemoryMap.new(data)
+    map:observeEdge(1, 1, 0, false, "wall", 0.05)
+    map:contradictEdge(1, 1, 0, false, 0.1)
+    T.eq(next(data.chunks), nil, "no empty chunk left to save")
+end
+
+function tests.paths_never_cross_a_remembered_wall()
     local map = MemoryMap.new({})
-    for i = 1, 10 do map:observeSquare(MemoryMap.ROUTES, i, 0, 0, i / 20) end
-    T.eq(map:prune(4), 6, "six forgotten")
-    T.eq(map:count(), 4, "four kept")
-    T.eq(map:square(MemoryMap.ROUTES, 1, 0, 0), 0, "the faintest went")
-    T.near(map:square(MemoryMap.ROUTES, 10, 0, 0), 0.5, 1e-9, "the strongest stayed")
+    map:observeSquare(MemoryMap.ROUTES, 3, 3, 0, 0.5)
+    map:observeSquare(MemoryMap.ROUTES, 4, 3, 0, 0.5)
+    map:observeSquare(MemoryMap.ROUTES, 3, 4, 0, 0.5)
+    T.truthy(map:linked(MemoryMap.ROUTES, 3, 3, 1, 0, 0, 0.18), "east neighbours join")
+    map:observeEdge(4, 3, 0, true, "wall", 0.5) -- the wall between (3, 3) and (4, 3)
+    T.eq(map:linked(MemoryMap.ROUTES, 3, 3, 1, 0, 0, 0.18), false, "not through the wall")
+    map:observeEdge(3, 4, 0, false, "door", 0.5) -- a door between (3, 3) and (3, 4)
+    T.truthy(map:linked(MemoryMap.ROUTES, 3, 3, 0, 1, 0, 0.18), "through a door")
+end
+
+function tests.diagonals_only_where_no_corner_path_is_known()
+    local map = MemoryMap.new({})
+    map:observeSquare(MemoryMap.ROUTES, 3, 3, 0, 0.5)
+    map:observeSquare(MemoryMap.ROUTES, 4, 4, 0, 0.5)
+    T.truthy(map:linked(MemoryMap.ROUTES, 3, 3, 1, 1, 0, 0.18), "a diagonal step")
+    map:observeSquare(MemoryMap.ROUTES, 4, 3, 0, 0.5)
+    T.eq(map:linked(MemoryMap.ROUTES, 3, 3, 1, 1, 0, 0.18), false, "the corner path is drawn instead")
+    local other = MemoryMap.new({})
+    other:observeSquare(MemoryMap.ROUTES, 3, 3, 0, 0.5)
+    other:observeSquare(MemoryMap.ROUTES, 4, 4, 0, 0.5)
+    other:observeEdge(4, 4, 0, true, "wall", 0.5) -- a wall at the corner
+    T.eq(other:linked(MemoryMap.ROUTES, 3, 3, 1, 1, 0, 0.18), false, "not past a wall corner")
+end
+
+function tests.empty_chunks_share_one_drawing()
+    local map = MemoryMap.new({})
+    local a = map:drawing(50, 50, 0, 0.18)
+    local b = map:drawing(51, 50, 0, 0.18)
+    T.eq(a, b, "one shared empty drawing")
+    T.eq(#a.edges, 0, "empty")
 end
 
 function tests.a_straight_wall_becomes_one_line_and_kinds_split_it()

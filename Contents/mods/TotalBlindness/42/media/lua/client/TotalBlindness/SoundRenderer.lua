@@ -183,6 +183,8 @@ local function drawSound(event)
             footprint(reveal, fade)
             return
         elseif sprite(reveal, fade) then
+            -- Also one faint ring: if the sprite draws nothing without failing, the sound is still seen.
+            indicator(reveal.x + 0.5, reveal.y + 0.5, reveal.z, event, 1, age, strength * 0.4)
             return
         end
         recognition = SoundClassifier.PARTIAL -- the sprite could not be drawn
@@ -230,7 +232,7 @@ function SoundRenderer.render()
     local ok, err = pcall(renderAll)
     if not ok then
         local mode = LinePainter.modeName()
-        if LinePainter.fallBack() then
+        if LinePainter.drawFailed() and LinePainter.fallBack() then
             Log.warn("sound markers with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
                 .. LinePainter.modeName())
         else

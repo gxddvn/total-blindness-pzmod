@@ -83,6 +83,42 @@ function tests.a_wall_the_wave_passed_through_fades_from_memory()
     T.truthy(object < 0.9, "no furniture where the wave passed")
 end
 
+function tests.a_real_scan_of_a_room_never_weakens_the_walls_it_saw()
+    -- A 3x3 room (0..2) with walls all round, scanned with the real GeometryScanner on a fake grid.
+    local squares = {}
+    local grid = {
+        square = function(x, y, _)
+            if x < -2 or x > 4 or y < -2 or y > 4 then return nil end
+            local key = x .. "," .. y
+            squares[key] = squares[key] or { x = x, y = y, fake = fakeSquare(false) }
+            return squares[key]
+        end,
+        edge = function(square, neighbor, _)
+            if neighbor == nil then return nil, false end
+            local inside = function(s) return s.x >= 0 and s.x <= 2 and s.y >= 0 and s.y <= 2 end
+            if inside(square) ~= inside(neighbor) then return GeometryScanner.WALL, false end
+            return nil, true
+        end,
+        object = function() return nil end,
+        characters = function() end,
+    }
+    local shapes, _, reached = GeometryScanner.scan(grid, 1.5, 1.5, 0, 6, { objects = true, squares = true })
+    for i = 1, #reached do reached[i].square = reached[i].square.fake end
+    local player = fakePlayer(4, {})
+    SpatialMemory.load(4, player)
+    local snapshot = { x = 1.5, y = 1.5, z = 0, radius = 6, shapes = shapes }
+    SpatialMemory.learnFromPulse(player, snapshot, reached, false)
+    local map = SpatialMemory.map(4)
+    local _, first = map:edge(3, 1, 0, true)  -- east wall, west side of (3, 1)
+    local _, south = map:edge(1, 3, 0, false) -- south wall, north side of (1, 3)
+    for _ = 1, 5 do SpatialMemory.learnFromPulse(player, snapshot, reached, false) end
+    local _, eastAfter = map:edge(3, 1, 0, true)
+    local _, southAfter = map:edge(1, 3, 0, false)
+    T.truthy(first > 0 and eastAfter > first, "east wall only grows")
+    T.truthy(south > 0 and southAfter > south, "south wall only grows")
+    T.eq(map:edge(1, 1, 0, true), nil, "nothing remembered inside the room")
+end
+
 function tests.an_unknown_saved_format_starts_empty()
     local modData = { TotalBlindnessMemory = { version = 99, chunks = { x = {} }, count = 5 } }
     local map = SpatialMemory.load(3, fakePlayer(3, modData))

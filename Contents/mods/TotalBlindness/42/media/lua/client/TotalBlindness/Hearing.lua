@@ -144,6 +144,25 @@ end
 local worldSoundSamples = 0
 local worldSoundFailed = false
 
+-- Sources heard lately, in two generations that swap, so the tables stay small without removing entries.
+local recent, older, swappedAt = {}, {}, 0
+
+---Whether this source already made a sound shown within Config.hearing.sourceCooldownMs. A running engine
+---or a zombie beating on a door sends world sounds again and again (BaseVehicle.updateWorldSounds uses
+---addSoundRepeating); one marker per source and moment is enough.
+local function heardLately(source, now)
+    local cooldown = Config.hearing.sourceCooldownMs
+    if now - swappedAt >= cooldown then
+        older, recent, swappedAt = recent, {}, now
+    end
+    local last = recent[source] or older[source]
+    if last ~= nil and now - last < cooldown then
+        return true
+    end
+    recent[source] = now
+    return false
+end
+
 local function handleWorldSound(x, y, z, radius, volume, source)
     local category = Hearing.categoryOf(source)
     if worldSoundSamples < 8 then
@@ -157,6 +176,9 @@ local function handleWorldSound(x, y, z, radius, volume, source)
     local settings = Config.hearing
     local loudness = math.min(1, math.max(0.25, volume / settings.loudVolume))
     local now = getTimestampMs()
+    if source ~= nil and heardLately(source, now) then
+        return
+    end
     for playerIndex = 0, 3 do
         local player = getSpecificPlayer(playerIndex)
         -- The player's own sounds, and those of the vehicle they sit in, are not news to them.

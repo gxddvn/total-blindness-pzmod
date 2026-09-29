@@ -72,13 +72,17 @@ local function update(playerIndex, now)
     local state = stateFor(playerIndex)
     current = state
     EchoStore.forEach(playerIndex, placeNew)
-    -- Figures last as long as their sound.
-    for slot, event in pairs(state.events) do
-        local shown = EchoEvent.fade(event.time, event.duration, now, 1.2) >= VISIBLE_FROM
-        state.pool:setShown(slot, shown)
-        if not shown then
-            state.pool:release(slot)
-            state.events[slot] = nil
+    -- Figures last as long as their sound. Slots are numbered, so they are walked by number: nothing is
+    -- removed from a table while pairs() walks it.
+    for slot = 1, Config.hearing.maxFigures do
+        local event = state.events[slot]
+        if event ~= nil then
+            local shown = EchoEvent.fade(event.time, event.duration, now, 1.2) >= VISIBLE_FROM
+            state.pool:setShown(slot, shown)
+            if not shown then
+                state.pool:release(slot)
+                state.events[slot] = nil
+            end
         end
     end
 end

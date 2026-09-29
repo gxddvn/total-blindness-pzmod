@@ -290,8 +290,10 @@ around the player and also darkens the character. See design D4.
   - *unknown*: only the pulsing indicator. The mod never guesses a shape.
 - **Pulsing indicator** (§24, §26): a beating centre and dashed rings that leave it one after another; louder
   sounds send more rings (1–4) and stay longer. Position error grows as confidence drops.
-- The player's own sounds and those of the vehicle they sit in are ignored. Sprite and vehicle-body drawing
-  are guarded: a failure falls back to the partial sign or an outline, and is logged once.
+- The player's own sounds and those of the vehicle they sit in are ignored. One source (a running engine, a
+  thumped door) makes at most one marker per 1.5 s. Sprite and vehicle-body drawing are guarded: a failure
+  falls back to the partial sign or an outline, and is logged once; a recognized object also gets one faint
+  ring, so it shows even if its sprite draws nothing.
 - **Click heard by zombies**: done in V1 (`addSound` with a per-click radius).
 
 **V4 implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
@@ -308,9 +310,17 @@ around the player and also darkens the character. See design D4.
   pulses within 8 tiles.
 - **Look** (§33, §36–37): thin, dim, cool-coloured lines, never like a live scan. Walls and fences solid, doors
   and windows dashed, furniture a small square, trees a small ring, stairs three steps, routes dotted paths,
-  roads a warmer, wider dotted band. Only the player's floor is drawn (§38), within 24 tiles, nearest first.
+  roads a warmer, wider line. Paths never cross a remembered wall, window or fence, and a diagonal is drawn
+  only where no corner path is known. Only the player's floor is drawn (§38), within 24 tiles, nearest first;
+  structure has its own line budget, drawn before paths, so paths can never crowd out walls.
 - **Persistence** (§28): the memory is a plain table in the character's modData, saved and loaded with the
   character; numeric keys survive saving (`[bytecode]` `KahluaTableImpl.save`). It is loaded the first time a
-  character is blind, capped at 40 000 entries (the least familiar are forgotten), and versioned.
+  character is blind and versioned. Over 40 000 entries the least familiar are forgotten down to 85 %, so a
+  full memory is pruned once in a long while, not after every pulse; emptied chunks leave the save.
 - **Not yet**: memory from sounds, and time spent in an area.
+- **Review (2026-09-29).** An independent review of V3–V4 found no blocker and 2 major issues, both fixed:
+  paths used up the memory line budget so walls stopped drawing, and a full memory re-sorted itself on every
+  pulse. Minor fixes: paths no longer cross walls, the drawing cache is bounded and keyed by numbers, empty
+  tables are dropped, a memory drawing bug no longer switches the sound markers' line mode, and nothing is
+  removed from a table while `pairs` walks it.
 

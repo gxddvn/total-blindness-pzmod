@@ -3,7 +3,8 @@
 ---lines whose strength follows familiarity, and nothing below Config.memory.showFrom:
 ---  * walls and fences as solid lines, doors and windows as dashed ones (openings);
 ---  * big furniture as a small square, trees as a small ring, stairs as three short steps;
----  * walked routes as dotted paths, roads as a warmer, wider dotted band.
+---  * walked routes as dotted paths, roads as a warmer, wider line. Paths have their own line budget, drawn
+---    after structure, so they never crowd out walls.
 ---Only the player's own floor is drawn, so buildings keep their levels (§38).
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
@@ -86,13 +87,18 @@ local function drawObjects(objects, color)
     end
 end
 
+---Path links; solid when dash is nil.
 local function drawLinks(links, color, dash, gap)
     for i = 1, #links do
         local l = links[i]
         local ax, ay = toScreen(l[1], l[2], l[5])
         local bx, by = toScreen(l[3], l[4], l[5])
         LinePainter.style(color[1], color[2], color[3], strength(l[6]))
-        LinePainter.dashed(ax, ay, bx, by, dash, gap)
+        if dash == nil then
+            LinePainter.line(ax, ay, bx, by)
+        else
+            LinePainter.dashed(ax, ay, bx, by, dash, gap)
+        end
     end
 end
 
@@ -131,35 +137,48 @@ local function renderPlayer(playerIndex, player, map)
         order[i] = nil
     end
     table.sort(order, nearer)
-    local roadWidth = settings.roadWidth
+    -- Structure first, with the main budget, so paths can never crowd out walls.
+    LinePainter.begin(settings.maxLinesPerFrame)
+    LinePainter.style(1, 1, 1, 1, 1)
     for i = 1, count do
         if LinePainter.remaining() <= 0 then
             break
         end
         local drawing = map:drawing(order[i][1], order[i][2], z, settings.showFrom)
-        if #drawing.edges > 0 or #drawing.objects > 0 or #drawing.routes > 0 or #drawing.roads > 0 then
+        if #drawing.edges > 0 or #drawing.objects > 0 then
             MemoryRenderer.stats.chunks = MemoryRenderer.stats.chunks + 1
-            LinePainter.style(1, 1, 1, 1, roadWidth)
-            drawLinks(drawing.roads, settings.roadColor, 2, 3)
-            LinePainter.style(1, 1, 1, 1, 1)
-            drawLinks(drawing.routes, settings.routeColor, 1, 4)
             drawObjects(drawing.objects, settings.color)
             drawEdges(drawing.edges, settings.color)
         end
     end
+    local structureLines = settings.maxLinesPerFrame - LinePainter.remaining()
+    -- Then roads (one solid line per link) and walked routes (dotted), with their own smaller budget.
+    LinePainter.begin(settings.maxPathLinesPerFrame)
+    for i = 1, count do
+        if LinePainter.remaining() <= 0 then
+            break
+        end
+        local drawing = map:drawing(order[i][1], order[i][2], z, settings.showFrom)
+        if #drawing.roads > 0 then
+            LinePainter.style(1, 1, 1, 1, settings.roadWidth)
+            drawLinks(drawing.roads, settings.roadColor, nil, nil)
+        end
+        if #drawing.routes > 0 then
+            LinePainter.style(1, 1, 1, 1, 1)
+            drawLinks(drawing.routes, settings.routeColor, 2, 5)
+        end
+    end
+    return structureLines + settings.maxPathLinesPerFrame - LinePainter.remaining()
 end
 
 local function renderAll()
     local stats = MemoryRenderer.stats
     stats.chunks, stats.lines = 0, 0
-    local maxLines = Config.memory.maxLinesPerFrame
     for playerIndex = 0, 3 do
         local player = Darkness.isActive(playerIndex) and getSpecificPlayer(playerIndex) or nil
         local map = player ~= nil and SpatialMemory.map(playerIndex) or nil
         if map ~= nil and not player:isDead() then
-            LinePainter.begin(maxLines)
-            renderPlayer(playerIndex, player, map)
-            stats.lines = stats.lines + (maxLines - LinePainter.remaining())
+            stats.lines = stats.lines + renderPlayer(playerIndex, player, map)
         end
     end
 end
@@ -172,7 +191,7 @@ function MemoryRenderer.render()
     local ok, err = pcall(renderAll)
     if not ok then
         local mode = LinePainter.modeName()
-        if LinePainter.fallBack() then
+        if LinePainter.drawFailed() and LinePainter.fallBack() then
             Log.warn("memory lines with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
                 .. LinePainter.modeName())
         else

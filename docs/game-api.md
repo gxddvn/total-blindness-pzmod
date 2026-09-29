@@ -234,7 +234,8 @@ This is the closest vanilla analogue to our click.
 - **Sources seen in the engine** `[bytecode]` (callers of `WorldSoundManager.addSound` that pass `this`):
   `IsoDoor.Thump`, `IsoWindow.smashWindow` / `Thump` / `WeaponHit`, `IsoThumpable.Thump` / `WeaponHit` /
   `animalHit`, `IsoBarricade.Thump` / `WeaponHit`, `IsoGenerator.update`, `BaseVehicle.onHornStart` /
-  `update`. Characters pass themselves (`addSound(self.character, …)` in vanilla Lua; `WorldSound` also
+  `update` (engines through `addSoundRepeating`, which creates a new world sound, and so a new event, on every
+  call). Characters pass themselves (`addSound(self.character, …)` in vanilla Lua; `WorldSound` also
   records `sourceIsZombie` and `sourceIsPlayer`). The source can be nil. The mod classifies it with
   `instanceof` (`Hearing.categoryOf`); anything else is an unknown sound.
 - Recognized sources are drawn with verified calls: player-built doors and windows are `IsoThumpable` with
@@ -396,8 +397,9 @@ unless tagged otherwise.
   vanilla are cursor methods (`ISPaperCursor` and others), **not** the cell's. The cell getter has no Lua use and
   is not used. `getZombieList()` has 0 uses.
 - `square:getMovingObjects()`, 33 uses (`server/FireFighting/ISExtinguishCursor.lua:223`).
-- `character:isAttacking()` (`shared/Items/OnBreak.lua:62`). `zombie:getTarget()` and `isMoving()` have
-  **0** Lua uses, so zombie movement is derived from positions between polls.
+- `character:isAttacking()` (`shared/Items/OnBreak.lua:62`); `IsoZombie` has its own `isAttacking()`
+  `[bytecode]`. `zombie:getTarget()` and `isMoving()` have **0** Lua uses, so zombie movement is derived from
+  positions between polls.
 
 **Square geometry**
 - `square:isBlockedTo(sq)` (`shared/Foraging/ISForageAction.lua:7`). The 42.20 JavaDocs summary does not list

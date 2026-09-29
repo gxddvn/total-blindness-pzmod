@@ -97,8 +97,8 @@ end
 
 ---A split-screen player who left keeps nothing of ours: no darkness, no scan override, no foraging handover.
 local function dropLeftPlayers()
-    for playerIndex in pairs(modes) do
-        if getSpecificPlayer(playerIndex) == nil then
+    for playerIndex = 0, 3 do
+        if modes[playerIndex] ~= nil and getSpecificPlayer(playerIndex) == nil then
             ScanShader.disable(playerIndex)
             getSearchMode():setOverrideSearchManager(playerIndex, false)
             modes[playerIndex] = nil
