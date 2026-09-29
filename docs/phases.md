@@ -39,7 +39,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V1 | Echolocation controller, snapshot and pulse on the chosen technique; retire the dashed renderer | IN PROGRESS |
 | V2 | Echolocation skill, range curve, XP, automatic mode and penalty, key and settings | IN PROGRESS |
 | V3 | Sound events: recognized vs unknown, generic pulsing indicator, click heard by zombies | IN PROGRESS |
-| V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | TODO |
+| V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | IN PROGRESS |
 | V5 | Map and minimap blocked for blind players | IN PROGRESS |
 | V6 | Blind books, audiobooks, shared learning | TODO |
 | V7 | Serum: item, two global spawns, treatment to Short Sighted | TODO |
@@ -293,4 +293,24 @@ around the player and also darkens the character. See design D4.
 - The player's own sounds and those of the vehicle they sit in are ignored. Sprite and vehicle-body drawing
   are guarded: a failure falls back to the partial sign or an outline, and is logged once.
 - **Click heard by zombies**: done in V1 (`addSound` with a per-click radius).
+
+**V4 implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **What is remembered** (spec §29–30): walls, doors, windows and fences (`MemoryMap` edges), big furniture,
+  trees and stairs (objects), walked squares (routes) and roads. Small items never are: only what a pulse
+  reports as structure reaches memory. Cars move, so they are never remembered.
+- **How it grows** (§32, §34): each observation adds a share of what is still unknown. One manual pulse right
+  next to a wall gives 12 % (below the 18 % drawing threshold); ten give about 70 %; hundreds approach but
+  never reach 100 %. Things at the edge of a pulse count half, automatic pulses half. Each step onto a square
+  adds 5 % to its route (a few walks show a path; hundreds make it certain) and to its road if it is one.
+- **Consistency**: where the wave passed through a remembered wall or object, it fades (×0.6 per pulse), so a
+  broken wall or moved furniture leaves memory.
+- **Roads**: street tiles (`blends_street_*`) or the map's road zone (`Nav`), learned by walking and by
+  pulses within 8 tiles.
+- **Look** (§33, §36–37): thin, dim, cool-coloured lines, never like a live scan. Walls and fences solid, doors
+  and windows dashed, furniture a small square, trees a small ring, stairs three steps, routes dotted paths,
+  roads a warmer, wider dotted band. Only the player's floor is drawn (§38), within 24 tiles, nearest first.
+- **Persistence** (§28): the memory is a plain table in the character's modData, saved and loaded with the
+  character; numeric keys survive saving (`[bytecode]` `KahluaTableImpl.save`). It is loaded the first time a
+  character is blind, capped at 40 000 entries (the least familiar are forgotten), and versioned.
+- **Not yet**: memory from sounds, and time spent in an area.
 

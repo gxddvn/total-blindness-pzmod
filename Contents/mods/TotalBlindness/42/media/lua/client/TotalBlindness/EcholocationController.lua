@@ -14,6 +14,7 @@ local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Darkness = require("TotalBlindness/Darkness")
 local Pulse = require("TotalBlindness/Pulse")
+local SpatialMemory = require("TotalBlindness/SpatialMemory")
 
 local EcholocationController = {}
 
@@ -52,9 +53,10 @@ function EcholocationController.pulse(player, automatic)
     local noise = emitNoise(player)
     local radius = EcholocationSkill.range(player)
     settled[playerIndex] = now + Pulse.settleMs(radius, Config.echo.waveSpeed, Config.echo.holdMs)
-    local snapshot = EcholocationScan.capture(player, radius, Darkness.mode(playerIndex) == PlayerOptions.MODE_TILES,
-        now, automatic)
+    local snapshot, reached = EcholocationScan.capture(player, radius,
+        Darkness.mode(playerIndex) == PlayerOptions.MODE_TILES, now, automatic)
     EcholocationRenderer.show(playerIndex, snapshot)
+    SpatialMemory.learnFromPulse(player, snapshot, reached, automatic)
     EcholocationSkill.award(player, automatic)
     EcholocationController.lastPulse = {
         automatic = automatic,

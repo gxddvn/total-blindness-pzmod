@@ -56,6 +56,26 @@ local Config = {
         hardMultiplier = 0.7,    -- base:hardofhearing: hear less far
     },
 
+    ---Spatial memory (client/TotalBlindness/SpatialMemory.lua, MemoryMap, MemoryRenderer). Familiarity is 0..1;
+    ---each observation adds a share of what is still unknown.
+    memory = {
+        scanGain = 0.12,       -- one manual pulse, for what it reached right next to the player
+        automaticFactor = 0.5, -- automatic pulses teach this share of that
+        distanceWeight = 0.5,  -- what the pulse reached at its edge is learned this much less
+        walkGain = 0.05,       -- each step onto a square: its route, and its road if it is one
+        roadScanRadius = 8,    -- tiles: roads a pulse teaches (a floor lookup per square)
+        contradiction = 0.6,   -- remembered structure a pulse passed through keeps this share
+        maxEntries = 40000,    -- beyond this the least familiar entries are forgotten
+        showFrom = 0.18,       -- nothing fainter is drawn: one pulse or a few steps are not enough
+        drawRadius = 24,       -- tiles around the player
+        maxLinesPerFrame = 900,
+        alpha = 0.34,          -- opacity at full familiarity: always weaker than a live scan
+        color = { 0.55, 0.66, 0.9 },      -- structure
+        routeColor = { 0.55, 0.62, 0.75 }, -- walked paths
+        roadColor = { 0.8, 0.72, 0.55 },  -- roads
+        roadWidth = 2,
+    },
+
     ---Line drawing for sound markers (client/TotalBlindness/SoundRenderer.lua). Screen pixels unless noted.
     render = {
         dash = 7,

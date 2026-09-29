@@ -94,7 +94,7 @@ none in the game without the trait.
 ### TF: full test (spec v2)
 
 One session covers everything built so far. It supersedes the v1 plan and the S0 spike. Use **Solo** with
-`-debug`, and allow about 25 minutes. Screenshots go straight into the chat. Don't relaunch the game
+`-debug`, and allow about 35 minutes. Screenshots go straight into the chat. Don't relaunch the game
 afterwards before Claude has read `console.txt`.
 
 **A. Options and character**
@@ -140,7 +140,7 @@ afterwards before Claude has read `console.txt`.
 11. Mods options → Echolocation picture → **Tile snapshot**. A pulse redraws the real tiles around you,
     frozen, for about 3 s. *Screenshot.* Switch back.
 
-**E. Sounds, maps, lifecycle**
+**E. Sounds**
 
 12. Sounds (stand still, don't press K):
     - A zombie growling **close** to you: a still zombie figure with dark lines appears where it was, then fades.
@@ -151,14 +151,28 @@ afterwards before Claude has read `console.txt`.
       white lines, pointing the way the car stood. *Screenshot.*
     - A sound whose source the game does not name (e.g. thunder, if it comes): only pulsing rings, no shape.
     - Louder sounds send more rings and last longer. Your own footsteps and your own car make nothing.
-13. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
+
+**F. Memory (spec v2 §28–38)**
+
+13. In a small house, pulse (K) 5–10 times from the same rooms. Then stop pulsing: faint **blue-grey
+    lines** stay where walls are (doors and windows dashed, furniture as small squares), much dimmer than a
+    pulse. After a single pulse in a new place nothing stays. *Screenshot after some pulses.*
+14. Walk the same way (e.g. door → kitchen → door) 5–6 times: a faint dotted path appears along it. Walk on a
+    road for a while: a warmer dotted band appears.
+15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty.
+16. Break a wall or move furniture you remember (debug is fine), then pulse there 2–3 times: it fades.
+
+**G. Maps and lifecycle**
+
+17. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
     inventory → Check map: the character says "I can't see a map."
-14. Save and quit, then load: black again, the character and K still work, and Echolocation XP is kept.
-15. New game **without** the trait: normal visuals, working maps, and K does nothing. Zombies are visible
+18. Save and quit, then load: black again, the character and K still work, Echolocation XP is kept, and the
+    remembered lines are back where they were.
+19. New game **without** the trait: normal visuals, working maps, and K does nothing. Zombies are visible
     normally (none stays invisible from the previous character).
 
 **Send:**
-- the screenshots from steps 1, 6, 8, 11 and 12;
+- the screenshots from steps 1, 6, 8, 11, 12 and 13;
 - the step number of anything that looked wrong;
 - rough FPS while pulsing (step 6) and in automatic mode (step 10).
 
@@ -168,7 +182,9 @@ afterwards before Claude has read `console.txt`.
 - `exclusion with base:deaf is mutual`;
 - in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`;
 - in `-debug`, up to 8 `DEBUG: OnWorldSound sample: … source=… category=…` lines: they show which sources the
-  game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown.
+  game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown;
+- `spatial memory for player 0: N entries` when a blind character starts; after a reload N is the same as
+  before (the debug line shows `memory N (… lines)`).
 
 There must be no `ERROR` from `[TotalBlindness]`. A WARN about `Perks.Echolocation` means `perks.txt` did not
 load.

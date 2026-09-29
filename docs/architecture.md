@@ -68,6 +68,10 @@ Status: ✅ exists · ⏳ planned (phase).
 | `SoundRenderer` | client | Heard sounds: pulsing indicator (unknown), plus a sign of the kind (partial), or the source in scan language (recognized vehicle footprint, object sprite); guarded, with fallbacks | ✅ v2 |
 | `SoundFigures` | client | Figures of recognized characters heard (zombie, person, animal), for as long as the sound lasts; reads `EchoStore` | ✅ v2 |
 | `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → classified sounds (`SoundClassifier`) with distance, intensity, position error and, when recognized, the captured source | ✅ Phases 9–11, v2 |
+| `MemoryMap` | shared | Pure spatial memory: chunked per floor, edges (walls/doors/windows/fences), objects (furniture, trees, stairs), walked routes, roads; gradual familiarity, contradictions, pruning; merged drawing data per chunk, cached | ✅ v2 |
+| `SpatialMemory` | client | Learns memory from pulses (structure reached, roads nearby, contradictions where the wave passed) and from walking (routes, roads); keeps it in the character's modData | ✅ v2 |
+| `MemoryRenderer` | client | Draws remembered structure around the player on their floor: thin, dim, cool lines weaker than any live scan; nearest chunks first within a line budget | ✅ v2 |
+| `LinePainter` | client | Shared screen lines for overlays (sounds, memory): one budget per frame, `renderline` with a `renderPoly` fallback | ✅ v2 |
 | `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates); closes maps already open when blindness starts | ✅ v2 |
 | `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |
 | `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view with pulse rings | ✅ v2 |
@@ -86,12 +90,17 @@ Status: ✅ exists · ⏳ planned (phase).
                   (SoundClassifier: category,          (recognition,           │      footprints, sprites)
                    recognition, captured reveal)        reveal)               └──▶ SoundFigures (UI models)
 
+ pulse snapshot + reached squares ──▶ SpatialMemory ◀── steps (OnPlayerUpdate)
+                                         │ MemoryMap in the character's modData (saved with them)
+                                         ▼
+                                   MemoryRenderer (always, weaker than live scans)
+
  OnTick (after the world update, before rendering) ──▶ EcholocationRenderer.onTick: live characters' alpha 0
    for blind shader players, so only their frozen copies show.
 
  BlindnessManager.isActive(player) gates every step for every player.
  Screen stack for a blind player: world → screen.frag (black outside pulses; scanned world inside)
-   → OnPreUIDraw: black canvas (tile technique), tile redraws, sound rings, debug numbers
+   → OnPreUIDraw: black canvas (tile technique), remembered structure, tile redraws, sounds, debug numbers
    → UI models: frozen characters (pulses, recognized sounds), own body → the rest of the UI.
 ```
 

@@ -1,0 +1,195 @@
+---Builds a blind character's spatial memory (MemoryMap; spec v2 §28–38) from what they do:
+---  * every echolocation pulse strengthens the structure it reached: walls, doors, windows, fences, big
+---    furniture, trees and stairs, and roads close by. Nearer things count more; automatic pulses count less.
+---    Where the wave passed through a remembered wall or object that is no longer there, memory weakens.
+---  * every square walked on strengthens the route through it, and the road if it is one.
+---Memory lives in the character's modData, so it is saved and loaded with the character. It is loaded the first
+---time the character is blind, so sighted characters carry none. It is per floor.
+local Config = require("TotalBlindness/Config")
+local Log = require("TotalBlindness/Log")
+local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local GeometryScanner = require("TotalBlindness/GeometryScanner")
+local MemoryMap = require("TotalBlindness/MemoryMap")
+
+local SpatialMemory = {}
+
+local MOD_DATA_KEY = "TotalBlindnessMemory"
+
+local EDGE_KINDS = {
+    [GeometryScanner.WALL] = "wall",
+    [GeometryScanner.DOOR] = "door",
+    [GeometryScanner.WINDOW] = "window",
+    [GeometryScanner.FENCE] = "fence",
+}
+local OBJECT_KINDS = {
+    [GeometryScanner.OBJECT] = "object",
+    [GeometryScanner.TREE] = "tree",
+    [GeometryScanner.STAIRS] = "stairs",
+}
+
+local maps = {}       -- playerIndex -> MemoryMap
+local lastSquare = {} -- playerIndex -> { x, y, z } of the last square learned from walking
+local failed = false
+
+---Guards one learning step; the first failure is logged and switches learning off, memory stays drawn.
+local function guarded(what, fn, ...)
+    if failed then
+        return
+    end
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        failed = true
+        Log.error("spatial memory (" .. what .. ") failed; learning is switched off: " .. tostring(err))
+    end
+end
+
+---A road: asphalt or gravel street tiles (vanilla names them blends_street_*, ISShovelGroundCursor.lua:109),
+---or the map's road zone ("Nav").
+local function isRoad(square)
+    local floor = square:getFloor()
+    local sprite = floor and floor:getSprite()
+    local name = sprite and sprite:getName()
+    if name ~= nil and string.sub(name, 1, 13) == "blends_street" then
+        return true
+    end
+    local zone = square:getZone()
+    return zone ~= nil and zone:getType() == "Nav"
+end
+
+---The player's memory, loaded from (or started in) their modData.
+---@param player IsoPlayer
+---@return table MemoryMap
+function SpatialMemory.load(playerIndex, player)
+    local modData = player:getModData()
+    local data = modData[MOD_DATA_KEY]
+    if type(data) ~= "table" or data.version ~= MemoryMap.VERSION then
+        if data ~= nil then
+            Log.warn("spatial memory of player " .. tostring(playerIndex) .. " has an unknown format and starts empty")
+        end
+        data = {}
+        modData[MOD_DATA_KEY] = data
+    end
+    local map = MemoryMap.new(data)
+    maps[playerIndex] = map
+    lastSquare[playerIndex] = nil
+    Log.info("spatial memory for player " .. tostring(playerIndex) .. ": " .. tostring(map:count()) .. " entries")
+    return map
+end
+
+---@return table|nil the player's MemoryMap
+function SpatialMemory.map(playerIndex)
+    return maps[playerIndex]
+end
+
+---Forgets the loaded map (the next player object at this index loads its own).
+function SpatialMemory.reset(playerIndex)
+    maps[playerIndex] = nil
+    lastSquare[playerIndex] = nil
+end
+
+local function edgeOf(shape)
+    -- An east-west edge (y1 == y2) is the north side of square (x1, y1); a north-south one the west side.
+    return math.min(shape.x1, shape.x2), math.min(shape.y1, shape.y2), shape.x1 == shape.x2
+end
+
+-- Numeric keys for this pulse's sets (map coordinates stay far below 2^17): no strings per square.
+local function squareKey(x, y)
+    return x * 131072 + y
+end
+
+local function edgeKey(x, y, vertical)
+    return squareKey(x, y) * 2 + (vertical and 1 or 0)
+end
+
+local function learnPulse(map, snapshot, reached, automatic)
+    local settings = Config.memory
+    local radius = math.max(1, snapshot.radius)
+    local gainScale = automatic and settings.automaticFactor or 1
+    local z = math.floor(snapshot.z)
+    local seenEdges, seenObjects = {}, {}
+    local shapes = snapshot.shapes
+    for i = 1, #shapes do
+        local shape = shapes[i]
+        local gain = settings.scanGain * gainScale * (1 - settings.distanceWeight * math.min(1, shape.dist / radius))
+        local edgeKind = EDGE_KINDS[shape.kind]
+        if edgeKind ~= nil then
+            local x, y, vertical = edgeOf(shape)
+            map:observeEdge(x, y, z, vertical, edgeKind, gain)
+            seenEdges[edgeKey(x, y, vertical)] = true
+        elseif OBJECT_KINDS[shape.kind] ~= nil then
+            map:observeObject(shape.x, shape.y, z, OBJECT_KINDS[shape.kind], gain)
+            seenObjects[squareKey(shape.x, shape.y)] = true
+        elseif shape.kind == GeometryScanner.VEHICLE then
+            seenObjects[squareKey(shape.x, shape.y)] = true -- a car hides what stands under it: no verdict
+        end
+    end
+    -- The wave went through these squares: remembered structure it did not meet there is gone or moved.
+    local roadRadius = settings.roadScanRadius
+    for i = 1, #reached do
+        local square = reached[i]
+        local x, y = square.x, square.y
+        -- Each square owns its north and west edges; the wave also passed its east and south sides.
+        if not seenEdges[edgeKey(x, y, false)] then
+            map:contradictEdge(x, y, z, false, settings.contradiction)
+        end
+        if not seenEdges[edgeKey(x, y, true)] then
+            map:contradictEdge(x, y, z, true, settings.contradiction)
+        end
+        if not seenEdges[edgeKey(x, y + 1, false)] then
+            map:contradictEdge(x, y + 1, z, false, settings.contradiction)
+        end
+        if not seenEdges[edgeKey(x + 1, y, true)] then
+            map:contradictEdge(x + 1, y, z, true, settings.contradiction)
+        end
+        if not seenObjects[squareKey(x, y)] and (x ~= math.floor(snapshot.x) or y ~= math.floor(snapshot.y)) then
+            map:contradictObject(x, y, z, settings.contradiction)
+        end
+        if square.dist <= roadRadius and isRoad(square.square) then
+            map:observeSquare(MemoryMap.ROADS, x, y, z, settings.scanGain * gainScale * 0.5)
+        end
+    end
+    local forgotten = map:prune(settings.maxEntries)
+    if forgotten > 0 then
+        Log.debug("spatial memory full: forgot the " .. tostring(forgotten) .. " least familiar entries")
+    end
+end
+
+---After a pulse (EcholocationController): learns what the wave reached.
+---@param snapshot table from EcholocationScan.capture
+---@param reached table the squares the wave reached ({ x, y, z, square, dist })
+function SpatialMemory.learnFromPulse(player, snapshot, reached, automatic)
+    local map = maps[player:getPlayerNum()]
+    if map ~= nil then
+        guarded("pulse", learnPulse, map, snapshot, reached or {}, automatic)
+    end
+end
+
+local function learnStep(map, player, playerIndex)
+    local x, y, z = math.floor(player:getX()), math.floor(player:getY()), math.floor(player:getZ())
+    local last = lastSquare[playerIndex]
+    if last ~= nil and last[1] == x and last[2] == y and last[3] == z then
+        return
+    end
+    lastSquare[playerIndex] = { x, y, z }
+    local settings = Config.memory
+    map:observeSquare(MemoryMap.ROUTES, x, y, z, settings.walkGain)
+    local square = player:getCurrentSquare()
+    if square ~= nil and isRoad(square) then
+        map:observeSquare(MemoryMap.ROADS, x, y, z, settings.walkGain)
+    end
+end
+
+---OnPlayerUpdate: loads a blind character's memory, then learns every square they step on while on foot.
+---@param player IsoPlayer
+function SpatialMemory.update(player)
+    if not BlindnessManager.isActive(player) then
+        return
+    end
+    local playerIndex = player:getPlayerNum()
+    local map = maps[playerIndex] or SpatialMemory.load(playerIndex, player)
+    if player:getVehicle() == nil then
+        guarded("walking", learnStep, map, player, playerIndex)
+    end
+end
+
+return SpatialMemory

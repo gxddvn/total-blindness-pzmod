@@ -6,6 +6,8 @@ local Darkness = require("TotalBlindness/Darkness")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
 local EcholocationController = require("TotalBlindness/EcholocationController")
 local EcholocationSkill = require("TotalBlindness/EcholocationSkill")
+local SpatialMemory = require("TotalBlindness/SpatialMemory")
+local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 
 local DebugOverlay = {}
 
@@ -30,6 +32,11 @@ function DebugOverlay.render()
                 .. "  sounds " .. tostring(SoundRenderer.stats.markers) .. " (recognized "
                 .. tostring(SoundRenderer.stats.recognized) .. ", partial " .. tostring(SoundRenderer.stats.partial)
                 .. ", unknown " .. tostring(SoundRenderer.stats.unknown) .. ")"
+            local memory = SpatialMemory.map(playerIndex)
+            if memory ~= nil then
+                text = text .. "  memory " .. tostring(memory:count()) .. " (" .. tostring(MemoryRenderer.stats.lines)
+                    .. " lines)"
+            end
             local pulse = EcholocationController.lastPulse
             if pulse ~= nil then
                 text = text .. "  last pulse: " .. (pulse.automatic and "auto" or "manual") .. ", "

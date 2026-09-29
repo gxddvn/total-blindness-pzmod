@@ -13,7 +13,7 @@ local EchoEvent = require("TotalBlindness/EchoEvent")
 local EchoStore = require("TotalBlindness/EchoStore")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
 local Projection = require("TotalBlindness/Projection")
-local Dashes = require("TotalBlindness/Dashes")
+local LinePainter = require("TotalBlindness/LinePainter")
 local Darkness = require("TotalBlindness/Darkness")
 
 local SoundRenderer = {}
@@ -25,44 +25,21 @@ local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
 local partFailed = {}  -- "sprite" / "fill" -> true after its first error; those sounds fall back to signs
 
--- SpriteRenderer.renderline has no vanilla Lua caller, so its signature is known only from the JavaDocs.
--- If it throws, drawing falls back to renderPoly quads (same JavaDocs source, different code path).
-local LINE_MODES = { "renderline", "renderPoly" }
-local lineMode = 1
-
 local TWO_PI = 2 * math.pi
 local RING_POINTS = 12
 local SCAN_SPACING = 4 -- screen pixels between the scan lines of a vehicle footprint
 local SCAN_TINT = { 0.82, 0.82, 0.88 } -- scanned sprites, as in the tile snapshot
 
--- Per-frame drawing state, kept in upvalues so the dash callback needs no closure per line.
-local renderer, alpha, thickness, budget, proj, now
-
-local function drawSegment(x1, y1, x2, y2)
-    if lineMode == 1 then
-        renderer:renderline(nil, x1, y1, x2, y2, 1, 1, 1, alpha, thickness)
-        return
-    end
-    local dx, dy = x2 - x1, y2 - y1
-    local length = math.sqrt(dx * dx + dy * dy)
-    if length <= 0 then
-        return
-    end
-    local nx, ny = -dy / length * thickness / 2, dx / length * thickness / 2
-    renderer:renderPoly(x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny, x1 - nx, y1 - ny, 1, 1, 1, alpha)
-end
+-- Per-frame drawing state.
+local renderer, proj, now
 
 local function dashedLine(ax, ay, bx, by)
     local style = Config.render
-    budget = budget - Dashes.line(ax, ay, bx, by, style.dash, style.gap, budget, drawSegment)
+    LinePainter.dashed(ax, ay, bx, by, style.dash, style.gap)
 end
 
-local function solidLine(ax, ay, bx, by)
-    if budget > 0 then
-        budget = budget - 1
-        drawSegment(ax, ay, bx, by)
-    end
-end
+local solidLine = LinePainter.line
+local setAlpha = LinePainter.alpha
 
 local function worldLine(x1, y1, z1, x2, y2, z2)
     local ax, ay = Projection.toScreen(proj, x1, y1, z1)
@@ -90,14 +67,14 @@ end
 local function indicator(cx, cy, z, event, rings, age, strength)
     local elapsed = age * event.duration / 1000
     local beat = 0.5 + 0.5 * math.sin(elapsed * TWO_PI * 2)
-    alpha = strength * (0.55 + 0.45 * beat)
+    setAlpha(strength * (0.55 + 0.45 * beat))
     ring(cx, cy, z, 0.08 + 0.06 * beat, true)
     local maxRadius = event.radius * 2
     for k = 0, rings - 1 do
         local start = k / (rings + 1) * 0.6
         local progress = (age - start) / 0.55
         if progress >= 0 and progress <= 1 then
-            alpha = strength * (1 - progress)
+            setAlpha(strength * (1 - progress))
             ring(cx, cy, z, 0.15 + progress * maxRadius, false)
         end
     end
@@ -107,7 +84,7 @@ end
 ---wall-like bar for doors, windows and barricades, a small square for machines and other objects.
 local function sign(event, strength)
     local x, y, z, category = event.x, event.y, event.z, event.category
-    alpha = strength
+    setAlpha(strength)
     local shownAs = SoundClassifier.shownAs(category)
     if shownAs == SoundClassifier.FIGURE then
         worldLine(x, y, z, x, y, z + (category == SoundClassifier.ANIMAL and 0.3 or 0.6))
@@ -156,12 +133,12 @@ local function footprint(reveal, strength)
     -- Corners 1-2 and 4-3 are the two ends; lines run between the sides, spaced along the length.
     local lengthPx = math.sqrt(((x4 + x3) - (x1 + x2)) ^ 2 + ((y4 + y3) - (y1 + y2)) ^ 2) / 2
     local lines = math.max(2, math.min(60, math.floor(lengthPx / SCAN_SPACING)))
-    alpha = strength * 0.75
+    setAlpha(strength * 0.75)
     for i = 1, lines - 1 do
         local t = i / lines
         solidLine(lerp(x1, x4, t), lerp(y1, y4, t), lerp(x2, x3, t), lerp(y2, y3, t))
     end
-    alpha = strength
+    setAlpha(strength)
     solidLine(x1, y1, x2, y2)
     solidLine(x2, y2, x3, y3)
     solidLine(x3, y3, x4, y4)
@@ -223,7 +200,6 @@ end
 
 local function renderAll()
     renderer = getRenderer()
-    thickness = Config.render.thickness
     now = getTimestampMs()
     local stats = SoundRenderer.stats
     stats.markers, stats.dashes, stats.recognized, stats.partial, stats.unknown = 0, 0, 0, 0, 0
@@ -237,9 +213,10 @@ local function renderAll()
                 projections[playerIndex] = p
             end
             proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
-            budget = Config.render.maxDashesPerFrame
+            LinePainter.begin(Config.render.maxDashesPerFrame)
+            LinePainter.style(1, 1, 1, 1, Config.render.thickness)
             EchoStore.forEach(playerIndex, drawSound)
-            stats.dashes = stats.dashes + (Config.render.maxDashesPerFrame - budget)
+            stats.dashes = stats.dashes + (Config.render.maxDashesPerFrame - LinePainter.remaining())
         end
     end
 end
@@ -252,10 +229,10 @@ function SoundRenderer.render()
     end
     local ok, err = pcall(renderAll)
     if not ok then
-        if lineMode < #LINE_MODES then
-            Log.warn("sound markers with " .. LINE_MODES[lineMode] .. " failed (" .. tostring(err) .. "); switching to "
-                .. LINE_MODES[lineMode + 1])
-            lineMode = lineMode + 1
+        local mode = LinePainter.modeName()
+        if LinePainter.fallBack() then
+            Log.warn("sound markers with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
+                .. LinePainter.modeName())
         else
             failed = true
             Log.error("sound marker drawing failed and is switched off: " .. tostring(err))

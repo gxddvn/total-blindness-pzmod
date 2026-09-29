@@ -45,11 +45,13 @@ end
 ---@param withTiles boolean also capture tile sprites (tile-snapshot picture)
 ---@param now number ms timestamp
 ---@param automatic boolean
----@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, tiles, automatic }
+---@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, tiles, automatic },
+---  table the squares the wave reached ({ x, y, z, square, dist }; for SpatialMemory, not kept)
 function EcholocationScan.capture(player, radius, withTiles, now, automatic)
     local x, y, z = player:getX(), player:getY(), player:getZ()
     local shapes, farthest, squares = GeometryScanner.scan(GeometryScanner.gameGrid(player), x, y, z, radius,
-        { objects = true, characters = true, squares = withTiles })
+        { objects = true, characters = true, squares = true })
+    squares = squares or {}
     local entities = {}
     for i = 1, #shapes do
         local shape = shapes[i]
@@ -68,7 +70,7 @@ function EcholocationScan.capture(player, radius, withTiles, now, automatic)
             end
         end
     end
-    return {
+    local snapshot = {
         time = now,
         x = x,
         y = y,
@@ -77,9 +79,10 @@ function EcholocationScan.capture(player, radius, withTiles, now, automatic)
         farthest = farthest,
         shapes = shapes,
         entities = entities,
-        tiles = withTiles and collectTiles(squares or {}) or nil,
+        tiles = withTiles and collectTiles(squares) or nil,
         automatic = automatic,
     }
+    return snapshot, squares
 end
 
 return EcholocationScan

@@ -1,8 +1,8 @@
 ---What an echolocation click's wave reaches (design D1, Q4). A flood fill over the floor grid from the
 ---player's square, limited to a radius, that does not pass walls, closed doors or windows: only surfaces
 ---the wave actually reaches are revealed, never what is behind them. Every blocking edge it touches
----becomes a shape. With options, furniture, trees, vehicles and characters (zombies, animals, other people)
----on reached squares do too.
+---becomes a shape. With options, furniture, trees, stairs, vehicles and characters (zombies, animals, other
+---people) on reached squares do too.
 ---The game is reached through a grid adapter (GeometryScanner.gameGrid), so tests can pass a fake one.
 local GeometryScanner = {}
 
@@ -13,6 +13,7 @@ GeometryScanner.FENCE = "fence"
 GeometryScanner.OBJECT = "object"
 GeometryScanner.TREE = "tree"
 GeometryScanner.VEHICLE = "vehicle"
+GeometryScanner.STAIRS = "stairs"
 GeometryScanner.ZOMBIE = "zombie"
 GeometryScanner.ANIMAL = "animal"
 GeometryScanner.PERSON = "person" -- another player
@@ -190,6 +191,9 @@ local function classifyObject(square)
     end
     if square:HasTree() then
         return GeometryScanner.TREE
+    end
+    if square:HasStairs() then
+        return GeometryScanner.STAIRS
     end
     if square:isSolid() or square:isSolidTrans() then
         return GeometryScanner.OBJECT

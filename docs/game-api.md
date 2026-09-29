@@ -504,6 +504,14 @@ unless tagged otherwise.
     (`trackTime`) of its current animation state, so a frozen model shows that pose, not a bind pose.
 - **Characters on a square**: `instanceof(obj, "IsoAnimal")` (`server/BuildingObjects/ISAnimalPickMateCursor.lua:14`)
   `[install]`. `IsoAnimal` extends `IsoPlayer` `[bytecode]`, so a check for `IsoPlayer` matches animals too.
+- **Saving Lua tables** `[bytecode]` (`se/krka/kahlua/j2se/KahluaTableImpl.save` / `load`): a table in modData
+  is written with a type byte per key and per value (0 string, 1 number as a double, 2 nested table,
+  3 boolean) and read back with `rawset`. Numeric keys stay numbers after a save and load. Other value types
+  are skipped (`canSave`).
+- **Squares for memory** `[install]`: `square:HasStairs()` (`server/RainBarrel/BuildingObjects/RainCollectorBarrel.lua:66`),
+  `square:getFloor()` (86 uses), a sprite's `getName()` with street tiles named `blends_street_01_*`
+  (`server/BuildingObjects/ISShovelGroundCursor.lua:109`), and `square:getZone():getType()`
+  (`server/Map/MapObjects/MOTrap.lua:93`); roads are the map's `Nav` zone type (`shared/Foraging/forageZones.lua:41`).
 - **Closing maps** `[install]`:
   - The world map is `ISWorldMap_instance`, closed with `:close()` (`ISWorldMap.lua:1157`). Vanilla's
     `HideWorldMap` and `ToggleWorldMap` check `IsAllowed()` first (`:1575,1582`), so a map that was open when
