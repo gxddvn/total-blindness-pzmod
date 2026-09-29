@@ -51,6 +51,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V13 | The serum's own inventory icon | IN PROGRESS |
 | V14 | Gamepad echolocation: click and automatic mode on the D-pad right wheel, automatic mode per local player | IN PROGRESS |
 | V15 | CI on GitHub: validator, Python and Lua tests, packaging on every push, the zip as an artifact (master spec §33) | IN PROGRESS |
+| V16 | The Workshop page: text in English and Ukrainian, tags, and a preview in the scanned look | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -552,3 +553,16 @@ around the player and also darkens the character. See design D4.
   generated items) skip there, as they are written to. Read-only permissions; a newer push cancels an older run.
 - Master spec §33 lists "repository structure, Lua syntax, required metadata, packaging, documentation consistency":
   the validator covers the first three and the phase table, the package step the fourth.
+
+**V16 Workshop page (2026-09-29, the owner's choice), published after the final test:**
+- `workshop.txt` now holds the whole page: what the trait does, echolocation, hearing and memory, living blind
+  (reading, the serum, surgery), settings and compatibility (the shader override, name tags in multiplayer), a
+  status line, and the same in Ukrainian. Steam BBCode, one `description=` per line, about 2 900 characters of
+  Steam's 8 000.
+- Tags from the game's list: `Build 42;Traits;Hardmode;Skills;Multiplayer;Literature;WIP`. `visibility=unlisted`
+  stays until the release; the status line and `WIP` go when the playtests are done.
+- `preview.png` and the mod list's `poster.png` showed the first version's dashed outlines. `tools/gen_images.py` now
+  draws the spec v2 look: black, and inside the pulse's rings a dark scanned room corner with a table and a zombie
+  frozen mid-step, the player the only thing seen live. (Its thick lines also lost the gaps Python's
+  round-half-to-even left in them.)
+- `tools/package.py` checks the page like the game's uploader: known tags, visibility, the preview's size.

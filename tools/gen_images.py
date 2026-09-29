@@ -6,6 +6,7 @@ Outputs (paths relative to the repo root):
   Contents/mods/TotalBlindness/42/poster.png                           256x256  in-game mod list poster
   Contents/mods/TotalBlindness/42/media/ui/Traits/trait_totalblindness.png  18x18  trait icon
   Contents/mods/TotalBlindness/42/media/textures/Item_TotalBlindness_OpticNerveSerum.png  32x32  serum icon
+  Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_EchoClick.png, _EchoAuto.png      64x64  D-pad wheel icons
 
 Usage: python3 tools/gen_images.py
 """
@@ -44,11 +45,13 @@ class Canvas:
         dst[3] = int(out_a * 255)
 
     def dot(self, x, y, rgb, alpha=255, thickness=1):
-        r = (thickness - 1) / 2
-        steps = max(1, thickness)
-        for i in range(steps):
-            for j in range(steps):
-                self.plot(x - r + i, y - r + j, rgb, alpha)
+        # Whole-pixel offsets from the rounded centre: rounding each half-pixel offset on its own (Python rounds
+        # halves to even) left gaps in thick lines.
+        cx, cy = math.floor(x + 0.5), math.floor(y + 0.5)
+        low = -(max(1, thickness) // 2)
+        for i in range(max(1, thickness)):
+            for j in range(max(1, thickness)):
+                self.plot(cx + low + i, cy + low + j, rgb, alpha)
 
     def line(self, x0, y0, x1, y1, rgb, alpha=255, thickness=1, dash=None, gap=0):
         length = math.hypot(x1 - x0, y1 - y0)
@@ -111,25 +114,81 @@ def iso(cx, cy, x, y, z=0.0):
     return cx + (x - y) * 16, cy + (x + y) * 8 - z * 40
 
 
+def inside_polygon(px, py, points):
+    """Even-odd test for a point in a polygon."""
+    inside = False
+    j = len(points) - 1
+    for i in range(len(points)):
+        xi, yi = points[i]
+        xj, yj = points[j]
+        if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def fill_polygon(c, points, rgb, alpha=255):
+    """Fills a polygon, 2x2 supersampled so its edges are smooth."""
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    for y in range(max(0, int(min(ys)) - 1), min(c.height, int(max(ys)) + 2)):
+        for x in range(max(0, int(min(xs)) - 1), min(c.width, int(max(xs)) + 2)):
+            hits = sum(inside_polygon(x + dx, y + dy, points) for dx in (0.25, 0.75) for dy in (0.25, 0.75))
+            if hits:
+                c.plot(x, y, rgb, int(alpha * hits / 4))
+
+
 def poster():
-    """Black world, a lone figure, sonar rings and dashed walls: the D1 echo look."""
+    """The spec v2 look: a black world, and inside the pulse's ring a dark scanned snapshot of a room corner with
+    a table and a zombie frozen where it stood; the player stands at the centre, the only thing seen live."""
     c = Canvas(256, 256, (0, 0, 0, 255))
-    cx, cy = 128, 150
-    for radius, alpha in ((28, 210), (56, 150), (84, 95), (112, 50)):
-        c.ellipse(cx, cy + 8, radius, radius / 2, ECHO, alpha, dash=7, gap=5)
+    cx, cy, reach = 128, 138, 5.2
 
-    # A room corner revealed by the wave: walls along x and y at distance 3 tiles.
-    for (x0, y0), (x1, y1) in (((-3, -3), (3, -3)), ((-3, -3), (-3, 3))):
-        for z in (0.0, 1.0):
-            ax, ay = iso(cx, cy, x0, y0, z)
-            bx, by = iso(cx, cy, x1, y1, z)
-            c.line(ax, ay, bx, by, WALL, 200, dash=5, gap=4)
-    for x, y in ((-3, -3), (3, -3), (-3, 3), (0, -3), (-3, 0)):
-        ax, ay = iso(cx, cy, x, y, 0.0)
-        bx, by = iso(cx, cy, x, y, 1.0)
-        c.line(ax, ay, bx, by, WALL, 170, dash=5, gap=4)
+    def quad(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, rgb):
+        fill_polygon(c, [iso(cx, cy, x0, y0, z0), iso(cx, cy, x1, y1, z1), iso(cx, cy, x2, y2, z2),
+                         iso(cx, cy, x3, y3, z3)], rgb)
 
-    # The player: the only thing drawn solid.
+    # Floor, a faint checker so the tiles read.
+    for tx in range(-6, 6):
+        for ty in range(-6, 6):
+            shade = 34 if (tx + ty) % 2 == 0 else 40
+            quad(tx, ty, 0, tx + 1, ty, 0, tx + 1, ty + 1, 0, tx, ty + 1, 0, (shade, shade + 3, shade + 8))
+    # Walls on the north (y = -3) and west (x = -3) sides, a doorway in the west wall.
+    for x in range(-3, 4):
+        quad(x, -3, 0, x + 1, -3, 0, x + 1, -3, 1, x, -3, 1, (92, 98, 110))
+    for y in range(-3, 4):
+        if y != 0:
+            quad(-3, y, 0, -3, y + 1, 0, -3, y + 1, 1, -3, y, 1, (74, 80, 92))
+    # A table: a low box.
+    quad(0.2, -1.8, 0.45, 1.8, -1.8, 0.45, 1.8, -0.9, 0.45, 0.2, -0.9, 0.45, (120, 126, 138))
+    quad(0.2, -0.9, 0, 1.8, -0.9, 0, 1.8, -0.9, 0.45, 0.2, -0.9, 0.45, (70, 75, 86))
+    quad(1.8, -1.8, 0, 1.8, -0.9, 0, 1.8, -0.9, 0.45, 1.8, -1.8, 0.45, (58, 62, 72))
+    # Lit edges of what the wave reached.
+    for (x0, y0), (x1, y1) in (((-3, -3), (4, -3)), ((-3, -3), (-3, 0)), ((-3, 1), (-3, 4))):
+        ax, ay = iso(cx, cy, x0, y0, 1)
+        bx, by = iso(cx, cy, x1, y1, 1)
+        c.line(ax, ay, bx, by, WALL, 150)
+    # A zombie frozen mid-step, hunched, arms out: the scan's grey, not the player's white.
+    zx, zy = iso(cx, cy, 2.6, 1.4, 0)
+    grey = (150, 154, 166)
+    c.disc(zx + 3, zy - 21, 4.5, grey)
+    c.line(zx + 2, zy - 16, zx, zy + 1, grey, thickness=4)
+    c.line(zx + 1, zy - 13, zx + 11, zy - 12, grey, thickness=3)
+    c.line(zx, zy + 1, zx - 5, zy + 11, grey, thickness=3)
+    c.line(zx, zy + 1, zx + 4, zy + 11, grey, thickness=3)
+
+    # Only what the pulse reached shows: black beyond its reach, a soft edge just inside it.
+    for y in range(256):
+        for x in range(256):
+            u, v = (x + 0.5 - cx) / 16, (y + 0.5 - cy) / 8  # tile x - y and x + y on the floor plane
+            reach_here = math.hypot((u + v) / 2, (v - u) / 2)
+            keep = max(0.0, min(1.0, (reach - reach_here) / 0.8))
+            px = c.pixels[y * 256 + x]
+            scan = 0.55 if y % 3 == 0 else 1.0  # dark scan lines across the picture
+            for i in range(3):
+                px[i] = int(px[i] * keep * scan)
+    # The pulse's rings at its front, and the player: the only thing seen live.
+    for radius, alpha in ((reach, 220), (reach + 0.5, 110), (reach + 1.0, 45)):
+        c.ellipse(cx, cy, radius * 16 * math.sqrt(2), radius * 8 * math.sqrt(2), ECHO, alpha)
     c.disc(cx, cy - 22, 5, BODY)
     c.line(cx, cy - 16, cx, cy + 2, BODY, thickness=4)
     c.line(cx, cy + 2, cx - 4, cy + 12, BODY, thickness=3)

@@ -137,6 +137,9 @@ python3 tools/package.py --zip   # also build/TotalBlindness.zip, for another pl
   `--install`.
 - **Uploading to the Workshop** happens in the game (main menu → Workshop), from the item in
   `Zomboid/Workshop/TotalBlindness`. Install the build there first, as above, so the upload takes the clean copy.
+  The page comes from `workshop.txt`: the text in English and Ukrainian (Steam BBCode, one `description=` per
+  line), the tags (from the game's `WorkshopTags.txt`) and `visibility=unlisted`, which stays until the release
+  decision; the preview is `preview.png` (`tools/gen_images.py`).
   The first upload writes the new item's `id=` into that copy's `workshop.txt` (the uploader also saves the title,
   description, tags and visibility there). From then on the script keeps the copy and names the id: add the `id=`
   line to the repository's `workshop.txt` and commit it, so every later upload updates the same Workshop item.
