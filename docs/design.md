@@ -68,6 +68,21 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D7: Spec v3, echolocation as abstract shapes of detected objects (owner, 2026-09-29)
+
+After first seeing the shader picture in the game, the owner rejected it: it was the real camera image revealed in
+a circle and filtered ([spec-v3.md](spec-v3.md)). Echolocation must be a separate representation built from the
+objects a pulse detects, drawn for the blind player only, and remembered. Decided with a mockup:
+- **Look.** Walls are striped planes, doors frames with an opening, windows frames with a cross, fences rows of
+  posts, furniture outlined volumes by kind (table, seat, bed, cabinet…, from the tiles' own names), trees a trunk and
+  canopy rings, stairs steps, vehicles wireframes. Characters are **skeletal striped silhouettes**, frozen as they
+  stood at the pulse. Nothing of the game's own image is shown.
+- **Darkness.** The screen shader only paints the world black (the player's own halo texts stay visible); the mod's
+  Lua draws everything perceived on top, per player. No other technique ships.
+- **Memory** keeps structure (walls, doors, windows, fences, furniture by kind, stairs) and draws it in the same
+  language, faint; characters and open door leaves are never remembered.
+- Replaces D5's "real geometry" picture and D6's frozen character models and tile snapshot. D2 and D4 still hold.
+
 ### D4: Only your own character is visible (owner, 2026-09-29)
 
 > Не має бути жодної видимої області, окрім перса. Все темне; перешкоди чи речі обрисовуються білими

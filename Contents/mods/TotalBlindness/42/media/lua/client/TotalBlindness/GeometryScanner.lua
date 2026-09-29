@@ -4,6 +4,8 @@
 ---becomes a shape. With options, furniture, trees, stairs, vehicles and characters (zombies, animals, other
 ---people) on reached squares do too.
 ---The game is reached through a grid adapter (GeometryScanner.gameGrid), so tests can pass a fake one.
+local ObjectKinds = require("TotalBlindness/ObjectKinds")
+
 local GeometryScanner = {}
 
 GeometryScanner.WALL = "wall"
@@ -50,11 +52,13 @@ end
 
 ---Scans from (ox, oy, oz) and returns shapes sorted by distance, the farthest distance reached, and (with
 ---options.squares) the reached squares in the order the wave reached them.
----Edge shapes: { kind, dist, x1, y1, x2, y2, z }. Square shapes (objects): { kind, dist, x, y, z }.
+---Edge shapes: { kind, dist, x1, y1, x2, y2, z, open }; `open` is true for a door the wave passed through.
+---Square shapes (objects): { kind, dist, x, y, z, category, stairs, piece } (the last three from the grid's
+---object info: a furniture category from ObjectKinds; stairs "north" or "west" and piece 0 bottom .. 2 top).
 ---Character shapes (ZOMBIE, ANIMAL, PERSON): { kind, dist, x, y, z, object } at the character's exact position.
 ---Reached squares: { x, y, z, square, dist }.
----@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square),
----  characters(square, fn), where fn(x, y, z, object, kind)
+---@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square) returning a kind and
+---  an optional info table, characters(square, fn), where fn(x, y, z, object, kind)
 ---@param options table|nil { objects = bool, characters = bool, squares = bool }
 ---@return table shapes, number farthest, table|nil squares
 function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
@@ -108,7 +112,8 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
                 if not seenEdges[key] then
                     seenEdges[key] = true
                     local dist = distance(ox, oy, (x1 + x2) / 2, (y1 + y2) / 2)
-                    shapes[#shapes + 1] = { kind = kind, dist = dist, x1 = x1, y1 = y1, x2 = x2, y2 = y2, z = z }
+                    shapes[#shapes + 1] = { kind = kind, dist = dist, x1 = x1, y1 = y1, x2 = x2, y2 = y2, z = z,
+                        open = kind == GeometryScanner.DOOR and passes or nil }
                     if dist > farthest then farthest = dist end
                 end
             end
@@ -125,10 +130,11 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
             end
         end
         if wantObjects and (x ~= sx or y ~= sy) then
-            local objectKind = grid.object(square)
+            local objectKind, info = grid.object(square)
             if objectKind ~= nil then
                 local dist = distance(ox, oy, x + 0.5, y + 0.5)
-                shapes[#shapes + 1] = { kind = objectKind, dist = dist, x = x, y = y, z = z }
+                shapes[#shapes + 1] = { kind = objectKind, dist = dist, x = x, y = y, z = z,
+                    category = info and info.category, stairs = info and info.stairs, piece = info and info.piece }
                 if dist > farthest then farthest = dist end
             end
         end
@@ -185,6 +191,46 @@ local function classifyEdge(square, neighbor, side)
     return nil, true
 end
 
+---The furniture category of anything on a blocked square, from its tile properties (ObjectKinds), or nil. Items
+---lying on the floor (IsoWorldInventoryObject) are small and never count (spec v3). CustomName names most
+---furniture, so the other properties are read only when it tells nothing.
+local function furnitureCategory(square)
+    local objects = square:getObjects()
+    local floor = square:getFloor()
+    for i = 0, objects:size() - 1 do
+        local object = objects:get(i)
+        if object ~= floor and not instanceof(object, "IsoWorldInventoryObject") then
+            local sprite = object:getSprite()
+            local props = sprite and sprite:getProperties()
+            if props ~= nil then
+                local category = ObjectKinds.categoryOf(props:Val("CustomName"))
+                    or ObjectKinds.categoryOf(nil, props:Val("GroupName"), props:Val("container"))
+                if category ~= nil then
+                    return category
+                end
+            end
+        end
+    end
+    return nil
+end
+
+---Which part of a flight a stair square is: 0 bottom, 1 middle, 2 top. Stairs climb towards north or west (the
+---top is the last square that way), so the part is how many stair squares lie beyond it, counted down from 2.
+local function stairPiece(square, north)
+    local cell = getCell()
+    local x, y, z = square:getX(), square:getY(), square:getZ()
+    local beyond = 0
+    for step = 1, 2 do
+        local further = cell:getGridSquare(north and x or x - step, north and y - step or y, z)
+        if further == nil or not further:HasStairs() then
+            break
+        end
+        beyond = beyond + 1
+    end
+    return 2 - beyond
+end
+
+---@return string|nil kind, table|nil info { category } for furniture, { stairs, piece } for stairs
 local function classifyObject(square)
     if square:getVehicleContainer() ~= nil then
         return GeometryScanner.VEHICLE
@@ -193,10 +239,12 @@ local function classifyObject(square)
         return GeometryScanner.TREE
     end
     if square:HasStairs() then
-        return GeometryScanner.STAIRS
+        local north = square:HasStairsNorth()
+        return GeometryScanner.STAIRS, { stairs = north and "north" or "west", piece = stairPiece(square, north) }
     end
     if square:isSolid() or square:isSolidTrans() then
-        return GeometryScanner.OBJECT
+        local category = furnitureCategory(square)
+        return GeometryScanner.OBJECT, category and { category = category } or nil
     end
     return nil
 end

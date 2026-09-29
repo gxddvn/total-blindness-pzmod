@@ -16,7 +16,6 @@ local EcholocationSkill = require("TotalBlindness/EcholocationSkill")
 local EcholocationScan = require("TotalBlindness/EcholocationScan")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
-local Darkness = require("TotalBlindness/Darkness")
 local Pulse = require("TotalBlindness/Pulse")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 
@@ -53,8 +52,7 @@ function EcholocationController.pulse(player, automatic)
     player:getEmitter():playSound(Config.click.sound)
     local noise = emitNoise(player)
     local radius = EcholocationSkill.range(player)
-    local snapshot, reached = EcholocationScan.capture(player, radius,
-        Darkness.mode(playerIndex) == PlayerOptions.MODE_TILES, now, automatic)
+    local snapshot, reached = EcholocationScan.capture(player, radius, now, automatic)
     EcholocationRenderer.show(playerIndex, snapshot)
     SpatialMemory.learnFromPulse(player, snapshot, reached, automatic)
     EcholocationSkill.award(player, automatic)
@@ -64,7 +62,7 @@ function EcholocationController.pulse(player, automatic)
         noise = noise,
         shapes = #snapshot.shapes,
         entities = #snapshot.entities,
-        tiles = snapshot.tiles and #snapshot.tiles or 0,
+        vehicles = #snapshot.vehicles,
         ms = getTimestampMs() - now,
     }
     Log.debug("pulse (" .. (automatic and "auto" or "manual") .. "): radius " .. tostring(radius) .. ", "

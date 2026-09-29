@@ -1,0 +1,90 @@
+local ObjectKinds = require("TotalBlindness/ObjectKinds")
+local EchoShapes = require("TotalBlindness/EchoShapes")
+
+local tests = {}
+
+function tests.furniture_categories_come_from_the_tile_names()
+    T.eq(ObjectKinds.categoryOf("Oak Round Table"), "table", "table")
+    T.eq(ObjectKinds.categoryOf("Bedside Table"), "table", "bedside table is a table, not a bed")
+    T.eq(ObjectKinds.categoryOf("Armchair"), "seat", "armchair")
+    T.eq(ObjectKinds.categoryOf("Leather Couch"), "couch", "couch before chair")
+    T.eq(ObjectKinds.categoryOf("Bookcase"), "shelf", "bookcase")
+    T.eq(ObjectKinds.categoryOf("Fridge"), "tall", "fridge")
+    T.eq(ObjectKinds.categoryOf("Kitchen Cabinet"), "counter", "cabinet is not a bin")
+    T.eq(ObjectKinds.categoryOf(nil, nil, "wardrobe"), "tall", "container type")
+    T.eq(ObjectKinds.categoryOf(nil, "Metal Shelves", nil), "shelf", "group name")
+    T.eq(ObjectKinds.categoryOf("Lamp", nil, nil), nil, "unknown names say nothing")
+    T.truthy(ObjectKinds.shape("table").legs, "a table stands on legs")
+    T.eq(EchoShapes.boxShape(nil).height, 0.5, "an unknown object is a plain block")
+end
+
+function tests.animal_heights_follow_the_type_and_age()
+    T.eq(EchoShapes.animalHeight("cow"), 0.75, "cow")
+    T.eq(EchoShapes.animalHeight("piglet"), 0.25, "piglet before pig")
+    T.eq(EchoShapes.animalHeight("chicken"), 0.22, "chicken before chick")
+    T.near(EchoShapes.animalHeight("cow", true), 0.45, 1e-9, "a calf-sized young")
+    T.eq(EchoShapes.animalHeight(nil), 0.4, "unknown type")
+end
+
+local function edge(kind, x1, y1, x2, y2, dist, open)
+    return { kind = kind, x1 = x1, y1 = y1, x2 = x2, y2 = y2, z = 0, dist = dist or 1, open = open }
+end
+
+function tests.neighbouring_wall_edges_merge_into_runs_and_the_rest_stays_whole()
+    local snapshot = { x = 0.5, y = 3.5, shapes = {
+        edge("wall", 0, 0, 1, 0), edge("wall", 1, 0, 2, 0), edge("wall", 2, 0, 3, 0), -- one run along y = 0
+        edge("wall", 4, 0, 5, 0),                                                    -- a gap: its own run
+        edge("wall", 0, 0, 0, 1), edge("wall", 0, 1, 0, 2),                          -- one run along x = 0
+        edge("door", 0, 2, 0, 3, 1, true), edge("window", 3, 0, 4, 0),
+        { kind = "object", x = 2, y = 2, z = 0, dist = 2.1, category = "table" },
+        { kind = "stairs", x = 5, y = 1, z = 0, dist = 5, stairs = "north", piece = 0 },
+    }, entities = { { kind = "zombie", x = 3.2, y = 3.1, z = 0, dist = 2.7, fx = -1, fy = 0, pose = "walk" } },
+        vehicles = {} }
+    local shapes = EchoShapes.build(snapshot)
+    local count = {}
+    for i = 1, #shapes do
+        count[shapes[i].kind] = (count[shapes[i].kind] or 0) + 1
+        if i > 1 then
+            T.truthy(shapes[i - 1].dist <= shapes[i].dist, "nearest first")
+        end
+    end
+    T.eq(count.wall, 3, "three runs")
+    T.eq(count.door, 1, "one door")
+    T.eq(count.window, 1, "one window")
+    T.eq(count.box, 1, "one table")
+    T.eq(count.stairs, 1, "one flight part")
+    T.eq(count.figure, 1, "one zombie")
+    for i = 1, #shapes do
+        local s = shapes[i]
+        if s.kind == "wall" and s.y1 == 0 and s.y2 == 0 and s.x1 == 0 then
+            T.eq(s.x2, 3, "the run along y = 0 ends at 3")
+        elseif s.kind == "door" then
+            T.truthy(s.open, "the open door stays open")
+        elseif s.kind == "box" then
+            T.eq(s.category, "table", "category kept")
+        end
+    end
+end
+
+function tests.a_segment_is_cut_to_the_circle()
+    local a, b = EchoShapes.inside(-2, 0, 2, 0, 0, 0, 1)
+    T.near(a, 0.25, 1e-9, "enters at -1")
+    T.near(b, 0.75, 1e-9, "leaves at +1")
+    T.eq(EchoShapes.inside(-2, 5, 2, 5, 0, 0, 1), nil, "misses the circle")
+    local c, d = EchoShapes.inside(0, 0, 0.5, 0, 0, 0, 3)
+    T.eq(c, 0, "wholly inside from the start")
+    T.eq(d, 1, "to the end")
+    T.near(EchoShapes.nearestDistance(-2, 3, 2, 3, 0, 0), 3, 1e-9, "nearest point of a run")
+end
+
+function tests.a_swept_run_shows_only_beyond_the_new_front()
+    local parts = EchoShapes.visibleParts(-4, 0, 4, 0, 0, 0, 10, { originX = 0, originY = 0, currentFront = 2 })
+    T.eq(#parts, 4, "two pieces, left and right of the new front")
+    T.near(parts[2], 0.25, 1e-9, "the left piece ends where the new front begins")
+    T.near(parts[3], 0.75, 1e-9, "the right piece starts where the new front ends")
+    T.eq(#EchoShapes.visibleParts(-4, 0, 4, 0, 0, 0, 10, nil), 2, "not swept: the whole reached part")
+    T.eq(#EchoShapes.visibleParts(-4, 0, 4, 0, 0, 0, 10, { originX = 0, originY = 0, currentFront = 20 }), 0,
+        "the new front covers it all")
+end
+
+return tests

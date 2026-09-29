@@ -46,7 +46,7 @@ function DebugOverlay.render()
             if pulse ~= nil then
                 text = text .. "  last pulse: " .. (pulse.automatic and "auto" or "manual") .. ", "
                     .. tostring(pulse.shapes) .. " shapes, " .. tostring(pulse.entities) .. " characters, "
-                    .. tostring(pulse.tiles) .. " tiles, noise " .. tostring(pulse.noise) .. ", "
+                    .. tostring(pulse.vehicles) .. " vehicles, noise " .. tostring(pulse.noise) .. ", "
                     .. tostring(pulse.ms) .. " ms"
             end
             getTextManager():DrawString(UIFont.Small, getPlayerScreenLeft(playerIndex) + 12,

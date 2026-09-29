@@ -52,6 +52,11 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V14 | Gamepad echolocation: click and automatic mode on the D-pad right wheel, automatic mode per local player | IN PROGRESS |
 | V15 | CI on GitHub: validator, Python and Lua tests, packaging on every push, the zip as an artifact (master spec §33) | IN PROGRESS |
 | V16 | The Workshop page: text in English and Ukrainian, tags, and a preview in the scanned look | IN PROGRESS |
+| V17 | Spec v3 detection model: furniture categories, door states, stair parts, character poses; snapshots as data | IN PROGRESS |
+| V18 | Spec v3 picture: abstract shapes drawn per player over a black world; no circular reveal, no tile snapshot | TODO |
+| V19 | Characters as skeletal striped silhouettes, in pulses and recognized sounds; objects in sounds as shapes | TODO |
+| V20 | Memory in the same visual language, furniture remembered by kind | TODO |
+| V21 | Spec v3 cleanup: docs, tests, final test plan, review | TODO |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
