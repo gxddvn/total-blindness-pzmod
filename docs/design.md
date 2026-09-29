@@ -55,6 +55,19 @@ Consequences:
 - The technique for the scanned look is being chosen by the rendering spike (testing.md S0). The
   assessment is in [v2-assessment.md](v2-assessment.md).
 
+### D6: v2 defaults taken without the spike test (2026-09-29; the owner may override)
+
+The owner chose to continue without the separate rendering test, so the assessment's recommendations are
+built as they stand:
+- **Static world shown live, moving characters frozen.** Walls, roads and trees cannot move, so live and
+  frozen are identical for them. Zombies are hidden live and drawn frozen at the pulse moment.
+- **Frozen characters are real models with dark scan lines.** They keep their look and pose, with the
+  animation stopped; they are not fully monochrome.
+- **The `screen.frag` override is accepted.** It is a documented incompatibility with other mods that
+  replace that shader.
+- **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
+  mod options, so the final test can compare them without a new build.
+
 ### D4: Only your own character is visible (owner, 2026-09-29)
 
 > Не має бути жодної видимої області, окрім перса. Все темне; перешкоди чи речі обрисовуються білими

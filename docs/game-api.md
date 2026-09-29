@@ -413,7 +413,44 @@ unless tagged otherwise.
   click uses the same format.
 - `player:getEmitter():playSound(name)` plays it (40 vanilla uses). `addSound(...)` makes the zombie noise.
 
-## 8. Prior art (all Build 41, implementation not inspected)
+## 8. Spec v2 systems (verified 2026-09-29)
+
+- **Custom perks**: `media/perks.txt` is loaded before scripts and Lua. Its format is `VERSION = 1,` then
+  `perk Name { parent = <Category>, translation = <Key>, passive = false, xp1 = …, xp10 = …, }`
+  ([PZwiki Scripts](https://pzwiki.net/wiki/Scripts), updated 2026-09-24; Build 41.51 notes). Lua gets
+  `Perks.Name`. `CustomPerks` exists in the 42.20 JavaDocs. The perk name is the translation key
+  `IGUI_perks_<Key>` in `IG_UI.json` `[install]`, where vanilla has 84 such keys; the category "Survivalist" is
+  shown as "Survival". XP: `player:getXp():AddXP(perk, n)`, level: `player:getPerkLevel(perk)` `[install]`.
+- **Sandbox options**: `media/sandbox-options.txt`, `VERSION = 1,` then
+  `option Mod.Name { type = double|integer|boolean|string|enum, default, min, max, page, translation }`.
+  Lua reads `SandboxVars.Mod.Name`. Translations go in `Translate/EN/Sandbox.json`: `Sandbox_<Page>`,
+  `Sandbox_<Mod>_<Name>`, and `…_tooltip` ([PZwiki Sandbox options](https://pzwiki.net/wiki/Sandbox_options),
+  42.19 page).
+- **ModOptions widgets** `[install]` (`client/PZAPI/ModOptions.lua`):
+  - `addTickBox(id, name, value, tooltip)`;
+  - `addSlider(id, name, min, max, step, value, tooltip)`;
+  - `addComboBox(id, name, tooltip)` + `option:addItem(translationKey, isSelected)`, whose `getValue()`
+    returns the 1-based index.
+- **Maps** `[install]`:
+  - `ISWorldMap.IsAllowed()` (`client/ISUI/Maps/ISWorldMap.lua:1491`, reads `SandboxVars.Map.AllowWorldMap`)
+    and `ISMiniMap.IsAllowed()` (`ISMiniMap.lua:684`) gate the map key, the buttons (`ISEquippedItem.lua:851,862`)
+    and the minimap.
+  - Paper maps open through `ISInventoryPaneContextMenu.onCheckMap(map, playerIndex)` (`:2661`).
+- **Medical skill**: `Perks.Doctor`, shown as "First Aid" (22 vanilla uses). This is the "Medicine" of spec §54.
+- **Loot and world state** `[install]`: `Events.OnFillContainer`, `OnDistributionMerge` and
+  `OnPostDistributionMerge`; global data via `ModData.getOrCreate(name)` + `ModData.transmit(name)`
+  (`server/Foraging/forageServer.lua:26,49`); player data via `getModData()` (442 uses).
+- **Screen shader** `[install]`: `media/shaders/screen.frag` receives `SearchMode` (blur, radius, offsets),
+  `ParamInfo` (zoom, tile width, gradient px, desaturation) and `VarInfo` (enabled, darkness). Lua sets
+  them per player through `getSearchMode()`: `setOverride`, `setEnabled`, and the parameter objects'
+  `setExterior`/`setInterior`/`getMin`/`getMax` (debug panel `ISSearchMode.lua`). Workshop shader mods ship
+  replacements in `42/media/shaders` (ShadowZ, ShaderZ_WaterZ).
+- **Tile redraw**: `IsoSprite:RenderGhostTileColor(x, y, z, r, g, b, a)` `[install]` has 40 uses, in build
+  cursors. Calling it from `OnPreUIDraw` is unverified.
+- **Entity alpha per player**: `IsoObject:setAlpha(playerIndex, a)` and `setTargetAlpha(playerIndex, a)`
+  `[javadoc]`. Unverified from Lua.
+
+## 9. Prior art (all Build 41, implementation not inspected)
 
 - [Murdock Blind Trait](https://steamcommunity.com/sharedfiles/filedetails/?id=2908975227): echolocation from sounds.
 - [Immersive Blind Trait](https://steamcommunity.com/sharedfiles/filedetails/?id=3121062639): yelling or whispering briefly lights the world.

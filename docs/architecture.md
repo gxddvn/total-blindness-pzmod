@@ -46,31 +46,45 @@ Status: ✅ exists · ⏳ planned (phase).
 | `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
-| `Darkness` | client | Black "blank canvas" over each blind player's viewport (`OnPreUIDraw`); keeps foraging search mode off | ✅ Phase 4 |
+| `Darkness` | client | Blind baseline per player technique: shader (black via `ScanShader`) or tiles (black canvas in `OnPreUIDraw`); keeps foraging search mode off | ✅ v2 |
 | `PlayerAvatar` | client | The player's own character drawn over the darkness as an isometric `ISUI3DModel` that follows position, zoom, direction and movement | ✅ Phase 4 |
-| `EchoEvent` | shared | The standard echo record: kind, position, time, intensity, radius, duration, source type, confidence, shapes; the fade curve | ✅ Phase 5 |
-| `EchoStore` | client | Active echoes per player, one list per kind (clicks cannot be evicted by sounds), caps, expiry | ✅ Phase 5 |
-| `ClickAbility` | client | Key K (mod options) → cooldown → click sound → zombie-audible noise → scan → click echo | ✅ Phase 6 |
-| `GeometryScanner` | client | Flood fill from the player within the echo radius that stops at walls/closed doors/windows; returns shapes (edges, objects, trees, vehicles, zombies) sorted by distance; game access via a grid adapter | ✅ Phases 7–8, 12 |
+| `ModelLayout` | client | Places a character model panel so its feet stand on a world position (shared by `PlayerAvatar` and `FrozenEntities`) | ✅ v2 |
+| `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval, picture technique | ✅ v2 |
+| `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
+| `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
+| `EcholocationController` | client | Manual (key) and automatic pulses: click sound, zombie-audible noise, snapshot, XP | ✅ v2 |
+| `EcholocationScan` | client | Captures a snapshot: structure (`GeometryScanner`), up to 12 characters, optional tile sprites | ✅ v2 |
+| `Pulse` | shared | Pure pulse timeline: front, hold, fade | ✅ v2 |
+| `EcholocationRenderer` | client | Shows a player's latest snapshot with the chosen technique; drives `ScanShader`, tile redraws, `FrozenEntities`; hides live zombies for the shader picture | ✅ v2 |
+| `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1) | ✅ v2 |
+| `FrozenEntities` | client | Frozen `ISUI3DModel` characters of the latest snapshot, with a stripe overlay | ✅ v2 |
+| `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, source type, confidence; the fade curve | ✅ Phase 5 |
+| `EchoStore` | client | Active sound markers per player, capped and pruned | ✅ Phase 5 |
+| `GeometryScanner` | client | Flood fill from the player within a radius that stops at walls/closed doors/windows; returns shapes (edges, objects, trees, vehicles, zombies with their object) and optionally the reached squares | ✅ Phases 7–8, v2 |
 | `Projection` | client | Affine iso projection per frame from 8 probe calls | ✅ Phase 7 |
 | `Dashes` | client | Splits screen lines into dashes (pure) | ✅ Phase 7 |
-| `EchoRenderer` | client | White dashed outlines appearing with the wave front and fading; sound rings; per-frame dash budget; guarded by pcall | ✅ Phases 7–12 |
-| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → sound echoes with distance, intensity and position error | ✅ Phases 9–11 |
-| `DebugOverlay` | client | On-screen echo/dash counts and last scan in `-debug` (spec §15) | ✅ Phase 12 |
-| `Experiments` | client | v2 rendering spike, debug only: F7 shader scan mode, F8 tile snapshot, F9 hide live zombies | ✅ v2 spike |
-| `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view driven by SearchMode uniforms (signature desat 1 + darkness 1) | ✅ v2 spike |
+| `SoundRenderer` | client | Dashed rings for heard sounds; guarded, with a `renderPoly` fallback | ✅ v2 |
+| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → sound markers with distance, intensity and position error | ✅ Phases 9–11 |
+| `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates) | ✅ v2 |
+| `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |
+| `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view with pulse rings | ✅ v2 |
+| `media/perks.txt`, `media/sandbox-options.txt` | game-loaded | The Echolocation perk; server settings | ✅ v2 |
 | `ClickNoiseServer` | server | Multiplayer relay of the click noise | ⏳ MP, later |
 
 ## Data flow
 
 ```
- key K ──▶ ClickAbility ──▶ GeometryScanner (flood fill, once per click) ──┐
-                                                                           ├─▶ EchoEvent ─▶ EchoStore ─▶ EchoRenderer ─▶ screen
- OnWorldSound, nearby zombies (polled) ──▶ Hearing ────────────────────────┘
+ key / automatic timer ──▶ EcholocationController ──▶ EcholocationScan (GeometryScanner, once per pulse)
+                                   │ XP ▶ EcholocationSkill                 │ snapshot
+                                   ▼                                        ▼
+                         addSound (zombies hear)            EcholocationRenderer ──▶ ScanShader (screen.frag) or tile redraw
+                                                                           └──────▶ FrozenEntities (UI models)
+ OnWorldSound, nearby zombies (polled) ──▶ Hearing ──▶ EchoEvent ──▶ EchoStore ──▶ SoundRenderer
 
  BlindnessManager.isActive(player) gates every step for every player.
- Screen stack for a blind player (OnPreUIDraw, then UI):
-   world (hidden) → Darkness (black) → EchoRenderer (white dashes) → DebugOverlay → PlayerAvatar (UI model) → UI
+ Screen stack for a blind player: world → screen.frag (black outside pulses; scanned world inside)
+   → OnPreUIDraw: black canvas (tile technique), tile redraws, sound rings, debug numbers
+   → UI models: frozen characters, own body → the rest of the UI.
 ```
 
 ## Rules

@@ -35,12 +35,12 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 
 | # | Stage (spec §78 order) | Status |
 |---|---|---|
-| V0 | Rendering spike: shader scan (R1), tile snapshot (R2), hiding live zombies ([testing.md S0](testing.md#s0-rendering-spike-for-spec-v2-about-10-minutes-run-this-first)) | IN PROGRESS |
-| V1 | Echolocation controller, snapshot and pulse on the chosen technique; retire the dashed renderer | TODO |
-| V2 | Echolocation skill, range curve, XP, automatic mode and penalty, key and settings | TODO |
+| V0 | Rendering spike (shader scan, tile snapshot, hiding live zombies) | COMPLETE (folded into V1: the owner skipped the separate test; both techniques ship behind a mod option) |
+| V1 | Echolocation controller, snapshot and pulse on the chosen technique; retire the dashed renderer | IN PROGRESS |
+| V2 | Echolocation skill, range curve, XP, automatic mode and penalty, key and settings | IN PROGRESS |
 | V3 | Sound events: recognized vs unknown, generic pulsing indicator, click heard by zombies | TODO |
 | V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | TODO |
-| V5 | Map and minimap blocked for blind players | TODO |
+| V5 | Map and minimap blocked for blind players | IN PROGRESS |
 | V6 | Blind books, audiobooks, shared learning | TODO |
 | V7 | Serum: item, two global spawns, treatment to Short Sighted | TODO |
 | V8 | Multiplayer surgery | TODO |
@@ -239,4 +239,31 @@ around the player and also darkens the character. See design D4.
 - Position uncertainty: faint or far sounds are drawn with random position error (up to 1.5 tiles) and a
   larger ring.
 - `DebugOverlay.lua` shows echo and dash counts and the last scan's shapes and time in `-debug`.
+
+**V1–V2, V5 implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Pulse.** Manual (K, cooldown 1.2 s) or automatic (mod option, every N s, bounded by a server minimum).
+  Each pulse:
+  - plays the click;
+  - makes a world noise whose radius varies per click (sandbox `EchoNoiseRadius` and `EchoNoiseSpread`), so
+    zombies near the edge hear it only sometimes;
+  - captures a snapshot (`EcholocationScan`: `GeometryScanner` structure, up to 12 characters, optional tile
+    sprites);
+  - awards XP.
+- **Picture, chosen per player in mod options:**
+  - *Scanned world (shader)*: `ScanShader` drives the mod's `screen.frag` branch. It is black outside pulses;
+    inside, the live static world is shown as a dark scanned picture with pulse rings.
+  - *Tile snapshot*: a black canvas plus the captured sprites via `RenderGhostTileColor`.
+- **Moving characters** reached by a pulse are frozen `ISUI3DModel`s with dark scan lines (`FrozenEntities`).
+  Live zombies are hidden from the shader picture by per-player alpha (sandbox `FreezeMovingEntities`).
+- **Timeline** (`Pulse`): the front travels at 18 tiles/s, holds 1.5 s, fades 1.5 s.
+- **Skill.** Native perk `Echolocation` (`media/perks.txt`, category Survival).
+  - Range = base + (max − base) × (level/10)^curve, with sandbox defaults 4 → 16 tiles and curve 1, times
+    hearing traits.
+  - XP per manual pulse is 1; an automatic pulse gets ×0.001. XP does not depend on what was found.
+- **Settings.** Player options: key, automatic mode, interval, picture. Server: 9 sandbox options on the
+  "Total Blindness" page. `tools/validate.py` checks that names, defaults and translations agree.
+- **Retired.** The dashed click outlines, `ClickAbility` and the spike `Experiments`. `EchoRenderer` became
+  `SoundRenderer` (sound rings only).
+- **V5.** `MapBlock` wraps `ISWorldMap.IsAllowed`, `ISMiniMap.IsAllowed` and `ISInventoryPaneContextMenu.onCheckMap`
+  for blind players. The character says "I can't see a map."
 

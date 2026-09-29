@@ -34,6 +34,17 @@ With `-debug`, Lua errors also show an on-screen error counter.
 - **"Reset Lua" from the debug menu** may re-run `media/registries.lua` and fail on a duplicate id. Restart the
   game instead of using Reset Lua.
 
+## The echolocation picture looks wrong
+
+- **Normal colours inside a clear circle instead of the dark scanned look.** The mod's `media/shaders/screen.frag`
+  did not load or was overridden by another shader mod (e.g. ShadowZ). The vanilla shader is drawing the
+  same parameters. Use Mods options → Echolocation picture → Tile snapshot, and send `console.txt`.
+- **Zombies visible live inside a pulse** (as well as, or instead of, frozen figures). Hiding by per-player
+  alpha did not work. Set the sandbox option "Freeze moving things in scans" off to avoid duplicates, and
+  report it.
+- **Frozen figures offset or wrongly sized.** They share the avatar's size settings. In `-debug`, hold Shift
+  and use 9/0, ;/' and ,/. , then send the `avatar calibration:` line.
+
 ## Known log noise and limitations (observed 2026-09-28, 42.21.0)
 
 - **`ERROR ... AdvancedAnimator$1.visitFileFailed ... NoSuchFileException ... media/AnimSets`** (and
@@ -57,9 +68,13 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `darkness on for player N` / `darkness off for player N` | The black canvas was switched on or off for that player | Informational. |
 | `avatar on for player N` / `avatar off for player N` | The character model over the darkness was created or removed | Informational. |
 | `ERROR: darkness drawing failed and is switched off: …` | Drawing the black canvas threw (e.g. a renderer API mismatch). The world stays visible for the session | Send the log line. |
-| `ERROR: echo drawing failed and is switched off: …` | Drawing echo lines threw. Darkness keeps working; outlines are gone for the session | Send the log line. |
 | `WARN: Events.OnWorldSound is not available` | This game version has no world-sound event; passive world-sound rings are off, zombie hearing still works | Send the log line. |
 | `avatar calibration: …` | Output of the debug calibration keys | Send the last one. |
-| `WARN: darkness with renderRect failed (…); switching to renderPoly` / `WARN: echo drawing with renderline failed (…); switching to renderPoly` | The primary drawing call has a different signature than documented; the fallback took over | Send the line. Nothing else to do if the picture looks right. |
+| `darkness for player N: shader` / `tiles` / `off` | The blind baseline switched technique, following the mod option | Informational. |
+| `ERROR: echolocation shader failed …` / `… tile snapshot failed …` / `… frozen characters failed …` / `… hiding live zombies failed …` | One part of the pulse picture threw and switched itself off; the rest keeps working | Send the line. Try the other picture in the mod options. |
+| `WARN: darkness with renderRect failed (…); switching to renderPoly` / `WARN: sound markers with renderline failed (…); switching to renderPoly` | A drawing call has a different signature than documented; the fallback took over | Send the line. Nothing else to do if the picture looks right. |
+| `WARN: Perks.Echolocation is missing …` | `media/perks.txt` did not load: the skill stays at level 0 (range = base) and gives no XP | Send the log lines around "perks". |
+| `WARN: ISWorldMap.IsAllowed not found …` (or `ISMiniMap` / `onCheckMap`) | A vanilla map gate was renamed in this game version: that map path is not blocked | Send the line. |
+| `DEBUG: pulse (manual/auto): radius …` | One line per pulse in `-debug` | Informational. |
 | `ERROR: world-sound hearing failed and is switched off: …` / `ERROR: zombie hearing failed and is switched off: …` | Passive hearing threw; the rest keeps working | Send the log line. |
 | `DEBUG: OnWorldSound sample: x=… radius=… volume=… source=…` | The first three world sounds, logged in `-debug` to confirm the event's argument order | Send them once. |

@@ -4,18 +4,21 @@ A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes d
 perceives it only through echolocation. At the press of a key the character clicks, and a wave reveals
 nearby walls and obstacles as dashed outlines that fade. The click is a real noise, so zombies hear it.
 
-> **Status: prototype, awaiting its first full playtest.** All planned phases (trait, darkness, click
-> echolocation, passive hearing) are implemented and statically verified. See the [roadmap](docs/phases.md).
+> **Status: prototype, awaiting its first full playtest.** Spec v2 is in progress: the scanned-world echolocation,
+> the Echolocation skill, automatic mode, settings and map blocking are built. Memory, sounds, books, the serum
+> and surgery come next. See the [roadmap](docs/phases.md).
 
 ## How it plays
 
-- Take **Total Blindness** (negative, +12 points; incompatible with Deaf). The world is black and only your
-  own character is visible.
-- Press **K** (rebindable in mod options) to click your tongue. White dashed outlines of walls, doors,
-  windows, furniture, trees, cars and zombies spread out from you and fade. Walls block the echo, and
-  zombies hear the click.
-- Between clicks, sounds around you appear as faint rings: doors, shots, glass, and zombies moving,
-  approaching or attacking.
+- Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
+  character and the UI are visible. Maps and the minimap are unavailable.
+- Press **K** (rebindable in the mod options) to click your tongue. A ring spreads from you, and inside it the
+  world appears as a dark scanned picture for a few seconds. It is a **snapshot**: zombies are shown frozen
+  where they were at the click, not where they are now. Zombies can hear the clicks.
+- The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic
+  echolocation** (mod option) clicks for you, but teaches almost nothing and keeps making noise.
+- Between clicks, sounds around you appear as faint rings.
+- Server owners tune ranges, XP and noise on the **Total Blindness** sandbox page.
 
 ## Install (development build)
 

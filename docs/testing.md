@@ -91,84 +91,69 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 **Expected** in `console.txt`: `darkness on for player 0` and `avatar on for player 0` in blind games, and
 none in the game without the trait.
 
-### S0: rendering spike for spec v2 (about 10 minutes, run this first)
+### TF: full test (spec v2)
 
-Answers which technique the v2 "scanned world" is built on ([v2-assessment.md](v2-assessment.md) §3, §6).
-It needs **Solo**, `-debug` and a character **with** Total Blindness. The keys work only in debug mode.
+One session covers everything built so far. It supersedes the v1 plan and the S0 spike. Use **Solo** with
+`-debug`, and allow about 25 minutes. Screenshots go straight into the chat. Don't relaunch the game
+afterwards before Claude has read `console.txt`.
 
-1. **F7 (shader scan mode).** The screen stays black and your character is visible. Now press **K** near
-   buildings, trees, a road, and zombies if possible. Each K sends a wave from you. Inside it the world
-   should appear **dark, with white horizontal scan lines and bright edges**, then fade after about 3 s.
-   - Seeing **normal colours inside a clear circle** instead means the mod's shader did not load, which is
-     an important result.
-   - *Screenshots: one mid-wave, one at full reveal near trees or a house.*
-2. **F9 (hide live zombies), with F7 still on.** Press K near zombies again. Do the zombies still appear in
-   the scan? *Screenshot.* Press F9 again to switch it off.
-3. **F7** again switches shader mode off, back to the black canvas. Then press **F8 (tile snapshot)**.
-   Floors, walls, furniture and trees within 6 tiles should appear in their real look for 5 s and fade,
-   without following anything that moves. *Screenshot.*
-4. Say "done". Don't relaunch the game before `console.txt` has been read: the log says what each
-   experiment did, how many sprites were drawn, and how fast.
+**A. Options and character**
+1. Main menu → Options → **Mods** tab → **Total Blindness**. It lists the echolocation key (K), Automatic
+   echolocation, Automatic interval, and Echolocation picture (Scanned world / Tile snapshot).
+   *Screenshot.*
+2. New Game → Solo → Custom sandbox, if you want to see the **Total Blindness** settings page. Otherwise use
+   any preset.
+3. Traits screen: **Total Blindness** gives **+12**, and Deaf is excluded in both orders. Take it and start.
+4. Open the skills panel. **Echolocation** is under **Survival** at level 0.
 
-**Answers needed:**
-- (1) Did the scanned look appear, and are trees, roads, walls and zombies recognizable?
-- (2) Were zombies hidden?
-- (3) Did the tile snapshot draw correctly?
-- Rough FPS during each.
+**B. Darkness and pulse**
 
-### TF: full test (phases 3–12)
+5. Everything is black except your character and the UI. The bottom-left debug line shows `shader`,
+   `Echolocation 0 (range 4.0)`.
+6. Press **K** indoors and outdoors near trees, a road, a car and a fence. You hear a double click, and a
+   ring expands from you. Inside it the world should show **dark, with white scan lines and bright edges**:
+   trees, roads, walls and cars recognizable. It fades after about 3 s.
+   - *Screenshots: mid-pulse and at full reveal.*
+   - Seeing **normal colours in a clear circle** instead means the mod's shader did not load. Switch Mods
+     options → Echolocation picture → **Tile snapshot** and repeat step 6. That is an important result.
+7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again.
 
-One session covers everything built so far. Use **Solo** with `-debug`, and allow about 20 minutes.
-Screenshots go straight into the chat. Don't relaunch the game afterwards before Claude has read
-`console.txt`.
+**C. Zombies (snapshot rule)**
 
-**A. Character creation (Phase 3)**
-1. New Game → Solo. On the traits screen, find **Total Blindness** among the negative traits (crossed-eye
-   icon). Hover over it for the description, and take a screenshot.
-2. Add it: points go **up by 12**.
-3. **Deaf** must disappear from the list. Remove Total Blindness, add Deaf: Total Blindness must disappear.
-   Remove Deaf and add Total Blindness again. Start the game.
+8. Pulse near zombies. Each appears as a still figure with dark lines **where it was at the click**, and
+   stays there while fading, even though the real zombie keeps moving. The real zombies should not be
+   visible in the scan. Pulse again: the figures jump to the new positions. Zombies nearby may hear the
+   click and come. *Screenshot.*
 
-**B. Darkness and your character (Phase 4)**
+**D. Skill, automatic mode, tile picture**
 
-4. Everything is **black** except your character and the UI. The bottom-left corner shows the debug line
-   `Total Blindness echoes … dashes …`.
-5. Walk, run, turn and zoom. The character stays under you, faces your way, and walks or runs. If it is
-   offset or the wrong size, hold **Shift** and use `9`/`0` (size), `;`/`'` (feet), `,`/`.` (model zoom).
-6. Right-click the floor right next to you: the context menu still opens.
+9. Pulse manually about 30–50 times: Echolocation reaches **level 1**, and the range in the debug line grows.
+10. Mods options → **Automatic echolocation** on, interval 0.5 s. You hear "ping ping ping", with each ping a
+    new snapshot. XP barely moves. Switch it off again.
+11. Mods options → Echolocation picture → **Tile snapshot**. A pulse redraws the real tiles around you,
+    frozen, for about 3 s. *Screenshot.* Switch back.
 
-**C. Click echolocation (Phases 6–8, 12)**
+**E. Sounds, maps, lifecycle**
 
-7. Press **K** indoors. You hear a double click. White dashed outlines spread out from you over about half a
-   second, then fade over 2–3 s: walls, doors (a frame with an opening), windows (a pane), furniture (boxes).
-8. Nothing behind a wall appears. Open a door and click next to it: the wave now reaches the next room.
-9. Go outside and click near trees (trunk and canopy), fences (low rectangles) and cars (blocky boxes).
-10. Press K quickly several times: at most one click every 1.2 s.
-11. Click near a zombie in the open. It shows as a brief dashed standing figure, and it hears the click
-    and comes towards you.
-
-**D. Hearing (Phases 9–11)**
-
-12. Stand still while zombies wander nearby. Faint widening rings appear near them now and then, more
-    often as one approaches. A zombie's ring has a short vertical tick.
-13. Make world noise: slam a door, break a window, fire a gun if you have one. Each makes a ring near its
-    source. Quiet or far sounds are fainter and land less precisely.
-
-**E. Performance and lifecycle**
-
-14. Click in a large building or a dense street. Note the FPS, and the debug line's `dashes` and
-    `last click: … ms`.
-15. Esc → **Save and quit** → load: black again, with the character, and K works.
-16. New game **without** the trait: normal visuals, and K does nothing.
+12. Make world noise (slam a door, break a window): a faint ring near the source.
+13. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
+    inventory → Check map: the character says "I can't see a map."
+14. Save and quit, then load: black again, the character and K still work, and Echolocation XP is kept.
+15. New game **without** the trait: normal visuals, working maps, and K does nothing.
 
 **Send:**
-- screenshots from steps 1, 4, 7, 9 and 12;
-- anything that looked wrong, with the step number;
-- a rough FPS for step 14.
+- the screenshots from steps 1, 6, 8 and 11;
+- the step number of anything that looked wrong;
+- rough FPS while pulsing (step 6) and in automatic mode (step 10).
 
-**Expected log lines:** `darkness on`, `avatar on`, `exclusion with base:deaf is mutual`, and in `-debug`
-`DEBUG: click: N shapes in M ms` and three `DEBUG: OnWorldSound sample:` lines (step 13). There must be no
-`ERROR` from `[TotalBlindness]`. A `WARN … switching to renderPoly` is acceptable if the picture looks right.
+**Expected log lines:**
+- `darkness for player 0: shader`, then `tiles` after the switch;
+- `avatar on`;
+- `exclusion with base:deaf is mutual`;
+- in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`.
+
+There must be no `ERROR` from `[TotalBlindness]`. A WARN about `Perks.Echolocation` means `perks.txt` did not
+load.
 
 ## Experiments
 
