@@ -240,9 +240,10 @@ float searchCircle(in float rad, in vec2 coord, in float zoom) {
 // This file is the vanilla 42.21 screen.frag plus this block and one marked hook line in screenWorld().
 // tools/check_shaders.py compares the rest with the installed game's file and warns when vanilla changes.
 // The branch runs only when the SearchMode uniforms carry the mod's signature: overlay enabled with
-// desaturation 1 and darkness 1, a pair vanilla foraging never sets. Lua drives, per player:
-//   SearchMode.y  wave front radius (tiles)       SearchMode.x  pulse visibility 0..1
-//   ParamInfo.z   ring width (pixels, from the gradient width)
+// desaturation 1 and darkness 1, a pair vanilla foraging never sets. Lua drives, per player (the engine
+// passes override values unscaled; the gradient arrives as gradient x tile width / 2 pixels):
+//   SearchMode.y  wave front radius (tiles)       SearchMode.x  picture visibility 0..1
+//   ParamInfo.z   ring strength x tile width (pixels): Lua's gradient 2 = full rings, 0 = none
 bool tbScanMode()
 {
 	return VarInfo.x != 0.0 && VarInfo.y > 0.999 && ParamInfo.w > 0.999;
@@ -263,11 +264,13 @@ vec3 tbScan(vec3 pixel)
 	float dist = distance(coord.xy, center) * ScreenInfo.x;
 
 	float front = SearchMode.y * ParamInfo.y;
-	float width = max(ParamInfo.z, 1.0);
-	float fade = clamp(SearchMode.x, 0.0, 1.0);
+	float tbWidth = ParamInfo.y * 0.3; // ring width: 0.3 tile
+	float tbFade = clamp(SearchMode.x, 0.0, 1.0);
+	float tbRing = clamp(ParamInfo.z / ParamInfo.y, 0.0, 1.0);
 
-	// Inside the front: the world as brightness plus edges, cut into horizontal scan lines.
-	float inside = 1.0 - smoothstep(front - width, front, dist);
+	// Inside the front: the world as brightness plus edges, cut into horizontal scan lines. The echo weakens
+	// with distance, so the picture thins out towards the front instead of ending in a sharp circle.
+	float inside = 1.0 - smoothstep(front - max(front * 0.35, tbWidth), front, dist);
 	vec2 texel = vec2(1.0, 1.0) / TextureSize;
 	float lumLeft = tbLuma(texture2D(DIFFUSE, vUV.st - vec2(texel.x, 0.0)).rgb);
 	float lumRight = tbLuma(texture2D(DIFFUSE, vUV.st + vec2(texel.x, 0.0)).rgb);
@@ -277,15 +280,16 @@ vec3 tbScan(vec3 pixel)
 	float scanLine = step(0.5, fract(gl_FragCoord.y / 3.0));
 	float body = clamp(tbLuma(pixel) * 0.55 + edge * 1.1, 0.0, 1.0) * scanLine;
 
-	// The pulse: a bright band at the front and fainter echoes behind it.
+	// The pulse: a bright band at the front and fainter echoes behind it. They dissipate before the front
+	// stops (tbRing), so no ring ever marks the range.
 	float rings = 0.0;
 	for (int i = 0; i < 3; i++)
 	{
-		float ringRadius = front - float(i) * width * 3.0;
-		float band = 1.0 - smoothstep(0.0, width * 0.5, abs(dist - ringRadius));
+		float ringRadius = front - float(i) * tbWidth * 3.0;
+		float band = 1.0 - smoothstep(0.0, tbWidth * 0.5, abs(dist - ringRadius));
 		rings += band * (0.7 / (1.0 + float(i) * 1.5));
 	}
-	return vec3((body * inside + rings) * fade);
+	return vec3((body * inside + rings * tbRing) * tbFade);
 }
 //--- Total Blindness end -----------------------------------------------------------------------------
 

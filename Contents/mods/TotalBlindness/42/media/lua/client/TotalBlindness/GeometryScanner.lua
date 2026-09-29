@@ -1,7 +1,8 @@
 ---What an echolocation click's wave reaches (design D1, Q4). A flood fill over the floor grid from the
 ---player's square, limited to a radius, that does not pass walls, closed doors or windows: only surfaces
 ---the wave actually reaches are revealed, never what is behind them. Every blocking edge it touches
----becomes a shape. With options, furniture, trees, vehicles and zombies on reached squares do too.
+---becomes a shape. With options, furniture, trees, vehicles and characters (zombies, animals, other people)
+---on reached squares do too.
 ---The game is reached through a grid adapter (GeometryScanner.gameGrid), so tests can pass a fake one.
 local GeometryScanner = {}
 
@@ -13,6 +14,8 @@ GeometryScanner.OBJECT = "object"
 GeometryScanner.TREE = "tree"
 GeometryScanner.VEHICLE = "vehicle"
 GeometryScanner.ZOMBIE = "zombie"
+GeometryScanner.ANIMAL = "animal"
+GeometryScanner.PERSON = "person" -- another player
 
 local NORTH, SOUTH, WEST, EAST = 1, 2, 3, 4
 local STEPS = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }
@@ -47,10 +50,11 @@ end
 ---Scans from (ox, oy, oz) and returns shapes sorted by distance, the farthest distance reached, and (with
 ---options.squares) the reached squares in the order the wave reached them.
 ---Edge shapes: { kind, dist, x1, y1, x2, y2, z }. Square shapes (objects): { kind, dist, x, y, z }.
----Zombie shapes: { kind, dist, x, y, z, object } at the zombie's exact position.
+---Character shapes (ZOMBIE, ANIMAL, PERSON): { kind, dist, x, y, z, object } at the character's exact position.
 ---Reached squares: { x, y, z, square, dist }.
----@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square), zombies(square, fn)
----@param options table|nil { objects = bool, zombies = bool, squares = bool }
+---@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square),
+---  characters(square, fn), where fn(x, y, z, object, kind)
+---@param options table|nil { objects = bool, characters = bool, squares = bool }
 ---@return table shapes, number farthest, table|nil squares
 function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     local shapes = {}
@@ -72,7 +76,7 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
         return shapes, 0
     end
     local wantObjects = options ~= nil and options.objects
-    local wantZombies = options ~= nil and options.zombies
+    local wantCharacters = options ~= nil and options.characters
     local reached = (options ~= nil and options.squares) and {} or nil
     local radiusSq = radius * radius
     local farthest = 0
@@ -81,9 +85,9 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
     local queueX, queueY, queueSquare = { sx }, { sy }, { start }
     local head, tail = 1, 1
 
-    local function addZombie(zx, zy, zz, object)
-        local dist = distance(ox, oy, zx, zy)
-        shapes[#shapes + 1] = { kind = GeometryScanner.ZOMBIE, dist = dist, x = zx, y = zy, z = zz, object = object }
+    local function addCharacter(cx, cy, cz, object, kind)
+        local dist = distance(ox, oy, cx, cy)
+        shapes[#shapes + 1] = { kind = kind, dist = dist, x = cx, y = cy, z = cz, object = object }
         if dist > farthest then farthest = dist end
     end
 
@@ -127,8 +131,8 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
                 if dist > farthest then farthest = dist end
             end
         end
-        if wantZombies then
-            grid.zombies(square, addZombie)
+        if wantCharacters then
+            grid.characters(square, addCharacter)
         end
     end
 
@@ -193,29 +197,43 @@ local function classifyObject(square)
     return nil
 end
 
-local function eachZombie(square, fn)
-    local moving = square:getMovingObjects()
-    for i = 0, moving:size() - 1 do
-        local object = moving:get(i)
-        if instanceof(object, "IsoZombie") and not object:isDead() then
-            fn(object:getX(), object:getY(), object:getZ(), object)
-        end
+---What kind of character a moving object is (ZOMBIE, ANIMAL, PERSON), or nil for anything else.
+---IsoAnimal is an IsoPlayer, so it is checked first.
+function GeometryScanner.characterKind(object)
+    if instanceof(object, "IsoZombie") then
+        return GeometryScanner.ZOMBIE
+    elseif instanceof(object, "IsoAnimal") then
+        return GeometryScanner.ANIMAL
+    elseif instanceof(object, "IsoPlayer") then
+        return GeometryScanner.PERSON
     end
+    return nil
 end
 
 -- Exposed for unit tests only.
 GeometryScanner._classifyEdge = classifyEdge
 
+---@param player IsoGameCharacter|nil the scanning player, who is never a shape of their own scan
 ---@return table grid adapter over the live game world
-function GeometryScanner.gameGrid()
+function GeometryScanner.gameGrid(player)
     local cell = getCell()
+    local function eachCharacter(square, fn)
+        local moving = square:getMovingObjects()
+        for i = 0, moving:size() - 1 do
+            local object = moving:get(i)
+            local kind = GeometryScanner.characterKind(object)
+            if kind ~= nil and object ~= player and not object:isDead() then
+                fn(object:getX(), object:getY(), object:getZ(), object, kind)
+            end
+        end
+    end
     return {
         square = function(x, y, z)
             return cell:getGridSquare(x, y, z)
         end,
         edge = classifyEdge,
         object = classifyObject,
-        zombies = eachZombie,
+        characters = eachCharacter,
     }
 end
 

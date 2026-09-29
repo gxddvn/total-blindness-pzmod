@@ -2,7 +2,8 @@
 ---plays a click, makes a real world noise zombies may hear, captures a snapshot of what the wave reaches,
 ---hands it to the renderer, and awards Echolocation XP.
 ---  * manual: the echolocation key (mod options, default K), with a short cooldown; full XP.
----  * automatic: optional, every N seconds (mod options, bounded by a server minimum); tiny XP.
+---  * automatic: optional, every N seconds (mod options, bounded by a server minimum); tiny XP. It also waits
+---    until the previous picture is complete, so it cannot turn pulses into live tracking.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
@@ -12,11 +13,15 @@ local EcholocationScan = require("TotalBlindness/EcholocationScan")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Darkness = require("TotalBlindness/Darkness")
+local Pulse = require("TotalBlindness/Pulse")
 
 local EcholocationController = {}
 
 ---playerIndex -> ms timestamp of the last pulse
 local lastPulse = {}
+
+---playerIndex -> ms timestamp when the last pulse's picture is complete (front stopped, hold over)
+local settled = {}
 
 ---The last pulse, for DebugOverlay.
 EcholocationController.lastPulse = nil
@@ -46,6 +51,7 @@ function EcholocationController.pulse(player, automatic)
     player:getEmitter():playSound(Config.click.sound)
     local noise = emitNoise(player)
     local radius = EcholocationSkill.range(player)
+    settled[playerIndex] = now + Pulse.settleMs(radius, Config.echo.waveSpeed, Config.echo.holdMs)
     local snapshot = EcholocationScan.capture(player, radius, Darkness.mode(playerIndex) == PlayerOptions.MODE_TILES,
         now, automatic)
     EcholocationRenderer.show(playerIndex, snapshot)
@@ -68,10 +74,11 @@ local function canPulse(player)
     return player ~= nil and not player:isDead() and BlindnessManager.isActive(player)
 end
 
----OnKeyPressed: the keyboard belongs to player 0.
+---OnKeyPressed: the keyboard belongs to player 0. The engine sends no key events while a text field is being
+---typed in (GameKeyboard.update); a paused game gets no pulses, as in vanilla key handlers.
 ---@param key integer
 function EcholocationController.onKeyPressed(key)
-    if key ~= PlayerOptions.echoKey() then
+    if key ~= PlayerOptions.echoKey() or isGamePaused() then
         return
     end
     local player = getSpecificPlayer(0)
@@ -90,15 +97,20 @@ function EcholocationController.update(player)
     if player:getPlayerNum() ~= 0 or not PlayerOptions.autoEcho() or not canPulse(player) then
         return
     end
-    local intervalMs = math.max(PlayerOptions.autoIntervalSeconds(), Settings.get("EchoAutoMinInterval")) * 1000
-    if lastPulse[0] == nil or getTimestampMs() - lastPulse[0] >= intervalMs then
-        EcholocationController.pulse(player, true)
+    local now = getTimestampMs()
+    if lastPulse[0] ~= nil then
+        local intervalMs = math.max(PlayerOptions.autoIntervalSeconds(), Settings.get("EchoAutoMinInterval")) * 1000
+        if now - lastPulse[0] < intervalMs or now < settled[0] then
+            return
+        end
     end
+    EcholocationController.pulse(player, true)
 end
 
 ---@param playerIndex integer
 function EcholocationController.reset(playerIndex)
     lastPulse[playerIndex] = nil
+    settled[playerIndex] = nil
 end
 
 return EcholocationController

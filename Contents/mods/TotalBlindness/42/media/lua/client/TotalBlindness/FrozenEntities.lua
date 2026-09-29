@@ -1,13 +1,16 @@
----Frozen characters of a player's latest snapshot (spec v2 §9–10, §27, §65). Each zombie a pulse reached
----is shown as a UI model (ISUI3DModel, like PlayerAvatar) where it stood and facing where it faced, with
----its animation stopped and dark scan lines over it. The real zombie keeps moving; the model never
----follows it. Models appear when the wave front reaches them and disappear when the snapshot has faded.
+---Frozen characters of a player's latest snapshot (spec v2 §9–10, §27, §65). Each character a pulse reached
+---(zombie, animal, another player) is shown as a UI model (ISUI3DModel, like PlayerAvatar) where it stood
+---and facing where it faced, with its animation stopped and dark scan lines over it. The real character
+---keeps moving; the model never follows it. Models appear when the wave front reaches them and disappear
+---when the snapshot has faded.
 local ModelLayout = require("TotalBlindness/ModelLayout")
+local GeometryScanner = require("TotalBlindness/GeometryScanner")
 
 local FrozenEntities = {}
 
 local POOL_SIZE = 12
 local VISIBLE_FROM = 0.15 -- snapshot visibility below which the models are hidden
+local HUMAN_ANIM_SET = "player-avatar" -- UI3DModel's default animation set, for people and zombies
 
 ---Dark horizontal lines over a model, so it reads as scanned like the rest of the picture.
 local StripeOverlay = ISUIElement:derive("TotalBlindnessStripeOverlay")
@@ -43,7 +46,9 @@ local function createSlot(playerIndex)
         slot.stripes:setWidth(slot.width or 1)
         slot.stripes:setHeight(slot.height or 1)
         ISUIElement.prerender(self)
-        self.javaObject:setAnimate(false) -- a snapshot: the pose stays as captured
+        -- A snapshot: the model holds one pose. Without animation the engine still poses it once, at a fixed
+        -- frame of its current animation, so it never shows a bind pose (docs/game-api.md §8).
+        self.javaObject:setAnimate(false)
     end
     panel:addToUIManager()
     panel:setWantMouseEvents(false)
@@ -80,6 +85,12 @@ function FrozenEntities.show(playerIndex, snapshot)
         end
         local entity = entities[i]
         slot.entity = entity
+        -- Animals have their own animation sets (as in vanilla ISAnimalUI); a reused slot must get its set back.
+        if entity.kind == GeometryScanner.ANIMAL then
+            slot.panel:setAnimSetName(entity.object:GetAnimSetName())
+        else
+            slot.panel:setAnimSetName(HUMAN_ANIM_SET)
+        end
         slot.panel:setCharacter(entity.object)
         slot.panel:setDirection(entity.dir)
         slot.panel:setState("idle")

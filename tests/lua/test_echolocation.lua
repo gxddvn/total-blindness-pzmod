@@ -44,4 +44,26 @@ function tests.pulse_front_grows_holds_and_fades()
     T.eq(visibility, 0, "not started")
 end
 
+function tests.rings_dissipate_before_the_front_stops()
+    local snapshot = { time = 1000, radius = 9 } -- grows for 500 ms at 18 tiles/s
+    local _, _, ring = Pulse.timeline(snapshot, 1100, 18, 1500, 1000, 0.6)
+    T.eq(ring, 1, "full while the front is in the first 60 % of its way")
+    local _, _, fading = Pulse.timeline(snapshot, 1400, 18, 1500, 1000, 0.6)
+    T.truthy(fading > 0 and fading < 1, "dissipating over the last part")
+    local _, visibility, stopped = Pulse.timeline(snapshot, 1500, 18, 1500, 1000, 0.6)
+    T.eq(stopped, 0, "gone the moment the front stops: the range is never drawn")
+    T.eq(visibility, 1, "the picture itself stays")
+    local _, _, held = Pulse.timeline(snapshot, 2500, 18, 1500, 1000, 0.6)
+    T.eq(held, 0, "no ring during the hold")
+    local _, _, sharp = Pulse.timeline(snapshot, 1499, 18, 1500, 1000)
+    T.eq(sharp, 1, "without ringFadeFrom the ring stays until the front stops")
+    local _, _, none = Pulse.timeline(snapshot, 1500, 18, 1500, 1000)
+    T.eq(none, 0, "and is gone when it stops")
+end
+
+function tests.a_pulse_settles_after_growing_and_holding()
+    T.near(Pulse.settleMs(16, 18, 1500), 16 / 18 * 1000 + 1500, 1e-9, "grow + hold")
+    T.truthy(Pulse.settleMs(16, 18, 1500) > 2000, "an automatic pulse every 0.5 s could never finish a picture")
+end
+
 return tests

@@ -112,24 +112,31 @@ afterwards before Claude has read `console.txt`.
    `Echolocation 0 (range 4.0)`.
 6. Press **K** indoors and outdoors near trees, a road, a car and a fence. You hear a double click, and a
    ring expands from you. Inside it the world should show **dark, with white scan lines and bright edges**:
-   trees, roads, walls and cars recognizable. It fades after about 3 s.
+   trees, roads, walls and cars recognizable, dimmer towards the edge. The rings **fade out before they stop**:
+   no bright circle stays at the edge of the range. The picture fades after about 3 s.
    - *Screenshots: mid-pulse and at full reveal.*
+   - At the moment of enabling (first frames of darkness) and when switching the picture technique, the screen
+     should go straight to black, never show a dark vignette with a clear circle.
    - Seeing **normal colours in a clear circle** instead means the mod's shader did not load. Switch Mods
      options → Echolocation picture → **Tile snapshot** and repeat step 6. That is an important result.
 7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again.
 
 **C. Zombies (snapshot rule)**
 
-8. Pulse near zombies. Each appears as a still figure with dark lines **where it was at the click**, and
-   stays there while fading, even though the real zombie keeps moving. The real zombies should not be
-   visible in the scan. Pulse again: the figures jump to the new positions. Zombies nearby may hear the
-   click and come. *Screenshot.*
+8. Pulse near zombies. Each appears as a still figure with dark lines **where it was at the click**, in a
+   standing pose (not arms spread in a T), and stays there while fading, even though the real zombie keeps
+   moving. The real zombies must **not** be visible in the scan, not even flickering. Pulse again: the figures
+   jump to the new positions. Zombies nearby may hear the click and come. *Screenshot.*
+   - If there are animals nearby (a farm), pulse at them too: they should appear frozen at a natural size, or
+     at least not live. Note what you see.
 
 **D. Skill, automatic mode, tile picture**
 
 9. Pulse manually about 30–50 times: Echolocation reaches **level 1**, and the range in the debug line grows.
-10. Mods options → **Automatic echolocation** on, interval 0.5 s. You hear "ping ping ping", with each ping a
-    new snapshot. XP barely moves. Switch it off again.
+10. Mods options → **Automatic echolocation** on, at the lowest interval. Pings come no faster than every
+    3 s, and each picture **reaches its full range** before the next ping restarts it. XP barely moves.
+    Type a sentence with "k" in the chat: no pulse. Pause the game (Esc) and press K: no pulse.
+    Switch automatic mode off again.
 11. Mods options → Echolocation picture → **Tile snapshot**. A pulse redraws the real tiles around you,
     frozen, for about 3 s. *Screenshot.* Switch back.
 
@@ -139,7 +146,8 @@ afterwards before Claude has read `console.txt`.
 13. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
     inventory → Check map: the character says "I can't see a map."
 14. Save and quit, then load: black again, the character and K still work, and Echolocation XP is kept.
-15. New game **without** the trait: normal visuals, working maps, and K does nothing.
+15. New game **without** the trait: normal visuals, working maps, and K does nothing. Zombies are visible
+    normally (none stays invisible from the previous character).
 
 **Send:**
 - the screenshots from steps 1, 6, 8 and 11;

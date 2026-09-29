@@ -241,20 +241,23 @@ around the player and also darkens the character. See design D4.
 - `DebugOverlay.lua` shows echo and dash counts and the last scan's shapes and time in `-debug`.
 
 **V1–V2, V5 implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
-- **Pulse.** Manual (K, cooldown 1.2 s) or automatic (mod option, every N s, bounded by a server minimum).
-  Each pulse:
+- **Pulse.** Manual (K, cooldown 1.2 s; ignored while paused) or automatic (mod option, every N s, at least the
+  server minimum of 3 s, and never before the previous picture is complete). Each pulse:
   - plays the click;
   - makes a world noise whose radius varies per click (sandbox `EchoNoiseRadius` and `EchoNoiseSpread`), so
     zombies near the edge hear it only sometimes;
-  - captures a snapshot (`EcholocationScan`: `GeometryScanner` structure, up to 12 characters, optional tile
-    sprites);
+  - captures a snapshot (`EcholocationScan`: `GeometryScanner` structure, up to 12 characters — zombies,
+    animals, other players — and optional tile sprites, nearest first);
   - awards XP.
 - **Picture, chosen per player in mod options:**
   - *Scanned world (shader)*: `ScanShader` drives the mod's `screen.frag` branch. It is black outside pulses;
-    inside, the live static world is shown as a dark scanned picture with pulse rings.
+    inside, the live static world is shown as a dark scanned picture that thins out towards the front. The
+    rings dissipate over the last 40 % of the way, so no ring marks the range.
   - *Tile snapshot*: a black canvas plus the captured sprites via `RenderGhostTileColor`.
-- **Moving characters** reached by a pulse are frozen `ISUI3DModel`s with dark scan lines (`FrozenEntities`).
-  Live zombies are hidden from the shader picture by per-player alpha (sandbox `FreezeMovingEntities`).
+- **Moving characters** reached by a pulse are frozen `ISUI3DModel`s with dark scan lines (`FrozenEntities`);
+  animals get their own animation set. Live characters are hidden from the shader picture by per-player alpha
+  set in `OnTick`, after the engine's line-of-sight pass (sandbox `FreezeMovingEntities`). Frozen models are
+  cleared when blindness ends or a split-screen player leaves.
 - **Timeline** (`Pulse`): the front travels at 18 tiles/s, holds 1.5 s, fades 1.5 s.
 - **Skill.** Native perk `Echolocation` (`media/perks.txt`, category Survival).
   - Range = base + (max − base) × (level/10)^curve, with sandbox defaults 4 → 16 tiles and curve 1, times
@@ -265,5 +268,11 @@ around the player and also darkens the character. See design D4.
 - **Retired.** The dashed click outlines, `ClickAbility` and the spike `Experiments`. `EchoRenderer` became
   `SoundRenderer` (sound rings only).
 - **V5.** `MapBlock` wraps `ISWorldMap.IsAllowed`, `ISMiniMap.IsAllowed` and `ISInventoryPaneContextMenu.onCheckMap`
-  for blind players. The character says "I can't see a map."
+  for blind players. The character says "I can't see a map." Maps already open when blindness starts are
+  closed.
+- **Review (2026-09-29).** An independent review found no blocker and 4 major issues, all fixed: the ring
+  resting on the range, automatic mode acting as live tracking, zombie hiding that the engine undid every
+  frame, and frozen models stuck after blindness ended. Engine behaviour behind the fixes was read from the
+  game's bytecode (`tools/disasm_class.py`, [game-api.md §8](game-api.md)). Still open: multiplayer XP sync
+  (V9) and moving vehicles driven by other players, which show live.
 

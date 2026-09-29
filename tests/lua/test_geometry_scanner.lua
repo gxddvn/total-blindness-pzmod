@@ -12,7 +12,7 @@ local function edgeId(ax, ay, bx, by)
 end
 
 local function fakeWorld(minX, maxX, minY, maxY)
-    local world = { edges = {}, objects = {}, zombies = {} }
+    local world = { edges = {}, objects = {}, characters = {} }
     local squares = {}
     function world.block(ax, ay, bx, by, kind, passes)
         world.edges[edgeId(ax, ay, bx, by)] = { kind, passes or false }
@@ -31,9 +31,9 @@ local function fakeWorld(minX, maxX, minY, maxY)
             return e[1], e[2]
         end,
         object = function(square) return world.objects[square.x .. "," .. square.y] end,
-        zombies = function(square, fn)
-            local z = world.zombies[square.x .. "," .. square.y]
-            if z then fn(z[1], z[2], 0) end
+        characters = function(square, fn)
+            local c = world.characters[square.x .. "," .. square.y]
+            if c then fn(c[1], c[2], 0, c[3], c[4] or "zombie") end
         end,
     }
     return world
@@ -61,8 +61,8 @@ function tests.walls_of_a_closed_room_are_found_once_and_nothing_outside()
     local world = room()
     world.block(4, 2, 5, 2, "door", false) -- closed door in the east wall
     world.block(2, 0, 2, -1, "window")     -- window in the north wall
-    world.zombies["6,2"] = { 6.5, 2.5 }    -- behind the closed door
-    local shapes, farthest = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { zombies = true })
+    world.characters["6,2"] = { 6.5, 2.5 } -- a zombie behind the closed door
+    local shapes, farthest = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { characters = true })
     local count = kinds(shapes)
     T.eq(#shapes, 20, "20 edges around a 5x5 room")
     T.eq(count.door, 1, "door")
@@ -75,8 +75,8 @@ end
 function tests.an_open_door_lets_the_wave_out()
     local world = room()
     world.block(4, 2, 5, 2, "door", true)
-    world.zombies["6,2"] = { 6.5, 2.5 }
-    local shapes = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { zombies = true })
+    world.characters["6,2"] = { 6.5, 2.5 }
+    local shapes = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { characters = true })
     T.eq(kinds(shapes).zombie, 1, "zombie outside is reached through the open door")
 end
 
@@ -113,15 +113,34 @@ function tests.reached_squares_come_in_wave_order_with_distance()
     T.eq(none, nil, "not collected unless asked")
 end
 
-function tests.zombie_shapes_carry_the_object()
+function tests.character_shapes_carry_their_kind_and_object()
     local world = room()
-    world.grid.zombies = function(square, fn)
-        if square.x == 1 and square.y == 1 then fn(1.5, 1.5, 0, "zombie-object") end
-    end
-    local shapes = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { zombies = true })
-    local found
-    for _, shape in ipairs(shapes) do if shape.kind == "zombie" then found = shape end end
-    T.eq(found.object, "zombie-object", "object passed through")
+    world.characters["1,1"] = { 1.5, 1.5, "zombie-object" }
+    world.characters["3,3"] = { 3.5, 3.5, "cow-object", "animal" }
+    world.characters["1,3"] = { 1.5, 3.5, "player-object", "person" }
+    local shapes = GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10, { characters = true })
+    local found = {}
+    for _, shape in ipairs(shapes) do found[shape.kind] = shape end
+    T.eq(found.zombie.object, "zombie-object", "zombie object passed through")
+    T.eq(found.animal.object, "cow-object", "animal")
+    T.eq(found.person.object, "player-object", "another player")
+    T.eq(#GeometryScanner.scan(world.grid, 2.5, 2.5, 0, 10), 20, "characters only when asked")
+end
+
+function tests.character_kind_checks_animals_before_players()
+    local classes = {
+        zombie = { IsoZombie = true },
+        animal = { IsoAnimal = true, IsoPlayer = true }, -- IsoAnimal extends IsoPlayer
+        person = { IsoPlayer = true },
+        car = { BaseVehicle = true },
+    }
+    local saved = instanceof
+    instanceof = function(object, class) return classes[object][class] == true end
+    T.eq(GeometryScanner.characterKind("zombie"), GeometryScanner.ZOMBIE, "zombie")
+    T.eq(GeometryScanner.characterKind("animal"), GeometryScanner.ANIMAL, "animal, not person")
+    T.eq(GeometryScanner.characterKind("person"), GeometryScanner.PERSON, "person")
+    T.eq(GeometryScanner.characterKind("car"), nil, "not a character")
+    instanceof = saved
 end
 
 function tests.missing_start_square_gives_nothing()

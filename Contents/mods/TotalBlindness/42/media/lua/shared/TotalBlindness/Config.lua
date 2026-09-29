@@ -27,9 +27,10 @@ local Config = {
 
     ---The pulse picture (EcholocationRenderer). Its range comes from the Echolocation skill (Settings).
     echo = {
-        waveSpeed = 18, -- tiles per second: the front's speed
-        holdMs = 1500,  -- the picture stays fully visible this long after the front stops
-        fadeMs = 1500,  -- then fades out over this long
+        waveSpeed = 18,     -- tiles per second: the front's speed
+        holdMs = 1500,      -- the picture stays fully visible this long after the front stops
+        fadeMs = 1500,      -- then fades out over this long
+        ringFadeFrom = 0.6, -- share of the way after which the rings dissipate; gone when the front stops
     },
 
     ---Passive hearing: world sounds and nearby zombies become faint markers (client/TotalBlindness/Hearing.lua).

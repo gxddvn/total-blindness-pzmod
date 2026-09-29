@@ -15,6 +15,7 @@ Project Zomboid APIs this mod relies on or may rely on, with the evidence for ea
 | Tag | Meaning |
 |---|---|
 | `[install]` | Seen in the installed game files (42.21.0, `Project Zomboid.app/Contents/Java/media`), with `file:line`. Strongest evidence. |
+| `[bytecode]` | Read from the installed game's `projectzomboid.jar` (42.21.0) with `tools/disasm_class.py`, as `Class.method`. Shows what the engine actually does; as strong as `[install]`. |
 | `[vanilla]` | Seen in vanilla B42.20.2 Lua ([mirror](https://github.com/Project-Zomboid-Community-Modding/ProjectZomboid-Vanilla-Lua)), with `file:line`. |
 | `[wiki]` | PZwiki page marked as updated for 42.20.0. |
 | `[javadoc]` | [Unofficial JavaDocs 42.20.0](https://demiurgequantified.github.io/ProjectZomboidJavaDocs/). Shows the method exists in Java; Lua exposure is likely but not proven. |
@@ -167,6 +168,10 @@ The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` a
 - Read the bound key with `option:getValue()`. `[wiki]` ([ModOptions](https://pzwiki.net/wiki/ModOptions))
 - Events: `Events.OnKeyPressed`, `Events.OnKeyStartPressed` and `Events.OnKeyKeepPressed` all have vanilla
   users, e.g. `client/Chat/ISChat.lua:1178`. `[vanilla]` The handler argument is the key code. `[B41]`
+- `OnKeyPressed` fires when a key is **released**, and not at all while a text field is being typed in
+  (`Core.currentTextEntryBox.isDoingTextEntry()`), so chat never triggers mod keys. It does fire while the game
+  is paused; vanilla handlers check `isGamePaused()` themselves (`Foraging/ISSearchManager.lua:1462`).
+  `[bytecode]` (`GameKeyboard.update`)
 - 42.21.0 adds a `KeybindId` registry and `isKeyPressed` variants that take it. `[wiki]` Relevant only if we target 42.21.
 - Controller: not researched yet.
 
@@ -178,8 +183,9 @@ The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` a
 | `OnGameStart` | none | `[vanilla]` (36 users, e.g. `client/Chat/ISChat.lua:1186`) |
 | `OnNewGame` | `player`. Fires for every new character, not only new worlds | `[vanilla]` (`shared/Items/SpawnItems.lua:299`); args `[wiki]` |
 | `OnCreatePlayer` | `playerIndex` first (e.g. `ISPlayerData.lua:158`, `createPlayerData(id)`) | `[vanilla]` |
-| `OnPlayerUpdate` | `player`. Local players only, every tick | `[install]` (`client/Tutorial/Steps.lua:1919,1922`) |
-| `OnTick`, `OnRenderTick` | not confirmed | `[unverified]` |
+| `OnPlayerUpdate` | `player`. Local players only, every tick. Fires inside the player's update **before** its line-of-sight pass (`IsoPlayer.updateInternal1`: `updateInternal2` → `updateLOS`) | `[install]` (`client/Tutorial/Steps.lua:1919,1922`); order `[bytecode]` |
+| `OnTick` | none. Once per update, **after** the world update (players, zombies) and before rendering; not while paused | `[install]` (22 users, e.g. `server/Foraging/forageServer.lua:502`); order `[bytecode]` (`IngameState.updateInternal`: `IsoWorld.update` then `onTick`) |
+| `OnRenderTick` | not confirmed | `[unverified]` |
 
 Helpers used with these events `[vanilla]`:
 - `getSpecificPlayer(index)` (587 uses)
@@ -250,10 +256,14 @@ This is the closest vanilla analogue to our click.
   Direct values are `setExterior`/`setInterior` (debug panel). `[install]`
 - **Vanilla foraging drives the overlay every update.** `ISSearchManager:updateOverlay` (`ISSearchManager.lua:1055`)
   sets the targets and `setEnabled(player, isSearchMode)`, so a mod that only calls `setEnabled` gets switched
-  off again. The sanctioned handover is `setOverrideSearchManager(i, true)`. The engine then raises
-  `Events.OnOverrideSearchManager(state, playerNum)`, and vanilla's `ISSearchManager.handleOverride` (`:1450`)
-  sets `manager.isOverride`, which makes `updateOverlay` return early (`:1056`). It also leaves search mode,
-  and `checkShouldDisable` keeps foraging off while the override lasts (`:1102`). `[install]`
+  off again. The handover is `setOverrideSearchManager(i, true)` **plus** a direct call to vanilla's
+  `ISSearchManager.handleOverride(state, playerNum)` (`:1450`). That handler sets `manager.isOverride`, which makes
+  `updateOverlay` return early (`:1056`). It also leaves search mode, and `checkShouldDisable` keeps foraging off
+  while the override lasts (`:1102`). `[install]`
+- `setOverrideSearchManager` only sets a Java flag. `Events.OnOverrideSearchManager` is registered, and vanilla
+  listens to it, but nothing in the engine or in vanilla Lua raises it. `[bytecode]` (`SearchMode`,
+  `LuaEventManager.AddEvents`) So the direct call is required. It needs a live player: `getManager(nil)` would
+  create a manager for no character.
 - A new player object gets a new search manager (`ISSearchManager.createUI` on `OnCreatePlayer`, `:1395`),
   which does not know about an earlier override. `Darkness` therefore releases and re-applies it on player creation.
 - Implemented in `client/TotalBlindness/Darkness.lua` (Phase 4).
@@ -264,8 +274,8 @@ This is the closest vanilla analogue to our click.
   `setDayLightStrength` exist `[javadoc]`. Full black is `[unverified]`. It is global, not per-player.
 - Full-screen UI overlay: `ISUIElement:drawRect(x, y, w, h, a, r, g, b)` `[vanilla]`. It draws after the
   world, so it also covers the player sprite. It could be used with a hole around the player.
-- Per-object alpha: `IsoObject:setAlpha(playerIndex, a)`, `setTargetAlpha(playerIndex, a)` `[javadoc]`. It would
-  need a per-tile sweep and would fight the engine's own fading.
+- Per-object alpha: `IsoObject:setAlpha(playerIndex, a)`, `setTargetAlpha(playerIndex, a)`. It would need a
+  per-tile sweep and would fight the engine's own fading. For characters, see §8.
 - Shaders: no proven Lua path. `[unverified]`
 
 ### Render hooks
@@ -445,10 +455,45 @@ unless tagged otherwise.
   them per player through `getSearchMode()`: `setOverride`, `setEnabled`, and the parameter objects'
   `setExterior`/`setInterior`/`getMin`/`getMax` (debug panel `ISSearchMode.lua`). Workshop shader mods ship
   replacements in `42/media/shaders` (ShadowZ, ShaderZ_WaterZ).
+- **What the shader receives** `[bytecode]` (`WeatherShader.startMainThread`, `SearchMode$PlayerSearchMode`):
+  - `SearchMode` = (blur, radius, offscreen left, offscreen top); `ParamInfo` = (zoom, tile width 64 or 32,
+    **gradient × tile width / 2**, desaturation); `VarInfo` = (enabled or fading, darkness).
+  - Each value is the parameter's exterior or interior value, by whether the player is outdoors. `setExterior` and
+    `setInterior` store it as given, with no clamping.
+  - Fading scales the values (`SearchModeFloat.update(alpha)` = alpha × target), but it runs in
+    `PlayerSearchMode.update`, which **returns at once while override is on**. So under override the shader gets
+    exactly what Lua set, with no fade in or out. A fade runs only after override is released.
+  - Ranges (`getMin`..`getMax`): radius 0..50 tiles, gradient 0..20, blur, desaturation and darkness 0..1.
+    `setEnabled(true)` starts a fade-in flag, which override leaves untouched; the shader's "enabled" is
+    `enabled or fading in or fading out`.
 - **Tile redraw**: `IsoSprite:RenderGhostTileColor(x, y, z, r, g, b, a)` `[install]` has 40 uses, in build
   cursors. Calling it from `OnPreUIDraw` is unverified.
-- **Entity alpha per player**: `IsoObject:setAlpha(playerIndex, a)` and `setTargetAlpha(playerIndex, a)`
-  `[javadoc]`. Unverified from Lua.
+- **Character alpha per player** `[bytecode]`: `IsoObject:setAlpha(playerIndex, a)` and
+  `setTargetAlpha(playerIndex, a)` exist as `(IF)V`.
+  - The engine sets every character's alpha for each local player from line of sight **during that player's
+    update** (`IsoPlayer.updateLOS`, which runs after `OnPlayerUpdate`). The character then eases towards it
+    (`IsoGameCharacter.updateInternal` → `updateAlpha`).
+  - `IsoGameCharacter.render` returns at once when the character's alpha is 0, so it is not drawn and neither
+    is its shadow (`renderShadow`).
+  - So alpha set in `OnPlayerUpdate` is overwritten in the same frame. Alpha set in `OnTick`, after the world
+    update and before rendering, holds for that frame. When a mod stops setting it, line of sight restores it
+    on the next update, so there is nothing to undo.
+  - `IsoZombie.render` resets alpha to 1 only when the camera character is not the local player (spectating).
+- **UI character models** `[bytecode]` (`UI3DModel`, `AnimatedModel`):
+  - The default animation set is `player-avatar`.
+  - `setCharacter` handles an `IsoAnimal` through its `AnimalVisual`, but the animation set must be set
+    separately. Vanilla calls `setAnimSetName(animal:GetAnimSetName())` before `setCharacter(animal)`
+    (`client/ISUI/Animal/ISAnimalUI.lua:375-376`, `ISVehicleAnimalUI.lua:327-328`). `[install]`
+  - With `setAnimate(false)` the model still updates its animator once and poses at a fixed frame
+    (`trackTime`) of its current animation state, so a frozen model shows that pose, not a bind pose.
+- **Characters on a square**: `instanceof(obj, "IsoAnimal")` (`server/BuildingObjects/ISAnimalPickMateCursor.lua:14`)
+  `[install]`. `IsoAnimal` extends `IsoPlayer` `[bytecode]`, so a check for `IsoPlayer` matches animals too.
+- **Closing maps** `[install]`:
+  - The world map is `ISWorldMap_instance`, closed with `:close()` (`ISWorldMap.lua:1157`). Vanilla's
+    `HideWorldMap` and `ToggleWorldMap` check `IsAllowed()` first (`:1575,1582`), so a map that was open when
+    the gate turned false cannot be closed by the key.
+  - The minimap is `getPlayerMiniMap(playerNum)` (`ISUI/PlayerData/ISPlayerData.lua:133`). It is hidden with
+    `removeFromUIManager()` when `isReallyVisible()` (`ISMiniMap.ToggleMiniMap`, `ISMiniMap.lua:748`).
 
 ## 9. Prior art (all Build 41, implementation not inspected)
 

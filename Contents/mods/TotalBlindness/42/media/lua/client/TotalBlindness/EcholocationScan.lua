@@ -8,8 +8,21 @@ local EcholocationScan = {}
 local MAX_ENTITIES = 12  -- frozen characters shown per snapshot, nearest first
 local MAX_TILES = 2000   -- sprites kept for the tile-snapshot picture
 
----Sprites standing on the reached squares, nearest first (the order the wave reached them).
+local CHARACTER_KINDS = {
+    [GeometryScanner.ZOMBIE] = true,
+    [GeometryScanner.ANIMAL] = true,
+    [GeometryScanner.PERSON] = true,
+}
+
+local function nearestFirst(a, b)
+    return a.dist < b.dist
+end
+
+---Sprites standing on the reached squares, nearest first. The flood fill reaches squares in steps, not in
+---straight-line distance, so they are sorted first: the picture then grows as a circle, and the cap keeps
+---the nearest sprites.
 local function collectTiles(squares)
+    table.sort(squares, nearestFirst)
     local tiles = {}
     for i = 1, #squares do
         local reached = squares[i]
@@ -35,13 +48,14 @@ end
 ---@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, tiles, automatic }
 function EcholocationScan.capture(player, radius, withTiles, now, automatic)
     local x, y, z = player:getX(), player:getY(), player:getZ()
-    local shapes, farthest, squares = GeometryScanner.scan(GeometryScanner.gameGrid(), x, y, z, radius,
-        { objects = true, zombies = true, squares = withTiles })
+    local shapes, farthest, squares = GeometryScanner.scan(GeometryScanner.gameGrid(player), x, y, z, radius,
+        { objects = true, characters = true, squares = withTiles })
     local entities = {}
     for i = 1, #shapes do
         local shape = shapes[i]
-        if shape.kind == GeometryScanner.ZOMBIE and shape.object ~= nil then
+        if CHARACTER_KINDS[shape.kind] and shape.object ~= nil then
             entities[#entities + 1] = {
+                kind = shape.kind,
                 object = shape.object,
                 x = shape.x,
                 y = shape.y,
@@ -63,7 +77,7 @@ function EcholocationScan.capture(player, radius, withTiles, now, automatic)
         farthest = farthest,
         shapes = shapes,
         entities = entities,
-        tiles = withTiles and collectTiles(squares) or nil,
+        tiles = withTiles and collectTiles(squares or {}) or nil,
         automatic = automatic,
     }
 end

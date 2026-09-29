@@ -64,8 +64,8 @@ local function onPlayerUpdate(player)
     Darkness.update(player)
     PlayerAvatar.update(player)
     EcholocationController.update(player)
-    EcholocationRenderer.update(player)
     Hearing.update(player)
+    MapBlock.update(player)
 end
 
 ---@param player IsoPlayer
@@ -80,6 +80,9 @@ Events.OnGameBoot.Add(onGameBoot)
 Events.OnCreatePlayer.Add(onCreatePlayer)
 Events.OnNewGame.Add(onNewGame)
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
+-- OnTick fires after the world update and before rendering: the only place alpha set by Lua outlasts the
+-- engine's line-of-sight pass (EcholocationRenderer.onTick).
+Events.OnTick.Add(EcholocationRenderer.onTick)
 Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)

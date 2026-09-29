@@ -11,11 +11,11 @@
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier": "Automatic pulse XP multiplier",
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier_tooltip": "Share of the manual XP an automatic pulse gives. Keep it tiny: automatic mode is convenient, not a way to train.",
     "Sandbox_TotalBlindness_EchoAutoMinInterval": "Shortest automatic pulse interval (seconds)",
-    "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Players cannot set automatic echolocation faster than this.",
+    "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Players cannot set automatic echolocation faster than this. An automatic pulse also always waits until the previous picture is complete, so it cannot track moving things live.",
     "Sandbox_TotalBlindness_EchoNoiseRadius": "Click noise radius",
     "Sandbox_TotalBlindness_EchoNoiseRadius_tooltip": "Tiles within which zombies can hear an echolocation click. 0 = silent.",
     "Sandbox_TotalBlindness_EchoNoiseSpread": "Click noise randomness",
     "Sandbox_TotalBlindness_EchoNoiseSpread_tooltip": "How much each click's noise radius varies downwards, so farther zombies only sometimes hear it. 0.5 = between half and the full radius.",
     "Sandbox_TotalBlindness_FreezeMovingEntities": "Freeze moving things in scans",
-    "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies and other moving characters are shown where they were at the moment of the pulse, not live."
+    "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies, animals and other players are shown where they were at the moment of the pulse, not live."
 }

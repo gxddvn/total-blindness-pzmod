@@ -92,7 +92,9 @@ scan-line style, as a snapshot that does not follow moving objects. Three techni
 - Static geometry looks the same live or frozen, so R1's live rendering is correct for it. Moving entities
   are the only place the snapshot rule matters.
 - For those, the live render must **not** show them to the blind player. Two options:
-  - per-player alpha (`IsoObject.setAlpha(player, 0)` `[javadoc]`);
+  - per-player alpha (`IsoObject.setAlpha(player, 0)`). Chosen. The engine recomputes it from line of sight in
+    every player update, so it must be set in `OnTick`, after that pass and before rendering; a character at
+    alpha 0 is not rendered (`[bytecode]`, game-api.md §8);
   - the engine's own sight: `VisionModifier` on clothing `[install]` scales vision, with 0.25 the lowest
     vanilla value. A value of 0 could make the engine itself hide characters it "cannot see".
 - They are then drawn frozen from the snapshot (R3).
@@ -120,7 +122,8 @@ scan-line style, as a snapshot that does not follow moving objects. Three techni
 ## 5. Uncertain until proven in the game
 
 1. `screen.frag` override (R1): does the mod's copy load, compile on the Mac, and look right?
-2. Hiding live zombies per player (alpha or `VisionModifier`), so the snapshot rule holds.
+2. Hiding live zombies per player (alpha set in `OnTick`), so the snapshot rule holds. The engine side is now
+   read from bytecode; what remains is seeing it in the game.
 3. `RenderGhostTileColor` from the UI pass (R2 fallback).
 4. Custom perk registration in B42.21.
 5. `OnWorldSound` argument order and coverage. It is logged in `-debug` since the last build.

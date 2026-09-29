@@ -15,7 +15,7 @@ local keyOption = options:addKeyBind("echoClick", getText("UI_TotalBlindness_Ech
 local autoOption = options:addTickBox("echoAuto", getText("UI_TotalBlindness_AutoEcho"), false,
     getText("UI_TotalBlindness_AutoEchoTooltip"))
 local intervalOption = options:addSlider("echoAutoInterval", getText("UI_TotalBlindness_AutoEchoInterval"),
-    0.25, 5, 0.25, 0.5, getText("UI_TotalBlindness_AutoEchoIntervalTooltip"))
+    1, 15, 0.5, 4, getText("UI_TotalBlindness_AutoEchoIntervalTooltip"))
 local modeOption = options:addComboBox("renderMode", getText("UI_TotalBlindness_RenderMode"),
     getText("UI_TotalBlindness_RenderModeTooltip"))
 modeOption:addItem("UI_TotalBlindness_RenderMode_Shader", true)

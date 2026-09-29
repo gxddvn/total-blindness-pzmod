@@ -14,9 +14,9 @@ local Darkness = {}
 ---playerIndex -> PlayerOptions.MODE_* while that player is blind
 local modes = {}
 
----The engine forwards setOverrideSearchManager to vanilla through Events.OnOverrideSearchManager.
----Calling vanilla's handler directly as well keeps the foraging manager in sync even if that event does
----not fire; a second call with the same state changes nothing.
+---setOverrideSearchManager only sets a Java flag: the engine never raises Events.OnOverrideSearchManager
+---(docs/game-api.md §6). Vanilla's handler is therefore called directly; it is what makes the foraging
+---manager stand down. It needs the player object, so it is never called for a player who has left.
 local function syncForagingManager(playerIndex, overridden)
     if ISSearchManager and ISSearchManager.handleOverride then
         ISSearchManager.handleOverride(overridden, playerIndex)
@@ -95,11 +95,21 @@ local function blackRect(x, y, w, h)
     end
 end
 
+---A split-screen player who left keeps nothing of ours: no darkness, no scan override, no foraging handover.
+local function dropLeftPlayers()
+    for playerIndex in pairs(modes) do
+        if getSpecificPlayer(playerIndex) == nil then
+            ScanShader.disable(playerIndex)
+            getSearchMode():setOverrideSearchManager(playerIndex, false)
+            modes[playerIndex] = nil
+            Log.info("darkness for player " .. tostring(playerIndex) .. ": off (left the game)")
+        end
+    end
+end
+
 local function fill()
     for playerIndex, mode in pairs(modes) do
-        if getSpecificPlayer(playerIndex) == nil then
-            modes[playerIndex] = nil -- left the game
-        elseif mode == PlayerOptions.MODE_TILES then
+        if mode == PlayerOptions.MODE_TILES then
             blackRect(getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex),
                 getPlayerScreenWidth(playerIndex), getPlayerScreenHeight(playerIndex))
         end
@@ -109,6 +119,7 @@ end
 ---OnPreUIDraw: black over the viewport of each blind player using the tile technique. A failure tries the
 ---fallback quad, then is logged once instead of erroring every frame.
 function Darkness.render()
+    dropLeftPlayers()
     if failed then
         return
     end
