@@ -21,37 +21,33 @@ MemoryMap.ROUTES = "r"
 MemoryMap.ROADS = "d"
 
 -- Edge and object values keep their kind in the integer part and the familiarity in the fraction. Saved memories
--- hold these codes, so kinds are only ever appended, never reordered or removed.
+-- hold these codes (a kind's position in its list), so a new kind is only ever added at the END of its list: never
+-- reordered, inserted or removed. tests/lua/test_memory_map.lua pins every code.
 MemoryMap.EDGE_KINDS = { "wall", "door", "window", "fence" }
-MemoryMap.OBJECT_KINDS = { "object", "tree", "stairs" }
-
--- What each object kind is, for drawing it again (objectParts): { base = "box" | "tree" | "stairs", category, facing,
--- stairs, piece }.
-local OBJECT_PARTS = {
-    object = { base = "box" },
-    tree = { base = "tree" },
-    stairs = { base = "stairs" }, -- remembered before stairs kept their direction
+MemoryMap.OBJECT_KINDS = {
+    "object", "tree", "stairs",                                               -- 1-3, spec v2
+    "table", "seat", "couch", "bed", "counter", "tall", "shelf", "appliance", -- 4-11, spec v3: furniture by kind
+    "fixture", "crate",                                                       -- 12-13
+    "seat:N", "seat:S", "seat:E", "seat:W",                                   -- 14-17, with the way they face
+    "couch:N", "couch:S", "couch:E", "couch:W",                               -- 18-21
+    "stairs:north:0", "stairs:north:1", "stairs:north:2",                     -- 22-24, with their part of the flight
+    "stairs:west:0", "stairs:west:1", "stairs:west:2",                        -- 25-27
 }
 
-local function addObjectKind(name, parts)
-    MemoryMap.OBJECT_KINDS[#MemoryMap.OBJECT_KINDS + 1] = name
-    OBJECT_PARTS[name] = parts
-end
-
--- Spec v3: furniture by kind (ObjectKinds' categories), seats and couches with the way they face (their back is on
--- the other side), stairs with their direction and part of the flight.
-for _, category in ipairs({ "table", "seat", "couch", "bed", "counter", "tall", "shelf", "appliance", "fixture",
-    "crate" }) do
-    addObjectKind(category, { base = "box", category = category })
-end
-for _, category in ipairs({ "seat", "couch" }) do
-    for _, facing in ipairs({ "N", "S", "E", "W" }) do
-        addObjectKind(category .. ":" .. facing, { base = "box", category = category, facing = facing })
-    end
-end
-for _, direction in ipairs({ "north", "west" }) do
-    for piece = 0, 2 do
-        addObjectKind("stairs:" .. direction .. ":" .. piece, { base = "stairs", stairs = direction, piece = piece })
+---What an object kind is, for drawing it again (objectParts): { base = "box" | "tree" | "stairs", category, facing,
+---stairs, piece }, read from its name: "object", "tree", "stairs" (remembered before stairs kept their direction),
+---a furniture category, "category:facing" or "stairs:direction:piece".
+local OBJECT_PARTS = {}
+for _, kind in ipairs(MemoryMap.OBJECT_KINDS) do
+    local base, a, b = string.match(kind, "^([^:]+):?([^:]*):?([^:]*)$")
+    if base == "tree" then
+        OBJECT_PARTS[kind] = { base = "tree" }
+    elseif base == "stairs" then
+        OBJECT_PARTS[kind] = { base = "stairs", stairs = a ~= "" and a or nil, piece = tonumber(b) }
+    elseif base == "object" then
+        OBJECT_PARTS[kind] = { base = "box" }
+    else
+        OBJECT_PARTS[kind] = { base = "box", category = base, facing = a ~= "" and a or nil }
     end
 end
 
@@ -409,8 +405,15 @@ local function bandFamiliarity(level)
     return (level + 0.5) / BANDS
 end
 
----Merges runs of same-kind, same-band edges along one line.
-local function mergeEdges(layer, cx, cy, z, minFamiliarity, out)
+---Whether a remembered edge of `code` at least as familiar as `minFamiliarity` lies at (x, y) on the given side.
+local function edgeHere(self, x, y, z, vertical, code, minFamiliarity)
+    local kind, familiarity = self:edge(x, y, z, vertical)
+    return kind ~= nil and EDGE_CODE[kind] == code and familiarity >= minFamiliarity
+end
+
+---Merges runs of same-kind, same-band edges along one line. Each run says whether the same kind goes on beyond its
+---start and its end (into the next chunk, or in another familiarity band), so it is drawn as one wall.
+local function mergeEdges(self, layer, cx, cy, z, minFamiliarity, out)
     local ox, oy = cx * CHUNK, cy * CHUNK
     for vertical = 0, 1 do
         for line = 0, CHUNK - 1 do
@@ -435,10 +438,18 @@ local function mergeEdges(layer, cx, cy, z, minFamiliarity, out)
                 end
                 if runStart ~= nil and (code ~= runCode or level ~= runBand) then
                     local kind, familiarity = MemoryMap.EDGE_KINDS[runCode], bandFamiliarity(runBand)
-                    if vertical == 1 then
-                        out[#out + 1] = { ox + line, oy + runStart, ox + line, oy + step, z, kind, familiarity }
+                    local isVertical = vertical == 1
+                    local before, after
+                    if isVertical then
+                        before = edgeHere(self, ox + line, oy + runStart - 1, z, true, runCode, minFamiliarity)
+                        after = edgeHere(self, ox + line, oy + step, z, true, runCode, minFamiliarity)
+                        out[#out + 1] = { ox + line, oy + runStart, ox + line, oy + step, z, kind, familiarity, before,
+                            after }
                     else
-                        out[#out + 1] = { ox + runStart, oy + line, ox + step, oy + line, z, kind, familiarity }
+                        before = edgeHere(self, ox + runStart - 1, oy + line, z, false, runCode, minFamiliarity)
+                        after = edgeHere(self, ox + step, oy + line, z, false, runCode, minFamiliarity)
+                        out[#out + 1] = { ox + runStart, oy + line, ox + step, oy + line, z, kind, familiarity, before,
+                            after }
                     end
                     runStart = nil
                 end
@@ -523,7 +534,8 @@ end
 local EMPTY = { edges = {}, objects = {}, routes = {}, roads = {} }
 
 ---What to draw for one chunk: merged edge lines, objects and path links, cached until the chunk changes.
----@return table { edges = { {x1, y1, x2, y2, z, kind, f} }, objects = { {x, y, z, kind, f} },
+---@return table { edges = { {x1, y1, x2, y2, z, kind, f, goesOnBefore, goesOnAfter} },
+---  objects = { {x, y, z, kind, f} },
 ---  routes = { {x1, y1, x2, y2, z, f} }, roads = { ... } }
 function MemoryMap:drawing(cx, cy, z, minFamiliarity)
     local id = chunkId(cx, cy, z)
@@ -539,7 +551,7 @@ function MemoryMap:drawing(cx, cy, z, minFamiliarity)
     if chunk ~= nil then
         result = { edges = {}, objects = {}, routes = {}, roads = {} }
         if chunk[MemoryMap.EDGES] ~= nil then
-            mergeEdges(chunk[MemoryMap.EDGES], cx, cy, z, minFamiliarity, result.edges)
+            mergeEdges(self, chunk[MemoryMap.EDGES], cx, cy, z, minFamiliarity, result.edges)
         end
         local objects = chunk[MemoryMap.OBJECTS]
         if objects ~= nil then

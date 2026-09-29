@@ -237,8 +237,8 @@ float searchCircle(in float rad, in vec2 coord, in float zoom) {
 
 //--- Total Blindness begin ---------------------------------------------------------------------------
 // Darkness for blind players (mod "Total Blindness", docs/design.md D7). This file is the vanilla 42.21 screen.frag
-// plus this block and one marked hook line in screenWorld(); tools/check_shaders.py compares the rest with the
-// installed game's file and warns when vanilla changes.
+// plus this block and a marked hook line in screenWorld() and in screenNightvision(), which night-vision goggles use;
+// tools/check_shaders.py compares the rest with the installed game's file and warns when vanilla changes.
 // A player's world is painted black when their SearchMode uniforms carry the mod's signature: overlay enabled with
 // desaturation 1 and darkness 1, a pair vanilla foraging never sets (Lua sets it: ScanShader.lua). Nothing of the
 // game's own picture is shown: what the blind player perceives is drawn by the mod's Lua over the black, per player.
@@ -279,6 +279,7 @@ vec3 screenWorld(in vec3 pixel, in vec3 noise) {
 }
 
 vec3 screenNightvision(in vec3 pixel, in vec3 noise) {
+	if (tbBlind()) { return vec3(0.0); } //--- Total Blindness hook
 	vec3 Diffuse = pixel;
 	float intensity = (0.299 * Diffuse.r) + (0.587 * Diffuse.g) + (0.114 * Diffuse.b);
 

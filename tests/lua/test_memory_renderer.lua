@@ -25,6 +25,8 @@ local EMPTY = {}
 function tests.remembered_structure_is_drawn_plainly_in_the_echo_language()
     local lines = draw({ edges = { { 0, 0, 3, 0, 0, "wall", 0.9 } }, objects = EMPTY }, 1.5, 1.5)
     T.eq(#lines, 4, "a wall: its outline, no stripes")
+    lines = draw({ edges = { { 0, 0, 3, 0, 0, "wall", 0.9, true, true } }, objects = EMPTY }, 1.5, 1.5)
+    T.eq(#lines, 2, "a wall that goes on at both ends (a chunk border): no posts")
     lines = draw({ edges = { { 0, 0, 2, 0, 0, "door", 0.9 } }, objects = EMPTY }, 1.5, 1.5)
     T.eq(#lines, 12, "two doors merged into one run: two doorways, no leaves")
     lines = draw({ edges = EMPTY, objects = { { 3, 3, 0, "seat:S", 0.9 } } })

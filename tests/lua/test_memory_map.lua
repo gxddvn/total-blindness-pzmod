@@ -133,6 +133,24 @@ function tests.a_straight_wall_becomes_one_line_and_kinds_split_it()
     T.eq(wall[2], 23, "on y 23")
 end
 
+function tests.a_wall_across_a_chunk_border_knows_it_goes_on()
+    local map = MemoryMap.new({})
+    for x = 6, 13 do -- chunk 0 holds x 0..9, chunk 1 holds x 10..19
+        map:observeEdge(x, 3, 0, false, "wall", 0.9)
+    end
+    map:observeEdge(15, 3, 0, false, "wall", 0.9) -- a lone wall further on
+    local left = map:drawing(0, 0, 0, 0.18).edges
+    T.eq(#left, 1, "one run in the first chunk")
+    T.eq(left[1][8], false, "nothing before it")
+    T.eq(left[1][9], true, "it goes on into the next chunk")
+    local right = map:drawing(1, 0, 0, 0.18).edges
+    table.sort(right, function(a, b) return a[1] < b[1] end)
+    T.eq(right[1][8], true, "the next chunk's part goes on from the first")
+    T.eq(right[1][9], false, "and ends at x 14")
+    T.eq(right[2][8], false, "the lone wall has nothing before it")
+    T.eq(right[2][9], false, "nor after it")
+end
+
 function tests.drawing_is_cached_until_the_chunk_changes()
     local map = MemoryMap.new({})
     map:observeEdge(3, 3, 0, true, "wall", 0.5)
@@ -170,9 +188,18 @@ function tests.forgetting_fades_everything_and_drops_what_is_left_faint()
 end
 
 function tests.furniture_is_remembered_by_kind_and_old_codes_keep_their_meaning()
-    T.eq(MemoryMap.OBJECT_KINDS[1], "object", "codes saved before spec v3 are unchanged")
-    T.eq(MemoryMap.OBJECT_KINDS[2], "tree", "tree")
-    T.eq(MemoryMap.OBJECT_KINDS[3], "stairs", "stairs")
+    -- Saved memories hold these codes: every one is pinned, so a kind can only ever be added at the end.
+    local codes = { "object", "tree", "stairs", "table", "seat", "couch", "bed", "counter", "tall", "shelf",
+        "appliance", "fixture", "crate", "seat:N", "seat:S", "seat:E", "seat:W", "couch:N", "couch:S", "couch:E",
+        "couch:W", "stairs:north:0", "stairs:north:1", "stairs:north:2", "stairs:west:0", "stairs:west:1",
+        "stairs:west:2" }
+    for code, kind in ipairs(codes) do
+        T.eq(MemoryMap.OBJECT_KINDS[code], kind, "object code " .. code)
+    end
+    local edges = { "wall", "door", "window", "fence" }
+    for code, kind in ipairs(edges) do
+        T.eq(MemoryMap.EDGE_KINDS[code], kind, "edge code " .. code)
+    end
     T.eq(MemoryMap.objectKindFor("object", "table", nil), "table", "a table")
     T.eq(MemoryMap.objectKindFor("object", "seat", "S"), "seat:S", "a seat and which way it faces")
     T.eq(MemoryMap.objectKindFor("object", "table", "S"), "table", "a table's facing does not matter")
@@ -184,6 +211,11 @@ function tests.furniture_is_remembered_by_kind_and_old_codes_keep_their_meaning(
     T.eq(parts.facing, "W", "facing west")
     T.eq(MemoryMap.objectParts("stairs:north:1").piece, 1, "the middle of a flight")
     T.eq(MemoryMap.objectParts("stairs").base, "stairs", "old stairs still draw")
+    T.eq(MemoryMap.objectParts("stairs").stairs, nil, "without a direction")
+    T.eq(MemoryMap.objectParts("stairs:west:0").stairs, "west", "a west flight")
+    T.eq(MemoryMap.objectParts("object").category, nil, "a plain block")
+    T.eq(MemoryMap.objectParts("seat").facing, nil, "a seat whose facing was unknown")
+    T.eq(MemoryMap.objectParts("appliance").category, "appliance", "an appliance")
     local map = MemoryMap.new({})
     map:observeObject(2, 2, 0, "object", 0.5)
     map:observeObject(2, 2, 0, "table", 0.2)

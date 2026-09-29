@@ -82,11 +82,18 @@ local RUNS = { [EchoShapes.WALL] = true, [EchoShapes.FENCE] = true }
 local frozen = true
 local drawingKind = nil -- the kind being drawn, to know which one failed
 
----A figure following its living character: drawn where the character is now, if it still lives.
-local function drawLive(s, a, detail)
+---A figure following its living character: drawn where the character is now, if it still lives, is still in the
+---world, and is no further from where the pulse found it than the pulse reached (the game reuses zombie objects, so
+---one far away may be another zombie by now).
+local function drawLive(s, a, detail, reach)
     local object = s.object
-    if object ~= nil and not object:isDead() then
-        EchoPainter.figureAt(s, a, detail, object:getX(), object:getY(), object:getZ())
+    if object == nil or object:isDead() or object:getCurrentSquare() == nil then
+        return
+    end
+    local x, y = object:getX(), object:getY()
+    local dx, dy = x - s.x, y - s.y
+    if dx * dx + dy * dy <= reach * reach then
+        EchoPainter.figureAt(s, a, detail, x, y, object:getZ())
     end
 end
 
@@ -123,7 +130,7 @@ local function drawSnapshot(snapshot, front, visibility, swept)
                 end
                 if shown then
                     if kind == EchoShapes.FIGURE and not frozen then
-                        drawLive(s, a, detail)
+                        drawLive(s, a, detail, radius)
                     else
                         EchoPainter.draw(s, a, detail)
                     end
@@ -135,6 +142,9 @@ local function drawSnapshot(snapshot, front, visibility, swept)
     drawingKind = nil
     return count
 end
+
+-- Exposed for unit tests only.
+EcholocationRenderer._drawSnapshot = drawSnapshot
 
 ---The new pulse's front: a dashed ring and a fainter one just behind it, gone before the front stops.
 local function drawFront(view, snapshot)
@@ -213,9 +223,15 @@ function EcholocationRenderer.render()
         return
     end
     local mode = LinePainter.modeName()
-    if LinePainter.drawFailed() and LinePainter.fallBack() then
-        Log.warn("echolocation lines with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
-            .. LinePainter.modeName())
+    if LinePainter.drawFailed() then
+        if LinePainter.fallBack() then
+            Log.warn("echolocation lines with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
+                .. LinePainter.modeName())
+        else
+            failed = true
+            Log.error("echolocation lines failed with every way of drawing them; the echo is switched off: "
+                .. tostring(err))
+        end
     elseif drawingKind ~= nil then
         failedKinds[drawingKind] = true
         Log.error("echolocation " .. drawingKind .. " shapes failed and are no longer drawn: " .. tostring(err))

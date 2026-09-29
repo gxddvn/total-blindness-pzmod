@@ -18,12 +18,18 @@ function tests.furniture_categories_come_from_the_tile_names()
     T.eq(EchoShapes.boxShape(nil).height, 0.5, "an unknown object is a plain block")
 end
 
-function tests.animal_heights_follow_the_type_and_age()
+function tests.animal_heights_follow_the_games_types()
     T.eq(EchoShapes.animalHeight("cow"), 0.75, "cow")
-    T.eq(EchoShapes.animalHeight("piglet"), 0.25, "piglet before pig")
-    T.eq(EchoShapes.animalHeight("chicken"), 0.22, "chicken before chick")
-    T.near(EchoShapes.animalHeight("cow", true), 0.45, 1e-9, "a calf-sized young")
+    T.eq(EchoShapes.animalHeight("cowcalf"), 0.5, "a calf has its own type")
+    T.eq(EchoShapes.animalHeight("cowcalfangus"), 0.5, "a breed of calf, not of cow")
+    T.eq(EchoShapes.animalHeight("rabdoe"), 0.18, "a rabbit doe is not a deer")
+    T.eq(EchoShapes.animalHeight("rabbuck"), 0.18, "nor a rabbit buck")
+    T.eq(EchoShapes.animalHeight("doewhitetailed"), 0.65, "a deer doe")
+    T.eq(EchoShapes.animalHeight("turkeyhen"), 0.28, "a turkey hen is not a chicken")
+    T.eq(EchoShapes.animalHeight("henleghorn"), 0.22, "a chicken hen")
+    T.eq(EchoShapes.animalHeight("mousefemale"), 0.06, "a mouse")
     T.eq(EchoShapes.animalHeight(nil), 0.4, "unknown type")
+    T.near(EchoShapes.animalHeight("wolf", true), 0.24, 1e-9, "an unknown young one is smaller")
 end
 
 local function edge(kind, x1, y1, x2, y2, dist, open)

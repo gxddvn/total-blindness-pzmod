@@ -1,7 +1,7 @@
----Screen lines for the mod's overlays (echolocation, sounds, spatial memory), drawn in OnPreUIDraw. A frame's lines
----share one budget, so a crowded scene cannot stall the game. OnPreUIDraw draws on the whole screen, so each player's
----lines are clipped to their own viewport (clipTo): in split-screen nothing of one player's perception reaches
----another's view, and lines off screen cost nothing.
+---Screen lines for the mod's overlays (echolocation, sounds, spatial memory), drawn in OnPreUIDraw. Each overlay
+---starts a budget for each player it draws (begin), so a crowded scene cannot stall the game. OnPreUIDraw draws on the
+---whole screen, so each player's lines are clipped to their own viewport (clipTo): in split-screen nothing of one
+---player's perception reaches another's view, and lines off screen cost nothing.
 ---SpriteRenderer's line calls have no vanilla Lua caller; their signatures come from the bytecode (docs/game-api.md
 ---§8). renderlinef takes float coordinates and a half-width at each end; renderline rounds coordinates down to whole
 ---pixels; renderPoly draws the quad itself. If one throws, the next is used: callers run their frame in pcall and

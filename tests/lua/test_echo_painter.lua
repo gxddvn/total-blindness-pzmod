@@ -138,6 +138,22 @@ function tests.furniture_takes_its_kinds_shape_and_a_seat_has_its_back_away_from
     T.eq(#lines, 12, "an unknown object is a plain block: every edge")
 end
 
+function tests.a_tree_is_a_trunk_under_canopy_rings_near_or_far()
+    local tree = { kind = EchoShapes.TREE, x = 2, y = 2, z = 0, dist = 1 }
+    local lines = start()
+    EchoPainter.draw(tree, 1, 5)
+    T.eq(#lines, 28, "near: two trunk lines and rings of 12, 8 and 6 segments")
+    local top = math.huge
+    for _, l in ipairs(lines) do
+        top = math.min(top, l[2], l[4])
+    end
+    local _, canopyY = Projection.toScreen(PROJ, 2.5, 2.5, 1.4)
+    T.truthy(top < canopyY, "the canopy stands above the trunk")
+    lines = start()
+    EchoPainter.draw(tree, 1, 1)
+    T.eq(#lines, 14, "far: the outer ring only")
+end
+
 function tests.stairs_rise_up_the_flight()
     local flight = { kind = EchoShapes.STAIRS, x = 5, y = 5, z = 0, dist = 1, stairs = "north", piece = 0 }
     local lines = start()

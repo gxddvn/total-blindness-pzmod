@@ -210,8 +210,8 @@ function GeometryScanner.furnitureOfObject(object)
     return category, props:get("Facing")
 end
 
----The furniture category of anything on a blocked square, from its tile properties (ObjectKinds), and which way it
----faces (N, S, E, W or nil), or nil. Items lying on the floor (IsoWorldInventoryObject) are small and never count
+---The furniture category of anything on a square, from its tile properties (ObjectKinds), and which way it faces
+---(N, S, E, W or nil), or nil. Items lying on the floor (IsoWorldInventoryObject) are small and never count
 ---(spec v3). CustomName names most furniture, so the other properties are read only when it tells nothing. 42.21's
 ---PropertyContainer reads a property with get(name), nil when the tile lacks it; it has no Val (docs/game-api.md §8).
 local function furnitureOf(square)
@@ -230,14 +230,15 @@ local function furnitureOf(square)
 end
 
 ---Which part of a flight a stair square is: 0 bottom, 1 middle, 2 top. Stairs climb towards north or west (the
----top is the last square that way), so the part is how many stair squares lie beyond it, counted down from 2.
+---top is the last square that way), so the part is how many squares of the same flight lie beyond it, counted down
+---from 2. A flight running the other way next to it does not count.
 local function stairPiece(square, north)
     local cell = getCell()
     local x, y, z = square:getX(), square:getY(), square:getZ()
     local beyond = 0
     for step = 1, 2 do
         local further = cell:getGridSquare(north and x or x - step, north and y - step or y, z)
-        if further == nil or not further:HasStairs() then
+        if further == nil or not (north and further:HasStairsNorth() or not north and further:HasStairsWest()) then
             break
         end
         beyond = beyond + 1
@@ -259,16 +260,18 @@ local function classifyObject(square)
         local north = square:HasStairsNorth()
         return GeometryScanner.STAIRS, { stairs = north and "north" or "west", piece = stairPiece(square, north) }
     end
-    if square:isSolid() or square:isSolidTrans() then
-        if not kindsFailed then
-            local ok, category, facing = pcall(furnitureOf, square)
-            if not ok then
-                kindsFailed = true
-                Log.warn("reading furniture kinds failed; objects are plain blocks from now on: " .. tostring(category))
-            elseif category ~= nil then
-                return GeometryScanner.OBJECT, { category = category, facing = facing }
-            end
+    -- Furniture is read on every square, not only blocking ones: many chairs, benches, toilets, sinks, bins and
+    -- shelves do not block (their tiles lack solidtrans, media/newtiledefinitions.tiles.txt).
+    if not kindsFailed then
+        local ok, category, facing = pcall(furnitureOf, square)
+        if not ok then
+            kindsFailed = true
+            Log.warn("reading furniture kinds failed; objects are plain blocks from now on: " .. tostring(category))
+        elseif category ~= nil then
+            return GeometryScanner.OBJECT, { category = category, facing = facing }
         end
+    end
+    if square:isSolid() or square:isSolidTrans() then
         return GeometryScanner.OBJECT
     end
     return nil

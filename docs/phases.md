@@ -56,7 +56,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V18 | Spec v3 picture: abstract shapes drawn per player over a black world; no circular reveal, no tile snapshot | IN PROGRESS |
 | V19 | Recognized sounds in the same language: characters as skeletal silhouettes, objects as shapes, vehicles as wireframes | IN PROGRESS |
 | V20 | Memory in the same visual language, furniture remembered by kind | IN PROGRESS |
-| V21 | Spec v3 cleanup: docs, tests, final test plan, review | TODO |
+| V21 | Spec v3 cleanup: docs, tests, final test plan, review | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -629,3 +629,30 @@ around the player and also darkens the character. See design D4.
   pulse. Characters and open door leaves are never remembered. Its line budget grew from 900 to 1500, since a wall is
   now four lines instead of one.
 - Routes and roads keep their dotted and warm lines.
+
+**V21 cleanup and review (2026-09-29, spec v3), awaiting the final test:**
+- Docs describe the spec v3 picture:
+  - architecture: modules, data flow, screen stack;
+  - [game-api.md](game-api.md): line calls, doors, windows, barricades, tile properties;
+  - the final test [TF](testing.md#tf-full-test-spec-v2): steps 1, 5, 6, 8 and 11–13 rewritten, plus split-screen
+    isolation;
+  - troubleshooting: no fallback picture, and the new log lines;
+  - the README, the Workshop page and its preview.
+- An independent review of V17–V20 found no crash-class errors. Fixed after it:
+  - **Night-vision goggles** take `screen.frag`'s other path and would have shown a blind player the whole world in
+    green. The black hook is in both paths now.
+  - **Furniture** was read only on blocking squares, but many tiles don't block (their tiles lack `solidtrans`):
+    about a third of chairs, half the benches, most toilets, sinks and bins, and some shelves. It is read on every
+    square the wave reaches now.
+  - **Animal sizes** matched words inside the game's types, so a rabbit doe (`rabdoe`) came out deer-sized. Sizes now
+    come from the game's own types, by the longest prefix, which also covers breeds such as `cowangus`.
+  - **Memory walls** got a post at every chunk border and familiarity step. A run now knows when the wall goes on.
+  - **Memory codes** are one explicit list, and a test pins every code.
+  - **Smaller fixes:**
+    - stair parts count only squares of the same flight;
+    - a figure following its character drops a zombie object the game may have reused;
+    - a sound whose capture fails switches off only its own category;
+    - once no way of drawing lines is left, the echo switches off once instead of blaming each shape kind in turn;
+    - circles use precomputed tables.
+- Lua tests: 110, up from 82 before V17. They cover the painter, line clipping, the renderer's reveal and sweep,
+  memory drawing, shapes and memory codes.

@@ -79,14 +79,27 @@ local function seg(x1, y1, z1, x2, y2, z2)
     LinePainter.line(ax, ay, bx, by)
 end
 
+-- Unit circles by segment count, computed once: circles are drawn every frame, trigonometry need not be.
+local unitCircles = {}
+
+---@return table cos, table sin for i = 0..segments
+local function unitCircle(segments)
+    local circle = unitCircles[segments]
+    if circle == nil then
+        circle = { {}, {} }
+        for i = 0, segments do
+            circle[1][i], circle[2][i] = math.cos(i / segments * TWO_PI), math.sin(i / segments * TWO_PI)
+        end
+        unitCircles[segments] = circle
+    end
+    return circle[1], circle[2]
+end
+
 ---A circle of `segments` lines in the floor plane.
 local function circle(cx, cy, z, radius, segments)
-    local px, py = cx + radius, cy
+    local cos, sin = unitCircle(segments)
     for i = 1, segments do
-        local angle = i / segments * TWO_PI
-        local x, y = cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
-        seg(px, py, z, x, y, z)
-        px, py = x, y
+        seg(cx + cos[i - 1] * radius, cy + sin[i - 1] * radius, z, cx + cos[i] * radius, cy + sin[i] * radius, z)
     end
 end
 
@@ -115,7 +128,8 @@ end
 local WHOLE = { 0, 1 }
 
 ---A wall run, only its parts `parts` (t0, t1, ... along it; EchoShapes.visibleParts). Posts stand only at its real
----ends, so a wall the front is still passing grows without a post at the front.
+---ends, so a wall the front is still passing grows without a post at the front, and none where the wall goes on
+---beyond the run (s.openStart, s.openEnd: memory splits walls at its chunk borders).
 local function wall(s, a, detail, parts)
     parts = parts or WHOLE
     local top = s.cut and CUT_TOP or WALL_TOP
@@ -123,8 +137,8 @@ local function wall(s, a, detail, parts)
     local dx, dy = s.x2 - s.x1, s.y2 - s.y1
     for i = 1, #parts - 1, 2 do
         local t0, t1 = parts[i], parts[i + 1]
-        plane(s.x1 + dx * t0, s.y1 + dy * t0, s.x1 + dx * t1, s.y1 + dy * t1, s.z, 0, top, a, stripes, t0 <= 0,
-            t1 >= 1)
+        plane(s.x1 + dx * t0, s.y1 + dy * t0, s.x1 + dx * t1, s.y1 + dy * t1, s.z, 0, top, a, stripes,
+            t0 <= 0 and not s.openStart, t1 >= 1 and not s.openEnd)
     end
 end
 
@@ -442,12 +456,9 @@ end
 
 local function head(u, v, radius, segments)
     local cx, cy, r = footX + u * unit * facing, footY - v * unit, radius * unit
-    local px, py = cx + r, cy
+    local cos, sin = unitCircle(segments)
     for i = 1, segments do
-        local angle = i / segments * TWO_PI
-        local x, y = cx + math.cos(angle) * r, cy + math.sin(angle) * r * 1.08
-        LinePainter.line(px, py, x, y)
-        px, py = x, y
+        LinePainter.line(cx + cos[i - 1] * r, cy + sin[i - 1] * r * 1.08, cx + cos[i] * r, cy + sin[i] * r * 1.08)
     end
 end
 
@@ -547,17 +558,13 @@ function EchoPainter.draw(s, a, detail, parts)
 end
 
 local RING_SEGMENTS = 72
-local RING_COS, RING_SIN = {}, {}
-for i = 0, RING_SEGMENTS do
-    RING_COS[i], RING_SIN[i] = math.cos(i / RING_SEGMENTS * TWO_PI), math.sin(i / RING_SEGMENTS * TWO_PI)
-end
 
 ---The pulse front: a dashed circle in the floor plane of level z around (cx, cy).
 function EchoPainter.front(cx, cy, z, radius, a)
+    local cos, sin = unitCircle(RING_SEGMENTS)
     pen(a, THIN)
     for i = 0, RING_SEGMENTS - 1, 2 do
-        seg(cx + RING_COS[i] * radius, cy + RING_SIN[i] * radius, z,
-            cx + RING_COS[i + 1] * radius, cy + RING_SIN[i + 1] * radius, z)
+        seg(cx + cos[i] * radius, cy + sin[i] * radius, z, cx + cos[i + 1] * radius, cy + sin[i + 1] * radius, z)
     end
 end
 

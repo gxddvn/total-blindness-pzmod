@@ -43,30 +43,47 @@ local EDGE_KINDS = { door = EchoShapes.DOOR, window = EchoShapes.WINDOW }
 local SQUARE_KINDS = { object = EchoShapes.BOX, tree = EchoShapes.TREE, stairs = EchoShapes.STAIRS }
 local CHARACTER_KINDS = { zombie = true, animal = true, person = true }
 
--- Animal heights (floor levels) by words in the game's animal type, the more specific first.
+-- Animal heights (floor levels) by the game's animal types (IsoAnimal:getAnimalType; AnimalDefinitions in
+-- shared/Definitions/animal/). Breeds extend a type ("cowangus", "henleghorn"), so the longest matching start wins:
+-- "rabdoe" is a rabbit, not a deer, and "turkeyhen" a turkey. Young animals have their own types.
 local ANIMAL_HEIGHTS = {
-    { "piglet", 0.25 }, { "calf", 0.5 }, { "lamb", 0.3 }, { "fawn", 0.4 }, { "chicken", 0.22 }, { "chick", 0.12 },
-    { "cow", 0.75 }, { "bull", 0.8 }, { "deer", 0.7 }, { "doe", 0.65 }, { "buck", 0.75 }, { "horse", 0.85 },
-    { "pig", 0.45 }, { "sow", 0.45 }, { "boar", 0.5 }, { "sheep", 0.45 }, { "ewe", 0.45 }, { "ram", 0.5 },
-    { "goat", 0.45 }, { "turkey", 0.3 }, { "hen", 0.22 }, { "cock", 0.25 }, { "rooster", 0.25 }, { "duck", 0.2 },
-    { "rabbit", 0.18 }, { "rat", 0.1 }, { "mouse", 0.08 },
+    bull = 0.8, cow = 0.75, cowcalf = 0.5,
+    buck = 0.75, doe = 0.65, fawn = 0.4,
+    boar = 0.5, sow = 0.45, piglet = 0.25,
+    ram = 0.5, ewe = 0.45, lamb = 0.3,
+    gobblers = 0.32, turkeyhen = 0.28, turkeypoult = 0.15,
+    cockerel = 0.25, hen = 0.22, chick = 0.12,
+    rabbuck = 0.18, rabdoe = 0.18, rabkitten = 0.1,
+    raccoonboar = 0.25, raccoonsow = 0.25, raccoonkit = 0.15,
+    rat = 0.08, ratfemale = 0.08, ratbaby = 0.05,
+    mouse = 0.06, mousefemale = 0.06, mousepups = 0.04,
 }
+local ANIMAL_TYPES = {} -- the types above, longest first
+for name in pairs(ANIMAL_HEIGHTS) do
+    ANIMAL_TYPES[#ANIMAL_TYPES + 1] = name
+end
+table.sort(ANIMAL_TYPES, function(a, b)
+    if #a ~= #b then
+        return #a > #b
+    end
+    return a < b
+end)
 local ANIMAL_DEFAULT = 0.4
 local BABY_SCALE = 0.6
 
----Pure: an animal's silhouette height from its type (IsoAnimal:getAnimalType), smaller when young.
+---Pure: an animal's silhouette height from its type (IsoAnimal:getAnimalType). An unknown type gets a middling size,
+---smaller when the animal is young.
 function EchoShapes.animalHeight(animalType, baby)
-    local height = ANIMAL_DEFAULT
     if type(animalType) == "string" then
         local lower = string.lower(animalType)
-        for i = 1, #ANIMAL_HEIGHTS do
-            if string.find(lower, ANIMAL_HEIGHTS[i][1], 1, true) then
-                height = ANIMAL_HEIGHTS[i][2]
-                break
+        for i = 1, #ANIMAL_TYPES do
+            local name = ANIMAL_TYPES[i]
+            if string.sub(lower, 1, #name) == name then
+                return ANIMAL_HEIGHTS[name]
             end
         end
     end
-    return baby and height * BABY_SCALE or height
+    return baby and ANIMAL_DEFAULT * BABY_SCALE or ANIMAL_DEFAULT
 end
 
 ---Pure: whether a plane on the line x = line (vertical) or y = line lies on the camera's side of (ox, oy). The

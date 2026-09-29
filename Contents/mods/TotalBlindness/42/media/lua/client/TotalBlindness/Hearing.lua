@@ -132,20 +132,20 @@ local function captureReveal(category, source, player)
         facing = facing }
 end
 
-local revealFailed = false
+local revealFailed = {} -- category -> true once capturing it failed; those sounds are shown as partly recognized
 
 ---Adds a heard sound for the player. A recognized one is shown where its source really is; the others are
 ---placed with an error that grows as confidence drops.
 local function addSound(player, x, y, z, intensity, confidence, category, source, now)
     local settings = Config.hearing
     local reveal
-    if not revealFailed and category ~= nil and source ~= nil and confidence >= settings.recognizeFrom then
+    if category ~= nil and not revealFailed[category] and source ~= nil and confidence >= settings.recognizeFrom then
         local ok, result = pcall(captureReveal, category, source, player)
         if ok then
             reveal = result
         else
-            revealFailed = true
-            Log.error("capturing recognized sounds failed and is switched off: " .. tostring(result))
+            revealFailed[category] = true
+            Log.error("capturing recognized " .. category .. " sounds failed and is switched off: " .. tostring(result))
         end
     end
     local recognition = SoundClassifier.recognition(category, confidence, settings.recognizeFrom, reveal ~= nil)

@@ -1,6 +1,6 @@
----Draws what a blind character remembers around them (SpatialMemory; spec v2 §33–38, spec v3), all the time, over the
----darkness in OnPreUIDraw, in echolocation's own language (EchoPainter) but plainly: outlines only, no stripes and no
----door leaves, dim and cool-coloured, their strength following familiarity, and nothing below Config.memory.showFrom.
+---Draws what a blind character remembers around them (SpatialMemory; spec v2 §33–38, spec v3), all the time, over
+---the darkness in OnPreUIDraw, in echolocation's own language (EchoPainter) but plainly: outlines only, no stripes and
+---no door leaves, dim and cool-coloured, their strength following familiarity, nothing below Config.memory.showFrom.
 ---Memory must never look like a live scan (§36–37):
 ---  * walls and fences as planes and posts, doors as doorways, windows as frames with a cross; those on the camera's
 ---    side of the player cut down low, as in a pulse;
@@ -52,7 +52,7 @@ local function drawEdges(edges, px, py)
         if kind ~= nil then
             local x1, y1, x2, y2 = e[1], e[2], e[3], e[4]
             local vertical = x1 == x2
-            shape.kind, shape.z, shape.open = kind, e[5], nil
+            shape.kind, shape.z, shape.open, shape.openStart, shape.openEnd = kind, e[5], nil, e[8], e[9]
             shape.cut = EchoShapes.facesCamera(vertical, vertical and x1 or y1, px, py)
             local a = strength(e[7])
             if ONE_PER_SQUARE[e[6]] then
