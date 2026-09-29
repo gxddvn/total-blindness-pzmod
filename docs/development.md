@@ -78,6 +78,15 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
   `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
 - Passing all of this proves nothing about in-game behaviour.
 
+## CI on GitHub
+
+`.github/workflows/checks.yml` runs on every push and pull request (master spec §33; nothing local depends on it):
+it builds the Lua toolchain image, then runs `validate.py`, the Python and Lua tests and `package.py --zip`, and
+keeps `TotalBlindness.zip` as the run's artifact for 14 days (Actions → the run → Artifacts), handy for a tester
+without the repository. Two checks need the installed game and skip there: the shader compile (`check_shaders.py`;
+its `#include`s are the game's own files) and the generated-items comparison. Run those on the Mac after every game
+update.
+
 ## Translations
 
 The mod ships English (`Translate/EN/`) and Ukrainian (`Translate/UA/`). English is the reference: every other

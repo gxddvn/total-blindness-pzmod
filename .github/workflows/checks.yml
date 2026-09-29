@@ -1,0 +1,41 @@
+# The mod's static checks on every push and pull request (master spec §33: optional; local development never
+# depends on it). The same commands run on the Mac (docs/development.md). Checks that need the installed game skip
+# here: the shader compile (its includes are the game's own files) and the generated-items comparison.
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lua 5.1 toolchain image
+        run: docker build -t total-blindness-lua:latest tools/lua
+
+      - name: Validate
+        run: python3 tools/validate.py
+
+      - name: Python and Lua tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Package
+        run: python3 tools/package.py --no-validate --zip
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: TotalBlindness
+          path: build/TotalBlindness.zip
+          retention-days: 14

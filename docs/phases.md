@@ -50,6 +50,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V12 | Ukrainian translation of every text, generated book and audiobook names included | IN PROGRESS |
 | V13 | The serum's own inventory icon | IN PROGRESS |
 | V14 | Gamepad echolocation: click and automatic mode on the D-pad right wheel, automatic mode per local player | IN PROGRESS |
+| V15 | CI on GitHub: validator, Python and Lua tests, packaging on every push, the zip as an artifact (master spec §33) | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -542,3 +543,12 @@ around the player and also darkens the character. See design D4.
   server minimum and its notice work per player too (`EcholocationController.autoState`).
 - The click goes through `EcholocationController.manualPulse`, shared with the key: blind, alive, not paused, and
   the same cooldown.
+
+**V15 CI on GitHub (2026-09-29, the owner's choice), awaiting its first run on the owner's push:**
+- `.github/workflows/checks.yml`: on every push and pull request, Ubuntu builds the Lua toolchain image
+  (`tools/lua/Dockerfile`), runs `tools/validate.py` (real `luac5.1`), the whole test suite (Python, and the Lua
+  suites in Docker) and `tools/package.py --zip`, and keeps `TotalBlindness.zip` as an artifact for 14 days.
+- It needs nothing the repository does not have: the checks that read the installed game (shader includes, the
+  generated items) skip there, as they are written to. Read-only permissions; a newer push cancels an older run.
+- Master spec §33 lists "repository structure, Lua syntax, required metadata, packaging, documentation consistency":
+  the validator covers the first three and the phase table, the package step the fourth.
