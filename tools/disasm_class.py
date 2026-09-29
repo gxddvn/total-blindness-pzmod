@@ -3,8 +3,9 @@
 
 The game ships no Java sources and its runtime has no javap. This reads a class straight from
 projectzomboid.jar and prints each method's instructions with their constant-pool references resolved
-(field, method and class names, strings, numbers). That is enough to answer "what does the engine do
-with this value" questions; docs/game-api.md tags the answers `[bytecode]`.
+(field, method and class names, strings, numbers). A string concatenation shows its template, with {} for
+each argument, e.g. `"media/textures/{}"`. That is enough to answer "what does the engine do with this
+value" questions; docs/game-api.md tags the answers `[bytecode]`.
 
 Usage:
     python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update getShaderRadius
@@ -114,6 +115,7 @@ class ClassFile:
         self.pos += 2 + 2 * self._u2()  # interfaces
         self._read_members()  # fields
         self.methods = self._read_members()
+        self.bootstrap_args = self._read_bootstrap_args()
 
     def _u2(self):
         value = struct.unpack(">H", self.data[self.pos:self.pos + 2])[0]
@@ -146,7 +148,7 @@ class ClassFile:
                 self.pos += 8
                 index += 1
             elif tag in (7, 8, 16, 19, 20):  # Class, String, MethodType, Module, Package
-                pool[index] = ("name", self._u2())
+                pool[index] = ("name", self._u2(), tag)
             elif tag in (9, 10, 11, 12, 17, 18):  # member refs, NameAndType, (Invoke)Dynamic
                 pool[index] = ("pair", tag, self._u2(), self._u2())
             elif tag == 15:  # MethodHandle
@@ -172,6 +174,31 @@ class ClassFile:
             members.append((name, descriptor, code))
         return members
 
+    def _read_bootstrap_args(self):
+        """Constant-pool indices of each bootstrap method's static arguments (class attribute BootstrapMethods)."""
+        methods = []
+        for _ in range(self._u2()):
+            attribute, length = self.text(self._u2()), self._u4()
+            end = self.pos + length
+            if attribute == "BootstrapMethods":
+                for _ in range(self._u2()):
+                    self.pos += 2  # the bootstrap method handle
+                    methods.append([self._u2() for _ in range(self._u2())])
+            self.pos = end
+        return methods
+
+    def concat_recipe(self, bootstrap_index):
+        """The recipe of a string concatenation (javac's makeConcatWithConstants), with {} for each argument.
+
+        Without it, `"media/textures/" + name` shows up as a bare invokedynamic and the literal is lost.
+        """
+        args = self.bootstrap_args[bootstrap_index] if bootstrap_index < len(self.bootstrap_args) else []
+        entry = self.pool[args[0]] if args and 0 < args[0] < len(self.pool) else None
+        if entry is None or entry[0] != "name" or entry[2] != 8:  # the first argument must be a String
+            return None
+        recipe = self.text(args[0]).replace("\x01", "{}").replace("\x02", "{const}")
+        return recipe.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+
     def text(self, index):
         """A constant-pool entry as readable text."""
         entry = self.pool[index] if 0 < index < len(self.pool) else None
@@ -189,7 +216,9 @@ class ClassFile:
             if tag == 12:
                 return self.text(first) + ":" + self.text(second)
             if tag in (17, 18):
-                return "dynamic " + self.text(second)
+                recipe = self.concat_recipe(first) if tag == 18 else None
+                suffix = f' "{recipe}"' if recipe is not None else ""
+                return "dynamic " + self.text(second) + suffix
             return self.text(first) + "." + self.text(second)
         return "?"
 

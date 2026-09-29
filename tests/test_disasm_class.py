@@ -48,6 +48,36 @@ def tiny_class():
             + struct.pack(">H", 0))
 
 
+def concat_class():
+    """class T { static String f(String s) { return "media/textures/" + s; } } as javac 9+ compiles it."""
+    pool = [
+        utf8("T"),                                           # 1
+        b"\x07" + struct.pack(">H", 1),                      # 2 Class T
+        utf8("java/lang/Object"),                            # 3
+        b"\x07" + struct.pack(">H", 3),                      # 4 Class Object
+        utf8("f"),                                           # 5
+        utf8("(Ljava/lang/String;)Ljava/lang/String;"),      # 6
+        utf8("Code"),                                        # 7
+        utf8("media/textures/\x01"),                         # 8 the recipe; \x01 marks an argument
+        b"\x08" + struct.pack(">H", 8),                      # 9 String #8
+        utf8("makeConcatWithConstants"),                     # 10
+        b"\x0c" + struct.pack(">HH", 10, 6),                 # 11 NameAndType
+        b"\x12" + struct.pack(">HH", 0, 11),                 # 12 InvokeDynamic, bootstrap method 0
+        utf8("BootstrapMethods"),                            # 13
+        b"\x0f\x06" + struct.pack(">H", 1),                  # 14 MethodHandle (not decoded)
+    ]
+    code = bytes([0x2a, 0xba]) + struct.pack(">H", 12) + bytes([0, 0, 0xb0])  # aload_0; invokedynamic; areturn
+    attribute = struct.pack(">HHI", 1, 1, len(code)) + code + struct.pack(">HH", 0, 0)
+    method = struct.pack(">HHHH", 0x0009, 5, 6, 1) + struct.pack(">HI", 7, len(attribute)) + attribute
+    bootstrap = struct.pack(">HHHH", 1, 14, 1, 9)  # one method: handle #14, one argument: String #9
+    return (b"\xca\xfe\xba\xbe" + struct.pack(">HH", 0, 52)
+            + struct.pack(">H", len(pool) + 1) + b"".join(pool)
+            + struct.pack(">HHH", 0x0021, 2, 4)
+            + struct.pack(">HH", 0, 0)
+            + struct.pack(">H", 1) + method
+            + struct.pack(">H", 1) + struct.pack(">HI", 13, len(bootstrap)) + bootstrap)
+
+
 class DisasmTests(unittest.TestCase):
     def test_methods_and_constants_are_resolved(self):
         classfile = disasm_class.ClassFile(tiny_class())
@@ -64,6 +94,12 @@ class DisasmTests(unittest.TestCase):
         self.assertEqual(g_lines[1], "    3 ifeq 7", "branch offsets are absolute")
         self.assertEqual(g_lines[2], "    6 iconst_1")
 
+    def test_string_concatenation_shows_its_literal(self):
+        classfile = disasm_class.ClassFile(concat_class())
+        lines = disasm_class.disassemble(classfile, classfile.methods[0][2])
+        self.assertEqual(lines[1], '    1 invokedynamic dynamic makeConcatWithConstants:'
+                                   '(Ljava/lang/String;)Ljava/lang/String; "media/textures/{}"')
+
     def test_rejects_other_files(self):
         with self.assertRaises(ValueError):
             disasm_class.ClassFile(b"PK\x03\x04 not a class")
@@ -73,6 +109,13 @@ class DisasmTests(unittest.TestCase):
         classfile = disasm_class.ClassFile(disasm_class.read_class(disasm_class.DEFAULT_JAR, "zombie/iso/SearchMode"))
         names = {name for name, _, _ in classfile.methods}
         self.assertIn("setOverrideSearchManager", names)
+
+    @unittest.skipUnless(os.path.exists(disasm_class.DEFAULT_JAR), "game not installed")
+    def test_reads_concatenation_recipes_in_the_installed_game(self):
+        classfile = disasm_class.ClassFile(disasm_class.read_class(disasm_class.DEFAULT_JAR,
+                                                                   "zombie/core/textures/Texture"))
+        code = next(code for name, _, code in classfile.methods if name == "trygetTexture")
+        self.assertIn('"media/textures/{}"', "\n".join(disasm_class.disassemble(classfile, code)))
 
 
 if __name__ == "__main__":

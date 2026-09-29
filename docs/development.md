@@ -72,7 +72,7 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
   file outside the mod's marked block, so a game update that changes `screen.frag` is noticed. Run it after
   every game update.
 - **`disasm_class.py`** prints the bytecode of methods in the installed `projectzomboid.jar`, with field,
-  method and class names resolved. The game ships no Java sources and its runtime has no `javap`. Use it
+  method and class names resolved, and string concatenations shown as templates (`"media/textures/{}"`). The game ships no Java sources and its runtime has no `javap`. Use it
   when vanilla Lua does not show what the engine does with a value, e.g. which uniform a SearchMode value
   becomes, or in which order events fire. Answers go into `game-api.md` tagged `[bytecode]`. Nested classes:
   `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
