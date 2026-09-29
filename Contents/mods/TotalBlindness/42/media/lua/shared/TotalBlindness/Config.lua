@@ -11,7 +11,7 @@ local Config = {
 
     ---The player's own character drawn over the darkness (client/TotalBlindness/PlayerAvatar.lua).
     ---Sizes are relative to the on-screen height of one floor level, so they follow the game zoom.
-    ---In -debug mode they can be tuned live (Shift + [ ] ; ' , .) and read back from console.txt.
+    ---In -debug mode they can be tuned live (Shift + 9 0 ; ' , .) and read back from console.txt.
     avatar = {
         panelLevels = 1.0,  -- panel height, in floor-level heights
         panelAspect = 0.75, -- panel width / height
