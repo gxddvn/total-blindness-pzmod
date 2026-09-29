@@ -547,6 +547,11 @@ unless tagged otherwise.
   - Ranges (`getMin`..`getMax`): radius 0..50 tiles, gradient 0..20, blur, desaturation and darkness 0..1.
     `setEnabled(true)` starts a fade-in flag, which override leaves untouched; the shader's "enabled" is
     `enabled or fading in or fading out`.
+- **Tile properties** `[bytecode]` (`PropertyContainer`, 42.21): `sprite:getProperties()` reads a property with
+  `get(name)`, nil when the tile lacks it, and tests one with `has(name)`. There is **no `Val`** (no vanilla use;
+  vanilla reads e.g. `props:get("Facing")`, `shared/Moveables/ISMoveableSpriteProps.lua:132`). Furniture is named
+  by `CustomName` (Chair, Table, Desk, Counter, Couch, Bed, Shelves…), `GroupName` and `container`; `Facing` is
+  N, S, E or W (`media/newtiledefinitions.tiles.txt`). `[install]`
 - **Tile redraw**: `IsoSprite:RenderGhostTileColor(x, y, z, r, g, b, a)` `[install]` has 40 uses, in build
   cursors. Calling it from `OnPreUIDraw` is unverified.
 - **Character alpha per player** `[bytecode]`: `IsoObject:setAlpha(playerIndex, a)` and

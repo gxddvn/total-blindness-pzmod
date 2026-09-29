@@ -4,6 +4,7 @@
 ---becomes a shape. With options, furniture, trees, stairs, vehicles and characters (zombies, animals, other
 ---people) on reached squares do too.
 ---The game is reached through a grid adapter (GeometryScanner.gameGrid), so tests can pass a fake one.
+local Log = require("TotalBlindness/Log")
 local ObjectKinds = require("TotalBlindness/ObjectKinds")
 
 local GeometryScanner = {}
@@ -193,7 +194,8 @@ end
 
 ---The furniture category of anything on a blocked square, from its tile properties (ObjectKinds), or nil. Items
 ---lying on the floor (IsoWorldInventoryObject) are small and never count (spec v3). CustomName names most
----furniture, so the other properties are read only when it tells nothing.
+---furniture, so the other properties are read only when it tells nothing. 42.21's PropertyContainer reads a
+---property with get(name), nil when the tile lacks it; it has no Val (docs/game-api.md §8).
 local function furnitureCategory(square)
     local objects = square:getObjects()
     local floor = square:getFloor()
@@ -203,8 +205,8 @@ local function furnitureCategory(square)
             local sprite = object:getSprite()
             local props = sprite and sprite:getProperties()
             if props ~= nil then
-                local category = ObjectKinds.categoryOf(props:Val("CustomName"))
-                    or ObjectKinds.categoryOf(nil, props:Val("GroupName"), props:Val("container"))
+                local category = ObjectKinds.categoryOf(props:get("CustomName"))
+                    or ObjectKinds.categoryOf(nil, props:get("GroupName"), props:get("container"))
                 if category ~= nil then
                     return category
                 end
@@ -230,6 +232,8 @@ local function stairPiece(square, north)
     return 2 - beyond
 end
 
+local kindsFailed = false -- furniture kinds are a detail: when their properties fail, a pulse still shows blocks
+
 ---@return string|nil kind, table|nil info { category } for furniture, { stairs, piece } for stairs
 local function classifyObject(square)
     if square:getVehicleContainer() ~= nil then
@@ -243,7 +247,16 @@ local function classifyObject(square)
         return GeometryScanner.STAIRS, { stairs = north and "north" or "west", piece = stairPiece(square, north) }
     end
     if square:isSolid() or square:isSolidTrans() then
-        local category = furnitureCategory(square)
+        local category = nil
+        if not kindsFailed then
+            local ok, result = pcall(furnitureCategory, square)
+            if ok then
+                category = result
+            else
+                kindsFailed = true
+                Log.warn("reading furniture kinds failed; objects are plain blocks from now on: " .. tostring(result))
+            end
+        end
         return GeometryScanner.OBJECT, category and { category = category } or nil
     end
     return nil
