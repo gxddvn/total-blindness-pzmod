@@ -3,7 +3,7 @@
 ---  * walls: planes with an outline and horizontal stripes, more stripes the nearer they are; on the camera's side of
 ---    the pulse (shape.cut) a low band, as the game cuts away the walls in front of the player;
 ---  * doors: a frame under the wall over it, with the leaf closed across it or swung open into its square;
----  * windows: the wall under and over a framed opening with a cross;
+---  * windows: the wall under and over a framed opening with a cross; barricades (heard only): planks across;
 ---  * fences: rows of posts with rails;
 ---  * furniture: outlined volumes by kind (ObjectKinds.SHAPES): tables and seats on legs, backs on the side away from
 ---    where they face, shelves, stripes across tops;
@@ -24,6 +24,7 @@ local CUT_TOP = 0.3                          -- walls, doors and windows on the 
 local DOOR_TOP, LEAF_WIDTH = 0.85, 0.85
 local SWING_ALONG, SWING_ACROSS = 0.26, 0.97 -- an open leaf stands at 75 degrees to its doorway
 local SILL, LINTEL = 0.35, 0.85
+local PLANK_TILT = 0.04
 local FENCE_TOP, FENCE_STEP, RAIL_HIGH, RAIL_LOW = 0.55, 0.5, 0.45, 0.2
 local LEG_INSET = 0.08
 local TRUNK, TRUNK_TOP, CANOPY = 0.05, 1.0, 1.4
@@ -200,6 +201,20 @@ local function window(s, a, detail)
     local mx, my, middle = (x1 + x2) / 2, (y1 + y2) / 2, z + (SILL + LINTEL) / 2
     seg(mx, my, z + SILL, mx, my, z + LINTEL)
     seg(x1, y1, middle, x2, y2, middle)
+end
+
+---A barricade: its planks across the doorway or window it covers, each nailed a little askew (3 when the count is
+---unknown).
+local function barricade(s, a, detail)
+    local x1, y1, x2, y2, z = s.x1, s.y1, s.x2, s.y2, s.z
+    local planks = (s.planks ~= nil and s.planks > 0) and s.planks or 3
+    local top = s.cut and CUT_TOP or DOOR_TOP
+    pen(a, OUTLINE)
+    for k = 1, planks do
+        local h = z + top * (k - 0.5) / planks
+        local tilt = (k % 2 == 0 and 1 or -1) * PLANK_TILT
+        seg(x1, y1, h - tilt, x2, y2, h + tilt)
+    end
 end
 
 ---A seat's or couch's back, on the side away from where it faces (a chair facing south has its back to the north).
@@ -512,6 +527,7 @@ local PAINTERS = {
     [EchoShapes.FENCE] = fence,
     [EchoShapes.DOOR] = door,
     [EchoShapes.WINDOW] = window,
+    [EchoShapes.BARRICADE] = barricade,
     [EchoShapes.BOX] = box,
     [EchoShapes.TREE] = tree,
     [EchoShapes.STAIRS] = stairs,

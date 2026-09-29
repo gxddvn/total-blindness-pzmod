@@ -1,7 +1,7 @@
 ---Turns an echolocation snapshot (EcholocationScan) into the abstract shapes the blind player perceives (spec v3):
 ---never the game's own image, only simplified geometry built from what the pulse detected. EchoPainter draws them.
 ---  * walls and fences: runs of neighbouring edges on one line, drawn as striped planes and rows of posts;
----  * doors (open or closed) and windows: single edges, drawn as frames;
+---  * doors (open or closed) and windows: single edges, drawn as frames; barricades (heard only) as planks;
 ---  * furniture and other blocking objects, trees, stairs: one square each, drawn as outlined volumes;
 ---  * vehicles: their footprints, drawn as wireframes;
 ---  * characters: skeletal silhouettes where and as they were at the pulse.
@@ -25,6 +25,7 @@ EchoShapes.WALL = "wall"
 EchoShapes.FENCE = "fence"
 EchoShapes.DOOR = "door"
 EchoShapes.WINDOW = "window"
+EchoShapes.BARRICADE = "barricade"
 EchoShapes.BOX = "box"
 EchoShapes.TREE = "tree"
 EchoShapes.STAIRS = "stairs"
@@ -158,14 +159,24 @@ function EchoShapes.build(snapshot)
     end
     local entities = snapshot.entities or {}
     for i = 1, #entities do
-        local e = entities[i]
-        if CHARACTER_KINDS[e.kind] then
-            out[#out + 1] = { kind = EchoShapes.FIGURE, dist = e.dist, character = e.kind, x = e.x, y = e.y,
-                z = e.z, fx = e.fx, fy = e.fy, pose = e.pose, height = e.height, object = e.object }
+        local figure = EchoShapes.figure(entities[i])
+        if figure ~= nil then
+            out[#out + 1] = figure
         end
     end
     table.sort(out, function(a, b) return a.dist < b.dist end)
     return out
+end
+
+---Pure: a character's figure from its record (EcholocationScan.character), or nil for anything else.
+---@param e table { kind, x, y, z, dist, fx, fy, pose, height, object }
+---@return table|nil
+function EchoShapes.figure(e)
+    if not CHARACTER_KINDS[e.kind] then
+        return nil
+    end
+    return { kind = EchoShapes.FIGURE, dist = e.dist or 0, character = e.kind, x = e.x, y = e.y, z = e.z, fx = e.fx,
+        fy = e.fy, pose = e.pose, height = e.height, object = e.object }
 end
 
 ---Pure: the distance from (px, py) to the nearest point of the segment (x1, y1)-(x2, y2).

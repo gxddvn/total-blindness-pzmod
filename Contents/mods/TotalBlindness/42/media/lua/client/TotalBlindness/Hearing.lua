@@ -1,7 +1,8 @@
 ---Passive hearing: what a blind player notices without clicking (design Q5, spec v2 §22–27). Each heard
 ---sound becomes an EchoEvent. What the engine says about its source decides how it is shown
----(SoundClassifier): a clearly heard, known source is recognized and captured in the scan language as it was
----at that moment; a faint one only gets a sign of its kind; an unknown one only a pulsing indicator.
+---(SoundClassifier): a clearly heard, known source is recognized and captured in echolocation's language as it was
+---at that moment (a skeletal figure or an abstract shape, spec v3); a faint one only gets a sign of its kind; an
+---unknown one only a pulsing indicator.
 ---Two sources:
 ---  * world sounds: the engine's noise events (Events.OnWorldSound), e.g. doors, gunshots, breaking glass.
 ---    The player's own sounds, and their vehicle's, are ignored; the click has its own echo.
@@ -15,6 +16,9 @@ local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local EchoEvent = require("TotalBlindness/EchoEvent")
 local EchoStore = require("TotalBlindness/EchoStore")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
+local GeometryScanner = require("TotalBlindness/GeometryScanner")
+local EcholocationScan = require("TotalBlindness/EcholocationScan")
+local EchoShapes = require("TotalBlindness/EchoShapes")
 local VehicleShape = require("TotalBlindness/VehicleShape")
 
 local Hearing = {}
@@ -75,32 +79,68 @@ function Hearing.categoryOf(source)
     return nil
 end
 
----What a recognized sound shows, captured now and never updated (the snapshot rule, spec v2 §10).
----@return table|nil EchoEvent.reveal
-local function captureReveal(category, source)
-    local shownAs = SoundClassifier.shownAs(category)
-    if shownAs == SoundClassifier.FIGURE then
-        return { object = source, x = source:getX(), y = source:getY(), z = source:getZ(), dir = source:getDir() }
-    elseif shownAs == SoundClassifier.OUTLINE then
-        return VehicleShape.footprint(source)
-    elseif shownAs == SoundClassifier.SPRITE then
-        local sprite, square = source:getSprite(), source:getSquare()
-        if sprite ~= nil and square ~= nil then
-            return { sprite = sprite, x = square:getX(), y = square:getY(), z = square:getZ() }
-        end
+---A door's, window's or barricade's edge as a shape: the north or west side of the square it stands on, cut down
+---when it faces the camera from where the listener is (as pulses do, EchoShapes).
+local function edgeOf(object, kind, player)
+    local square = object:getSquare()
+    if square == nil then
+        return nil
     end
-    return nil
+    local x, y = square:getX(), square:getY()
+    local north = object:getNorth()
+    return { kind = kind, x1 = x, y1 = y, x2 = north and x + 1 or x, y2 = north and y or y + 1, z = square:getZ(),
+        cut = EchoShapes.facesCamera(not north, north and y or x, player:getX(), player:getY()) }
+end
+
+---What a recognized sound shows, captured now and never updated (the snapshot rule, spec v2 §10): a character's
+---figure in its pose, or its source as a shape (EchoShapes records, drawn by EchoPainter).
+---@return table|nil EchoEvent.reveal
+local function captureReveal(category, source, player)
+    if SoundClassifier.shownAs(category) == SoundClassifier.FIGURE then
+        return EchoShapes.figure(EcholocationScan.character(source, category, source:getX(), source:getY(),
+            source:getZ(), 0))
+    elseif category == SoundClassifier.VEHICLE then
+        local footprint = VehicleShape.footprint(source)
+        return { kind = EchoShapes.VEHICLE, corners = footprint.corners, z = footprint.z, cx = source:getX(),
+            cy = source:getY() }
+    elseif category == SoundClassifier.DOOR then
+        local shape = edgeOf(source, EchoShapes.DOOR, player)
+        if shape ~= nil then
+            shape.open = source:IsOpen()
+        end
+        return shape
+    elseif category == SoundClassifier.WINDOW then
+        return edgeOf(source, EchoShapes.WINDOW, player)
+    elseif category == SoundClassifier.BARRICADE then
+        -- A barricade stands on the door or window it covers (IsoBarricade.getBarricadedObject).
+        local covered = source:getBarricadedObject()
+        local shape = covered ~= nil and edgeOf(covered, EchoShapes.BARRICADE, player) or nil
+        if shape ~= nil then
+            shape.planks = source:getNumPlanks()
+        end
+        return shape
+    end
+    local square = source:getSquare()
+    if square == nil then
+        return nil
+    end
+    local kind, facing = GeometryScanner.furnitureOfObject(source)
+    if kind == nil and category == SoundClassifier.MACHINE then
+        kind = "appliance"
+    end
+    return { kind = EchoShapes.BOX, x = square:getX(), y = square:getY(), z = square:getZ(), category = kind,
+        facing = facing }
 end
 
 local revealFailed = false
 
 ---Adds a heard sound for the player. A recognized one is shown where its source really is; the others are
 ---placed with an error that grows as confidence drops.
-local function addSound(playerIndex, x, y, z, intensity, confidence, category, source, now)
+local function addSound(player, x, y, z, intensity, confidence, category, source, now)
     local settings = Config.hearing
     local reveal
     if not revealFailed and category ~= nil and source ~= nil and confidence >= settings.recognizeFrom then
-        local ok, result = pcall(captureReveal, category, source)
+        local ok, result = pcall(captureReveal, category, source, player)
         if ok then
             reveal = result
         else
@@ -122,7 +162,7 @@ local function addSound(playerIndex, x, y, z, intensity, confidence, category, s
             rings = rings,
             reveal = reveal,
         })
-    EchoStore.add(playerIndex, event, settings.maxMarkers)
+    EchoStore.add(player:getPlayerNum(), event, settings.maxMarkers)
 end
 
 local worldSoundSamples = 0
@@ -172,7 +212,7 @@ local function handleWorldSound(x, y, z, radius, volume, source)
             local intensity, confidence = Hearing.perceive(math.sqrt(dx * dx + dy * dy), radius, loudness,
                 BlindnessManager.hearingMultiplier(player), settings.minIntensity)
             if intensity ~= nil then
-                addSound(playerIndex, x + 0.5, y + 0.5, z, intensity, confidence, category, source, now)
+                addSound(player, x + 0.5, y + 0.5, z, intensity, confidence, category, source, now)
             end
         end
     end
@@ -252,7 +292,7 @@ local function pollZombies(player, playerIndex, now)
                         multiplier, settings.minIntensity)
                     if intensity ~= nil then
                         heard[zombie] = now
-                        addSound(playerIndex, zx, zy, zombie:getZ(), intensity, confidence, SoundClassifier.ZOMBIE,
+                        addSound(player, zx, zy, zombie:getZ(), intensity, confidence, SoundClassifier.ZOMBIE,
                             zombie, now)
                     end
                 end

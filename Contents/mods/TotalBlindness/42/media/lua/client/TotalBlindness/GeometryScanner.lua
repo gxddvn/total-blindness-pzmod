@@ -194,6 +194,22 @@ local function classifyEdge(square, neighbor, side)
     return nil, true
 end
 
+---One object's furniture category from its tile properties (ObjectKinds) and which way it faces (N, S, E, W or nil),
+---or nil. Used for heard objects too (Hearing).
+function GeometryScanner.furnitureOfObject(object)
+    local sprite = object:getSprite()
+    local props = sprite and sprite:getProperties()
+    if props == nil then
+        return nil
+    end
+    local category = ObjectKinds.categoryOf(props:get("CustomName"))
+        or ObjectKinds.categoryOf(nil, props:get("GroupName"), props:get("container"))
+    if category == nil then
+        return nil
+    end
+    return category, props:get("Facing")
+end
+
 ---The furniture category of anything on a blocked square, from its tile properties (ObjectKinds), and which way it
 ---faces (N, S, E, W or nil), or nil. Items lying on the floor (IsoWorldInventoryObject) are small and never count
 ---(spec v3). CustomName names most furniture, so the other properties are read only when it tells nothing. 42.21's
@@ -204,14 +220,9 @@ local function furnitureOf(square)
     for i = 0, objects:size() - 1 do
         local object = objects:get(i)
         if object ~= floor and not instanceof(object, "IsoWorldInventoryObject") then
-            local sprite = object:getSprite()
-            local props = sprite and sprite:getProperties()
-            if props ~= nil then
-                local category = ObjectKinds.categoryOf(props:get("CustomName"))
-                    or ObjectKinds.categoryOf(nil, props:get("GroupName"), props:get("container"))
-                if category ~= nil then
-                    return category, props:get("Facing")
-                end
+            local category, facing = GeometryScanner.furnitureOfObject(object)
+            if category ~= nil then
+                return category, facing
             end
         end
     end

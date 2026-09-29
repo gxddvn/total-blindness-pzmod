@@ -1,8 +1,8 @@
 ---What a blind player can tell about a heard sound (spec v2 §22–27, §61–62). The engine names a sound's
 ---source object (the last argument of OnWorldSound; the zombie itself for a polled zombie). Hearing turns
 ---that object into a category; how clearly the sound was heard decides how much of it is recognized:
----  * recognized: the source is shown in the scan language, frozen as it was (a figure, a vehicle's shape,
----    the object's own sprite);
+---  * recognized: the source is shown in echolocation's language, frozen as it was: a skeletal figure for a
+---    character, an abstract shape for anything else (EchoShapes, EchoPainter; spec v3);
 ---  * partial: the kind of source is known but the sound was faint or far, or its shape could not be
 ---    captured: the pulsing indicator with a small sign of the kind;
 ---  * unknown: the engine gave no usable source: only the pulsing indicator. Never a guessed shape (§62).
@@ -25,20 +25,19 @@ SoundClassifier.MACHINE = "machine"
 SoundClassifier.OBJECT = "object"
 
 -- How a recognized source is shown.
-SoundClassifier.FIGURE = "figure"   -- a frozen character model (SoundFigures)
-SoundClassifier.OUTLINE = "outline" -- the vehicle's footprint with scan lines (SoundRenderer)
-SoundClassifier.SPRITE = "sprite"   -- the object's own tile sprite in scan colours (SoundRenderer)
+SoundClassifier.FIGURE = "figure" -- a character's skeletal silhouette in its pose
+SoundClassifier.SHAPE = "shape"   -- an abstract shape: a vehicle's wireframe, a doorway, a window, planks, a box
 
 local SHOWN_AS = {
     zombie = SoundClassifier.FIGURE,
     person = SoundClassifier.FIGURE,
     animal = SoundClassifier.FIGURE,
-    vehicle = SoundClassifier.OUTLINE,
-    door = SoundClassifier.SPRITE,
-    window = SoundClassifier.SPRITE,
-    barricade = SoundClassifier.SPRITE,
-    machine = SoundClassifier.SPRITE,
-    object = SoundClassifier.SPRITE,
+    vehicle = SoundClassifier.SHAPE,
+    door = SoundClassifier.SHAPE,
+    window = SoundClassifier.SHAPE,
+    barricade = SoundClassifier.SHAPE,
+    machine = SoundClassifier.SHAPE,
+    object = SoundClassifier.SHAPE,
 }
 
 ---@param category string|nil
@@ -53,7 +52,7 @@ end
 ---@param category string|nil the source's category; nil when the engine gave none
 ---@param confidence number 0..1, how clearly it was heard
 ---@param recognizeFrom number the confidence from which a known source is recognized
----@param captured boolean whether its shape (model, footprint, sprite) could be captured
+---@param captured boolean whether its figure or shape could be captured
 ---@return string SoundClassifier.RECOGNIZED, PARTIAL or UNKNOWN
 function SoundClassifier.recognition(category, confidence, recognizeFrom, captured)
     if SoundClassifier.shownAs(category) == nil then

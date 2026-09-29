@@ -20,9 +20,8 @@ function tests.each_category_has_one_representation()
     T.eq(SoundClassifier.shownAs("zombie"), SoundClassifier.FIGURE, "zombie")
     T.eq(SoundClassifier.shownAs("person"), SoundClassifier.FIGURE, "person")
     T.eq(SoundClassifier.shownAs("animal"), SoundClassifier.FIGURE, "animal")
-    T.eq(SoundClassifier.shownAs("vehicle"), SoundClassifier.OUTLINE, "vehicle")
-    for _, category in ipairs({ "door", "window", "barricade", "machine", "object" }) do
-        T.eq(SoundClassifier.shownAs(category), SoundClassifier.SPRITE, category)
+    for _, category in ipairs({ "vehicle", "door", "window", "barricade", "machine", "object" }) do
+        T.eq(SoundClassifier.shownAs(category), SoundClassifier.SHAPE, category)
     end
     T.eq(SoundClassifier.shownAs(nil), nil, "none")
 end

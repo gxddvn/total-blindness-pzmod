@@ -67,6 +67,15 @@ function tests.neighbouring_wall_edges_merge_into_runs_and_the_rest_stays_whole(
     end
 end
 
+function tests.characters_become_figures_and_nothing_else_does()
+    local figure = EchoShapes.figure({ kind = "animal", x = 1, y = 2, z = 0, fx = 1, fy = 0, pose = "stand",
+        height = 0.75 })
+    T.eq(figure.kind, EchoShapes.FIGURE, "an animal is a figure")
+    T.eq(figure.character, "animal", "that knows what it is")
+    T.eq(figure.dist, 0, "a heard character has no pulse distance")
+    T.eq(EchoShapes.figure({ kind = "wall" }), nil, "a wall is not")
+end
+
 function tests.planes_on_the_cameras_side_of_the_pulse_are_cut_down()
     -- The pulse is sent from the middle of a room from (0, 0) to (4, 4): its south and east walls face the camera.
     local snapshot = { x = 2, y = 2, shapes = {

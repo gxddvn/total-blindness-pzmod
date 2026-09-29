@@ -1,11 +1,11 @@
 ---Draws heard sounds (Hearing, SoundClassifier) over the darkness in OnPreUIDraw, before the UI
----(spec v2 §22–27, §62):
+---(spec v2 §22–27, §62; spec v3), each player's in their own viewport:
 ---  * unknown: a pulsing indicator where the sound seemed to come from: a small beating centre and dashed
 ---    rings that leave it one after another. Louder sounds send more rings and stay longer.
 ---  * partial: the same indicator with a small sign of the kind of source (Config.hearing.showSourceHints).
----  * recognized: the source in the scan language, frozen as it was when heard: a vehicle's dark footprint
----    with white scan lines, or an object's own sprite in scan colours. Characters are figures
----    (SoundFigures); here they only get one faint ring.
+---  * recognized: the source in echolocation's language, frozen as it was when heard (EchoPainter): a character's
+---    skeletal figure in its pose, a vehicle's wireframe, a doorway, a window, a barricade's planks, a box; with one
+---    faint ring, so it still reads as a sound.
 ---Nothing else of the world is drawn here.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
@@ -14,7 +14,7 @@ local EchoStore = require("TotalBlindness/EchoStore")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
 local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
-local VehicleShape = require("TotalBlindness/VehicleShape")
+local EchoPainter = require("TotalBlindness/EchoPainter")
 local Darkness = require("TotalBlindness/Darkness")
 
 local SoundRenderer = {}
@@ -24,11 +24,10 @@ SoundRenderer.stats = { markers = 0, dashes = 0, recognized = 0, partial = 0, un
 
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
-local partFailed = {}  -- "sprite" -> true after its first error; those sounds fall back to signs
 
 local TWO_PI = 2 * math.pi
 local RING_POINTS = 12
-local SCAN_TINT = { 0.82, 0.82, 0.88 } -- scanned sprites, as in the tile snapshot
+local SHAPE_DETAIL = 3 -- recognized sources are drawn as finely as a pulse's middle distance
 
 -- Per-frame drawing state.
 local proj, now
@@ -81,14 +80,13 @@ local function indicator(cx, cy, z, event, rings, age, strength)
 end
 
 ---A partially recognized sound's sign of its kind: upright for characters, a small box for vehicles, a
----wall-like bar for doors, windows and barricades, a small square for machines and other objects.
+---small square for machines and other objects, a wall-like bar for doors, windows and barricades.
 local function sign(event, strength)
     local x, y, z, category = event.x, event.y, event.z, event.category
     setAlpha(strength)
-    local shownAs = SoundClassifier.shownAs(category)
-    if shownAs == SoundClassifier.FIGURE then
+    if SoundClassifier.shownAs(category) == SoundClassifier.FIGURE then
         worldLine(x, y, z, x, y, z + (category == SoundClassifier.ANIMAL and 0.3 or 0.6))
-    elseif shownAs == SoundClassifier.OUTLINE then
+    elseif category == SoundClassifier.VEHICLE then
         worldLine(x - 0.45, y - 0.22, z, x + 0.45, y - 0.22, z)
         worldLine(x + 0.45, y - 0.22, z, x + 0.45, y + 0.22, z)
         worldLine(x + 0.45, y + 0.22, z, x - 0.45, y + 0.22, z)
@@ -98,29 +96,9 @@ local function sign(event, strength)
         worldLine(x + 0.15, y - 0.15, z + 0.3, x + 0.15, y + 0.15, z + 0.3)
         worldLine(x + 0.15, y + 0.15, z + 0.3, x - 0.15, y + 0.15, z + 0.3)
         worldLine(x - 0.15, y + 0.15, z + 0.3, x - 0.15, y - 0.15, z + 0.3)
-    elseif shownAs == SoundClassifier.SPRITE then
+    else
         worldLine(x - 0.35, y, z + 0.4, x + 0.35, y, z + 0.4)
     end
-end
-
--- A game call that may fail on its own, wrapped so pcall gets a Lua function (no closure per frame).
-local function scannedSprite(reveal, a)
-    reveal.sprite:RenderGhostTileColor(reveal.x, reveal.y, reveal.z, SCAN_TINT[1], SCAN_TINT[2], SCAN_TINT[3], a)
-end
-
----A recognized object: its own sprite, redrawn where it stands in scan colours.
----@return boolean false when sprites cannot be drawn (the sound is then drawn as partially recognized)
-local function sprite(reveal, strength)
-    if partFailed.sprite then
-        return false
-    end
-    local ok, err = pcall(scannedSprite, reveal, strength)
-    if not ok then
-        partFailed.sprite = true
-        Log.warn("recognized objects' sprites failed and are switched off (" .. tostring(err) .. "); signs are shown instead")
-        return false
-    end
-    return true
 end
 
 local function drawSound(event)
@@ -138,19 +116,10 @@ local function drawSound(event)
     local recognition = event.recognition
     if recognition == SoundClassifier.RECOGNIZED then
         stats.recognized = stats.recognized + 1
-        local reveal, shownAs = event.reveal, SoundClassifier.shownAs(event.category)
-        if shownAs == SoundClassifier.FIGURE then
-            indicator(reveal.x, reveal.y, reveal.z, event, 1, age, strength * 0.4)
-            return
-        elseif shownAs == SoundClassifier.OUTLINE then
-            VehicleShape.draw(proj, reveal, fade)
-            return
-        elseif sprite(reveal, fade) then
-            -- Also one faint ring: if the sprite draws nothing without failing, the sound is still seen.
-            indicator(reveal.x + 0.5, reveal.y + 0.5, reveal.z, event, 1, age, strength * 0.4)
-            return
-        end
-        recognition = SoundClassifier.PARTIAL -- the sprite could not be drawn
+        EchoPainter.draw(event.reveal, fade, SHAPE_DETAIL)
+        LinePainter.style(1, 1, 1, 1, Config.render.thickness)
+        indicator(event.x, event.y, event.z, event, 1, age, strength * 0.4)
+        return
     end
     if recognition == SoundClassifier.PARTIAL then
         stats.partial = stats.partial + 1
@@ -177,6 +146,8 @@ local function renderAll()
                 projections[playerIndex] = p
             end
             proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
+            EchoPainter.begin(proj)
+            EchoPainter.color(Config.echo.color)
             LinePainter.begin(Config.render.maxDashesPerFrame)
             LinePainter.clipTo(playerIndex)
             LinePainter.style(1, 1, 1, 1, Config.render.thickness)

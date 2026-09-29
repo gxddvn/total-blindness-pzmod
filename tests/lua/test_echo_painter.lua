@@ -107,6 +107,17 @@ function tests.a_window_is_a_frame_with_a_cross_between_wall_parts()
     T.truthy(not hasWorld(lines, 0, 1.5, 0.35, 0, 1.5, 0.85), "and no cross above the cut")
 end
 
+function tests.a_barricade_is_planks_across_what_it_covers()
+    local planks = { kind = EchoShapes.BARRICADE, x1 = 0, y1 = 2, x2 = 0, y2 = 3, z = 0, dist = 1, planks = 2 }
+    local lines = start()
+    EchoPainter.draw(planks, 1, 3)
+    T.eq(#lines, 2, "one line per plank")
+    planks.planks = nil
+    lines = start()
+    EchoPainter.draw(planks, 1, 3)
+    T.eq(#lines, 3, "three when the count is unknown")
+end
+
 function tests.furniture_takes_its_kinds_shape_and_a_seat_has_its_back_away_from_its_facing()
     local tbl = { kind = EchoShapes.BOX, x = 3, y = 3, z = 0, dist = 1, category = "table" }
     local lines = start()

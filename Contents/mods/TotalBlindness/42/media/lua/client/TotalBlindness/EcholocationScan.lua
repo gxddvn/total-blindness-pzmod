@@ -37,17 +37,19 @@ end
 
 local poseFailed = false
 
----A character's record: where it was and how it faced, stood and measured at the pulse. The object stays for the
----sandbox option that lets silhouettes follow the living character (FreezeMovingEntities off).
-local function characterOf(shape)
-    local object = shape.object
+---A character's record as a pulse or a heard sound catches it: where it was and how it faced, stood and measured
+---(EchoShapes.figure draws from it). The object stays for the sandbox option that lets silhouettes follow the living
+---character (FreezeMovingEntities off).
+---@param kind string GeometryScanner.ZOMBIE, ANIMAL or PERSON
+---@return table { kind, object, x, y, z, dist, fx, fy, pose, height }
+function EcholocationScan.character(object, kind, x, y, z, dist)
     local dir = object:getDir()
-    local entity = { kind = shape.kind, object = object, x = shape.x, y = shape.y, z = shape.z, dist = shape.dist,
+    local entity = { kind = kind, object = object, x = x, y = y, z = z, dist = dist,
         fx = dir and dir:dx() or 0, fy = dir and dir:dy() or 1, pose = EchoShapes.STAND, height = nil }
     if not poseFailed then
         local ok, err = pcall(function()
-            entity.pose = poseOf(object, shape.kind)
-            if shape.kind == GeometryScanner.ANIMAL then
+            entity.pose = poseOf(object, kind)
+            if kind == GeometryScanner.ANIMAL then
                 entity.height = EchoShapes.animalHeight(object:getAnimalType(), object:isBaby())
             end
         end)
@@ -94,7 +96,8 @@ function EcholocationScan.capture(player, radius, now, automatic)
     for i = 1, #shapes do
         local shape = shapes[i]
         if CHARACTER_KINDS[shape.kind] and shape.object ~= nil then
-            entities[#entities + 1] = characterOf(shape)
+            entities[#entities + 1] = EcholocationScan.character(shape.object, shape.kind, shape.x, shape.y, shape.z,
+                shape.dist)
             if #entities >= MAX_ENTITIES then
                 break
             end

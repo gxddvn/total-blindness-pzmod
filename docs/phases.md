@@ -54,7 +54,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V16 | The Workshop page: text in English and Ukrainian, tags, and a preview in the scanned look | IN PROGRESS |
 | V17 | Spec v3 detection model: furniture categories, door states, stair parts, character poses; snapshots as data | IN PROGRESS |
 | V18 | Spec v3 picture: abstract shapes drawn per player over a black world; no circular reveal, no tile snapshot | IN PROGRESS |
-| V19 | Recognized sounds in the same language: characters as skeletal silhouettes, objects as shapes, vehicles as wireframes | TODO |
+| V19 | Recognized sounds in the same language: characters as skeletal silhouettes, objects as shapes, vehicles as wireframes | IN PROGRESS |
 | V20 | Memory in the same visual language, furniture remembered by kind | TODO |
 | V21 | Spec v3 cleanup: docs, tests, final test plan, review | TODO |
 
@@ -604,3 +604,17 @@ around the player and also darkens the character. See design D4.
   pixels, and `renderPoly` remain the fallbacks.
 - A kind of shape that fails to draw is switched off alone and logged once. The debug overlay shows the shapes,
   lines and milliseconds the echo takes per frame.
+
+**V19 recognized sounds (2026-09-29, spec v3), awaiting the final test:**
+- A clearly heard, known source is shown in the same language as a pulse (`EchoPainter`), frozen as it was when heard:
+  - a character as a skeletal figure in its pose, facing the way it faced;
+  - a vehicle as its wireframe;
+  - a door or window as its frame on its real edge (`getNorth`), open or closed;
+  - a barricade as its planks across the door or window it covers (`IsoBarricade.getBarricadedObject`,
+    `getNumPlanks`);
+  - a generator or other object as a box of its kind.
+
+  One faint ring still marks it as a sound.
+- The character models (`SoundFigures`, `FigurePool`) and the redrawn tile sprites are gone, so no part of the
+  game's own image is shown for sounds either. `VehicleShape` keeps only the footprint.
+- Partially recognized sounds keep the indicator with a sign of their kind; unknown ones the indicator alone.

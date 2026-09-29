@@ -7,7 +7,6 @@ local Darkness = require("TotalBlindness/Darkness")
 local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
 local EchoStore = require("TotalBlindness/EchoStore")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
-local SoundFigures = require("TotalBlindness/SoundFigures")
 local EcholocationController = require("TotalBlindness/EcholocationController")
 local JoypadEcho = require("TotalBlindness/JoypadEcho")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
@@ -21,8 +20,8 @@ local SurgeryMenu = require("TotalBlindness/SurgeryMenu")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
-    SoundFigures, EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, SpatialMemory, MemoryRenderer,
-    MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
+    EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, SpatialMemory, MemoryRenderer, MapBlock,
+    ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -58,7 +57,6 @@ local function onCreatePlayer(playerIndex, player)
     EcholocationRenderer.reset(playerIndex)
     EcholocationController.reset(playerIndex)
     EchoStore.clear(playerIndex)
-    SoundFigures.reset(playerIndex)
     Hearing.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
@@ -87,7 +85,6 @@ local function onPlayerDeath(player)
     PlayerAvatar.onPlayerDeath(player)
     EcholocationRenderer.reset(playerIndex)
     EchoStore.clear(playerIndex)
-    SoundFigures.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
 end
 
@@ -104,13 +101,11 @@ Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
 -- Draw order before the UI, over the world the shader painted black: holding the black, remembered structure, pulse
--- shapes, sounds, debug numbers. Recognized characters' sound figures and the player's own body are UI models and
--- come after.
+-- shapes, sounds, debug numbers. The player's own body is a UI model and comes after.
 Events.OnPreUIDraw.Add(Darkness.render)
 Events.OnPreUIDraw.Add(MemoryRenderer.render)
 Events.OnPreUIDraw.Add(EcholocationRenderer.render)
 Events.OnPreUIDraw.Add(SoundRenderer.render)
-Events.OnPreUIDraw.Add(SoundFigures.render)
 Events.OnPreUIDraw.Add(DebugOverlay.render)
 if Events.OnWorldSound ~= nil then
     Events.OnWorldSound.Add(Hearing.onWorldSound)

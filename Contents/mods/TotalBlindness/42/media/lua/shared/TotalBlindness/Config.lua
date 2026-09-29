@@ -43,7 +43,6 @@ local Config = {
         maxJitter = 1.5,         -- tiles of position error for the faintest sounds
         recognizeFrom = 0.45,    -- how clearly (0..1, closeness) a known source must be heard to be recognized
         maxRings = 4,            -- rings of the pulsing indicator for the loudest sounds
-        maxFigures = 6,          -- recognized characters shown at once per player (SoundFigures)
         sourceCooldownMs = 1500, -- one source (an engine, a thumped door) makes at most one marker this often
         showSourceHints = true,  -- partially recognized sounds show a small sign of their kind
         pollMs = 400,            -- how often nearby zombies are checked
