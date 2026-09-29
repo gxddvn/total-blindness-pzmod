@@ -38,7 +38,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V0 | Rendering spike (shader scan, tile snapshot, hiding live zombies) | COMPLETE (folded into V1: the owner skipped the separate test; both techniques ship behind a mod option) |
 | V1 | Echolocation controller, snapshot and pulse on the chosen technique; retire the dashed renderer | IN PROGRESS |
 | V2 | Echolocation skill, range curve, XP, automatic mode and penalty, key and settings | IN PROGRESS |
-| V3 | Sound events: recognized vs unknown, generic pulsing indicator, click heard by zombies | TODO |
+| V3 | Sound events: recognized vs unknown, generic pulsing indicator, click heard by zombies | IN PROGRESS |
 | V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | TODO |
 | V5 | Map and minimap blocked for blind players | IN PROGRESS |
 | V6 | Blind books, audiobooks, shared learning | TODO |
@@ -46,11 +46,11 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V8 | Multiplayer surgery | TODO |
 | V9 | Balance, multiplayer, save/load, performance | TODO |
 
-**Testing mode since 2026-09-29 (owner's decision):** phases 4–12 are implemented back to back and tested
-in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-phases-312)). Until then,
+**Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
+in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
 "IN PROGRESS" means "implemented and statically verified, not yet seen in the game". Static verification
-covers the real Lua 5.1 parser, 21 unit tests of the pure logic, every game API checked against the
-installed 42.21 files, and an independent code review.
+covers the real Lua 5.1 parser, the unit tests of the pure logic, every game API checked against the
+installed 42.21 files (Lua and, where Lua cannot tell, the engine's bytecode), and independent code review.
 
 ---
 
@@ -275,4 +275,22 @@ around the player and also darkens the character. See design D4.
   frame, and frozen models stuck after blindness ended. Engine behaviour behind the fixes was read from the
   game's bytecode (`tools/disasm_class.py`, [game-api.md §8](game-api.md)). Still open: multiplayer XP sync
   (V9) and moving vehicles driven by other players, which show live.
+
+**V3 implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Classification** (`SoundClassifier`, spec §22–27, §61–62). `Hearing.categoryOf` turns the source object the
+  engine names into a category: zombie, person, animal, vehicle, door, window, barricade, machine (generator),
+  other object; anything else, or no source, is unknown. How clearly it was heard (closeness, Keen and Hard of
+  Hearing included) then decides:
+  - *recognized* (confidence ≥ 0.45 and its shape captured): shown in the scan language, frozen as it was
+    when heard, at its true position. Characters are figures (`SoundFigures`, the same frozen models as pulses,
+    via the new `FigurePool`), vehicles a dark footprint with white scan lines (their real size and heading),
+    doors, windows, barricades and objects their own sprite in scan colours;
+  - *partial* (known kind, but faint or far): the pulsing indicator with a small sign of the kind: upright for
+    characters, a box for vehicles, a bar for doors, windows and barricades, a small square for objects;
+  - *unknown*: only the pulsing indicator. The mod never guesses a shape.
+- **Pulsing indicator** (§24, §26): a beating centre and dashed rings that leave it one after another; louder
+  sounds send more rings (1–4) and stay longer. Position error grows as confidence drops.
+- The player's own sounds and those of the vehicle they sit in are ignored. Sprite and vehicle-body drawing
+  are guarded: a failure falls back to the partial sign or an outline, and is logged once.
+- **Click heard by zombies**: done in V1 (`addSound` with a per-click radius).
 

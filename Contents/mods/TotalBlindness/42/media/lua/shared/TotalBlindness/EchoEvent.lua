@@ -11,7 +11,8 @@ EchoEvent.SOUND = "sound" -- a sound heard in the world: a faint marker near its
 ---@param y number
 ---@param z number
 ---@param time number ms timestamp (getTimestampMs) when it was perceived
----@param fields table|nil intensity, radius, duration, sourceType, confidence, shapes, lifetime
+---@param fields table|nil intensity, radius, duration, confidence, category, recognition, rings, reveal, shapes,
+---  lifetime
 ---@return table
 function EchoEvent.new(kind, x, y, z, time, fields)
     fields = fields or {}
@@ -24,8 +25,14 @@ function EchoEvent.new(kind, x, y, z, time, fields)
         intensity = fields.intensity or 1,           -- 0..1, perceived loudness
         radius = fields.radius or 1,                 -- click: reach in tiles; sound: marker size in tiles
         duration = fields.duration or 2000,          -- ms something stays visible once revealed
-        sourceType = fields.sourceType or "unknown", -- "self", "zombie", "player", "vehicle", "object", "unknown"
         confidence = fields.confidence or 1,         -- 0..1; lower means a less precise position
+        -- Sounds (SoundClassifier): the source's category (nil when unknown), how well it was recognized,
+        -- the indicator's ring count, and what a recognized sound shows, captured when it was heard:
+        -- { object, x, y, z, dir } (figure), { corners, z } (outline) or { sprite, x, y, z } (sprite).
+        category = fields.category,
+        recognition = fields.recognition or "unknown",
+        rings = fields.rings or 1,
+        reveal = fields.reveal,
         shapes = fields.shapes,                      -- click only: revealed geometry (GeometryScanner)
     }
     -- A click lives until its farthest shape has faded; a sound until its own marker has.

@@ -20,6 +20,46 @@ function tests.intensity_falls_with_distance_and_loudness()
     T.near(confidence, 0.5, 1e-9, "confidence is closeness")
 end
 
+function tests.sources_map_to_categories_animals_before_people()
+    local classes = {
+        zombie = { IsoZombie = true, IsoPlayer = false },
+        cow = { IsoAnimal = true, IsoPlayer = true },
+        survivor = { IsoPlayer = true },
+        car = { BaseVehicle = true },
+        door = { IsoDoor = true, IsoObject = true },
+        window = { IsoWindow = true, IsoObject = true },
+        planks = { IsoBarricade = true, IsoObject = true },
+        generator = { IsoGenerator = true, IsoObject = true },
+        crate = { IsoObject = true },
+        square = {},
+    }
+    local built = {
+        door = { IsoThumpable = true, IsoObject = true, isDoor = function() return true end,
+            isWindow = function() return false end },
+        wall = { IsoThumpable = true, IsoObject = true, isDoor = function() return false end,
+            isWindow = function() return false end },
+    }
+    local saved = instanceof
+    instanceof = function(object, class)
+        local classesOf = type(object) == "table" and object or classes[object]
+        return classesOf[class] == true
+    end
+    T.eq(Hearing.categoryOf("zombie"), "zombie", "zombie")
+    T.eq(Hearing.categoryOf("cow"), "animal", "animal, not person")
+    T.eq(Hearing.categoryOf("survivor"), "person", "person")
+    T.eq(Hearing.categoryOf("car"), "vehicle", "vehicle")
+    T.eq(Hearing.categoryOf("door"), "door", "door")
+    T.eq(Hearing.categoryOf("window"), "window", "window")
+    T.eq(Hearing.categoryOf("planks"), "barricade", "barricade")
+    T.eq(Hearing.categoryOf("generator"), "machine", "generator")
+    T.eq(Hearing.categoryOf("crate"), "object", "any other object")
+    T.eq(Hearing.categoryOf(built.door), "door", "player-built door")
+    T.eq(Hearing.categoryOf(built.wall), "object", "other thumpable")
+    T.eq(Hearing.categoryOf("square"), nil, "not an object")
+    T.eq(Hearing.categoryOf(nil), nil, "no source")
+    instanceof = saved
+end
+
 function tests.faint_sounds_are_dropped()
     T.eq(Hearing.perceive(9.5, 10, 1, 1, 0.08), nil, "5% intensity below the threshold")
 end

@@ -57,14 +57,17 @@ Status: ✅ exists · ⏳ planned (phase).
 | `Pulse` | shared | Pure pulse timeline: front, hold, fade, ring strength (rings dissipate before the front stops) | ✅ v2 |
 | `EcholocationRenderer` | client | Shows a player's latest snapshot with the chosen technique; drives `ScanShader`, tile redraws, `FrozenEntities`; hides live characters from the shader picture in `OnTick`; clears frozen models when a player stops being drawn | ✅ v2 |
 | `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1) | ✅ v2 |
-| `FrozenEntities` | client | Frozen `ISUI3DModel` characters of the latest snapshot, with a stripe overlay | ✅ v2 |
-| `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, source type, confidence; the fade curve | ✅ Phase 5 |
+| `FigurePool` | client | Per-player pool of frozen character figures (`ISUI3DModel` + stripe overlay, animals with their own animation set): the scan language for characters | ✅ v2 |
+| `FrozenEntities` | client | Figures of the latest snapshot's characters, shown as the wave front reaches them | ✅ v2 |
+| `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, confidence, category, recognition, ring count, captured reveal; the fade curve | ✅ Phase 5, v2 |
+| `SoundClassifier` | shared | Pure: source category → recognized / partial / unknown, how a recognized source is shown (figure, outline, sprite), indicator rings and duration | ✅ v2 |
 | `EchoStore` | client | Active sound markers per player, capped and pruned | ✅ Phase 5 |
 | `GeometryScanner` | client | Flood fill from the player within a radius that stops at walls/closed doors/windows; returns shapes (edges, objects, trees, vehicles, characters with their object and kind) and optionally the reached squares | ✅ Phases 7–8, v2 |
 | `Projection` | client | Affine iso projection per frame from 8 probe calls | ✅ Phase 7 |
 | `Dashes` | client | Splits screen lines into dashes (pure) | ✅ Phase 7 |
-| `SoundRenderer` | client | Dashed rings for heard sounds; guarded, with a `renderPoly` fallback | ✅ v2 |
-| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → sound markers with distance, intensity and position error | ✅ Phases 9–11 |
+| `SoundRenderer` | client | Heard sounds: pulsing indicator (unknown), plus a sign of the kind (partial), or the source in scan language (recognized vehicle footprint, object sprite); guarded, with fallbacks | ✅ v2 |
+| `SoundFigures` | client | Figures of recognized characters heard (zombie, person, animal), for as long as the sound lasts; reads `EchoStore` | ✅ v2 |
+| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → classified sounds (`SoundClassifier`) with distance, intensity, position error and, when recognized, the captured source | ✅ Phases 9–11, v2 |
 | `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates); closes maps already open when blindness starts | ✅ v2 |
 | `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |
 | `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view with pulse rings | ✅ v2 |
@@ -79,7 +82,9 @@ Status: ✅ exists · ⏳ planned (phase).
                                    ▼                                        ▼
                          addSound (zombies hear)            EcholocationRenderer ──▶ ScanShader (screen.frag) or tile redraw
                                                                            └──────▶ FrozenEntities (UI models)
- OnWorldSound, nearby zombies (polled) ──▶ Hearing ──▶ EchoEvent ──▶ EchoStore ──▶ SoundRenderer
+ OnWorldSound, nearby zombies (polled) ──▶ Hearing ──▶ EchoEvent ──▶ EchoStore ──▶ SoundRenderer (indicators,
+                  (SoundClassifier: category,          (recognition,           │      footprints, sprites)
+                   recognition, captured reveal)        reveal)               └──▶ SoundFigures (UI models)
 
  OnTick (after the world update, before rendering) ──▶ EcholocationRenderer.onTick: live characters' alpha 0
    for blind shader players, so only their frozen copies show.
@@ -87,7 +92,7 @@ Status: ✅ exists · ⏳ planned (phase).
  BlindnessManager.isActive(player) gates every step for every player.
  Screen stack for a blind player: world → screen.frag (black outside pulses; scanned world inside)
    → OnPreUIDraw: black canvas (tile technique), tile redraws, sound rings, debug numbers
-   → UI models: frozen characters, own body → the rest of the UI.
+   → UI models: frozen characters (pulses, recognized sounds), own body → the rest of the UI.
 ```
 
 ## Rules

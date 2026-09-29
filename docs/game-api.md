@@ -229,6 +229,22 @@ This is the closest vanilla analogue to our click.
 - `Events.OnWorldSound(x, y, z, radius, volume, source)` fires for WorldSoundManager noises, i.e. everything
   created through `addSound`. It has **no vanilla Lua users**. Whether it fires on the client or the server, and
   in SP, is `[unverified]`. This is a critical in-game test.
+- **Its arguments** `[bytecode]` (`WorldSoundManager$WorldSound.init`): the event fires when a world sound is
+  created, with integers `x, y, z, radius, volume` and the `source` object exactly as passed to `addSound`.
+- **Sources seen in the engine** `[bytecode]` (callers of `WorldSoundManager.addSound` that pass `this`):
+  `IsoDoor.Thump`, `IsoWindow.smashWindow` / `Thump` / `WeaponHit`, `IsoThumpable.Thump` / `WeaponHit` /
+  `animalHit`, `IsoBarricade.Thump` / `WeaponHit`, `IsoGenerator.update`, `BaseVehicle.onHornStart` /
+  `update`. Characters pass themselves (`addSound(self.character, …)` in vanilla Lua; `WorldSound` also
+  records `sourceIsZombie` and `sourceIsPlayer`). The source can be nil. The mod classifies it with
+  `instanceof` (`Hearing.categoryOf`); anything else is an unknown sound.
+- Recognized sources are drawn with verified calls: player-built doors and windows are `IsoThumpable` with
+  `isDoor()` / `isWindow()` (`server/ISObjectClickHandler.lua:164`) `[install]`; an object's `getSprite()` and
+  `getSquare()`; a vehicle's footprint from `vehicle:getScript():getExtents()` (x = width, z = length,
+  `client/Vehicles/ISUI/ISVehicleSeatUI.lua:206`) `[install]` and `vehicle:getWorldPos(localX, localY, localZ,
+  Vector3f)`. That last call rotates a vehicle-local point (x right, y up, z forward) by the vehicle's
+  transform and returns world x, y and level `[bytecode]`. `Vector3f.new()` with `:x()` / `:y()` is used by
+  vanilla Lua (`shared/TimedActions/ISRestAction.lua:218`) `[install]`. `getAngleY()` is **not** a heading: it
+  is the middle Euler angle (±90°) `[bytecode]`.
 - `Events.OnAmbientSound(name, x, y)` covers sound meta events and alarms.
 - There are **no** dedicated Lua events for footsteps, zombie vocalizations, doors or vehicles.
 - Multiplayer: zombie AI is server-authoritative. `sendClientCommand` and `sendServerCommand` are available. `[javadoc]`

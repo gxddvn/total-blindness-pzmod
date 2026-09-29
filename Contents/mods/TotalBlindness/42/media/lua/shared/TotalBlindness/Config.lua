@@ -33,14 +33,17 @@ local Config = {
         ringFadeFrom = 0.6, -- share of the way after which the rings dissipate; gone when the front stops
     },
 
-    ---Passive hearing: world sounds and nearby zombies become faint markers (client/TotalBlindness/Hearing.lua).
+    ---Passive hearing: world sounds and nearby zombies (client/TotalBlindness/Hearing.lua, SoundClassifier).
     hearing = {
         minIntensity = 0.08,     -- quieter sounds are not shown
         loudVolume = 40,         -- world-sound volume that counts as fully loud
-        markerMs = 1800,         -- how long a sound marker stays
-        maxMarkers = 24,         -- sound markers kept per player
+        markerMs = 1800,         -- how long a medium sound stays; louder ones stay longer
+        maxMarkers = 24,         -- sounds kept per player
         maxJitter = 1.5,         -- tiles of position error for the faintest sounds
-        showSourceHints = true,  -- subtle shape differences by source type (zombie, object, ...)
+        recognizeFrom = 0.45,    -- how clearly (0..1, closeness) a known source must be heard to be recognized
+        maxRings = 4,            -- rings of the pulsing indicator for the loudest sounds
+        maxFigures = 6,          -- recognized characters shown at once per player (SoundFigures)
+        showSourceHints = true,  -- partially recognized sounds show a small sign of their kind
         pollMs = 400,            -- how often nearby zombies are checked
         zombieRange = 14,        -- tiles; zombies farther away are never heard
         footstepRange = 5,       -- tiles; a moving zombie's steps are only heard this close

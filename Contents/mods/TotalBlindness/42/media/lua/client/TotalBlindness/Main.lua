@@ -7,6 +7,7 @@ local Darkness = require("TotalBlindness/Darkness")
 local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
 local EchoStore = require("TotalBlindness/EchoStore")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
+local SoundFigures = require("TotalBlindness/SoundFigures")
 local EcholocationController = require("TotalBlindness/EcholocationController")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local Hearing = require("TotalBlindness/Hearing")
@@ -14,7 +15,7 @@ local MapBlock = require("TotalBlindness/MapBlock")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
-    EcholocationController, EcholocationRenderer, Hearing, MapBlock, DebugOverlay }
+    SoundFigures, EcholocationController, EcholocationRenderer, Hearing, MapBlock, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -48,6 +49,7 @@ local function onCreatePlayer(playerIndex, player)
     EcholocationRenderer.reset(playerIndex)
     EcholocationController.reset(playerIndex)
     EchoStore.clear(playerIndex)
+    SoundFigures.reset(playerIndex)
     Hearing.reset(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
 end
@@ -74,6 +76,7 @@ local function onPlayerDeath(player)
     PlayerAvatar.onPlayerDeath(player)
     EcholocationRenderer.reset(playerIndex)
     EchoStore.clear(playerIndex)
+    SoundFigures.reset(playerIndex)
 end
 
 Events.OnGameBoot.Add(onGameBoot)
@@ -87,11 +90,12 @@ Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
--- Draw order before the UI: black canvas (tile technique), pulse picture, sound markers, debug numbers.
--- Frozen characters and the player's own body are UI models and come after.
+-- Draw order before the UI: black canvas (tile technique), pulse picture, sounds, debug numbers.
+-- Frozen characters (pulses and recognized sounds) and the player's own body are UI models and come after.
 Events.OnPreUIDraw.Add(Darkness.render)
 Events.OnPreUIDraw.Add(EcholocationRenderer.render)
 Events.OnPreUIDraw.Add(SoundRenderer.render)
+Events.OnPreUIDraw.Add(SoundFigures.render)
 Events.OnPreUIDraw.Add(DebugOverlay.render)
 if Events.OnWorldSound ~= nil then
     Events.OnWorldSound.Add(Hearing.onWorldSound)

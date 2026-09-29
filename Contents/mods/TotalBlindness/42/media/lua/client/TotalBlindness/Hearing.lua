@@ -1,8 +1,10 @@
----Passive hearing: what a blind player notices without clicking (design Q5). Each heard sound becomes a
----faint marker near its source, never an exact outline or a tracker (spec §21, §22).
+---Passive hearing: what a blind player notices without clicking (design Q5, spec v2 §22–27). Each heard
+---sound becomes an EchoEvent. What the engine says about its source decides how it is shown
+---(SoundClassifier): a clearly heard, known source is recognized and captured in the scan language as it was
+---at that moment; a faint one only gets a sign of its kind; an unknown one only a pulsing indicator.
 ---Two sources:
 ---  * world sounds: the engine's noise events (Events.OnWorldSound), e.g. doors, gunshots, breaking glass.
----    The player's own sounds are ignored; the click has its own echo.
+---    The player's own sounds, and their vehicle's, are ignored; the click has its own echo.
 ---  * nearby zombies: Lua gets no event for zombie voices or steps, so zombies in range are polled a few
 ---    times a second, and a zombie is "heard" with a chance that depends on what it is doing. This is an
 ---    approximation, documented in docs/technical-research.md.
@@ -12,6 +14,7 @@ local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local EchoEvent = require("TotalBlindness/EchoEvent")
 local EchoStore = require("TotalBlindness/EchoStore")
+local SoundClassifier = require("TotalBlindness/SoundClassifier")
 
 local Hearing = {}
 
@@ -34,33 +37,106 @@ function Hearing.perceive(distance, radius, loudness, multiplier, minIntensity)
     return intensity, closeness
 end
 
----@return string source type for EchoEvent.sourceType
-local function sourceTypeOf(source)
+---The category of a sound's source object (SoundClassifier), or nil when the engine gave none we can use.
+---Doors, windows, barricades, generators and vehicles pass themselves as the source of their sounds
+---(docs/game-api.md §5). IsoAnimal is an IsoPlayer, so it is checked first; player-built doors and windows
+---are IsoThumpables.
+---@return string|nil
+function Hearing.categoryOf(source)
     if source == nil then
-        return "unknown"
+        return nil
     elseif instanceof(source, "IsoZombie") then
-        return "zombie"
+        return SoundClassifier.ZOMBIE
+    elseif instanceof(source, "IsoAnimal") then
+        return SoundClassifier.ANIMAL
     elseif instanceof(source, "IsoPlayer") then
-        return "player"
+        return SoundClassifier.PERSON
     elseif instanceof(source, "BaseVehicle") then
-        return "vehicle"
+        return SoundClassifier.VEHICLE
+    elseif instanceof(source, "IsoDoor") then
+        return SoundClassifier.DOOR
+    elseif instanceof(source, "IsoWindow") then
+        return SoundClassifier.WINDOW
+    elseif instanceof(source, "IsoBarricade") then
+        return SoundClassifier.BARRICADE
+    elseif instanceof(source, "IsoThumpable") then
+        if source:isDoor() then
+            return SoundClassifier.DOOR
+        elseif source:isWindow() then
+            return SoundClassifier.WINDOW
+        end
+        return SoundClassifier.OBJECT
+    elseif instanceof(source, "IsoGenerator") then
+        return SoundClassifier.MACHINE
     elseif instanceof(source, "IsoObject") then
-        return "object"
+        return SoundClassifier.OBJECT
     end
-    return "unknown"
+    return nil
 end
 
----Adds a sound marker for the player, placed with an error that grows as confidence drops.
-local function addMarker(playerIndex, x, y, z, intensity, confidence, sourceType, now)
+local CORNERS = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }
+local corner -- Vector3f reused for vehicle corners
+
+---A vehicle's footprint in world coordinates: its script extents (x = width, z = length) turned into the
+---world by the vehicle's own transform (BaseVehicle.getWorldPos, docs/game-api.md §8).
+local function vehicleFootprint(vehicle)
+    local extents = vehicle:getScript():getExtents()
+    local halfWidth, halfLength = extents:x() / 2, extents:z() / 2
+    corner = corner or Vector3f.new()
+    local corners = {}
+    for i = 1, 4 do
+        vehicle:getWorldPos(CORNERS[i][1] * halfWidth, 0, CORNERS[i][2] * halfLength, corner)
+        corners[i] = { corner:x(), corner:y() }
+    end
+    return { corners = corners, z = vehicle:getZ() }
+end
+
+---What a recognized sound shows, captured now and never updated (the snapshot rule, spec v2 §10).
+---@return table|nil EchoEvent.reveal
+local function captureReveal(category, source)
+    local shownAs = SoundClassifier.shownAs(category)
+    if shownAs == SoundClassifier.FIGURE then
+        return { object = source, x = source:getX(), y = source:getY(), z = source:getZ(), dir = source:getDir() }
+    elseif shownAs == SoundClassifier.OUTLINE then
+        return vehicleFootprint(source)
+    elseif shownAs == SoundClassifier.SPRITE then
+        local sprite, square = source:getSprite(), source:getSquare()
+        if sprite ~= nil and square ~= nil then
+            return { sprite = sprite, x = square:getX(), y = square:getY(), z = square:getZ() }
+        end
+    end
+    return nil
+end
+
+local revealFailed = false
+
+---Adds a heard sound for the player. A recognized one is shown where its source really is; the others are
+---placed with an error that grows as confidence drops.
+local function addSound(playerIndex, x, y, z, intensity, confidence, category, source, now)
     local settings = Config.hearing
-    local jitter = settings.maxJitter * (1 - confidence)
+    local reveal
+    if not revealFailed and category ~= nil and source ~= nil and confidence >= settings.recognizeFrom then
+        local ok, result = pcall(captureReveal, category, source)
+        if ok then
+            reveal = result
+        else
+            revealFailed = true
+            Log.error("capturing recognized sounds failed and is switched off: " .. tostring(result))
+        end
+    end
+    local recognition = SoundClassifier.recognition(category, confidence, settings.recognizeFrom, reveal ~= nil)
+    local rings, duration = SoundClassifier.indicator(intensity, settings.markerMs, settings.maxRings)
+    local jitter = recognition == SoundClassifier.RECOGNIZED and 0 or settings.maxJitter * (1 - confidence)
     local event = EchoEvent.new(EchoEvent.SOUND, x + ZombRandFloat(-jitter, jitter), y + ZombRandFloat(-jitter, jitter), z,
         now, {
             intensity = intensity,
             radius = 0.3 + 0.5 * intensity + jitter * 0.5,
-            duration = settings.markerMs,
-            sourceType = sourceType,
+            duration = duration,
             confidence = confidence,
+            category = category,
+            recognition = recognition,
+            rings = rings,
+            reveal = reveal,
         })
     EchoStore.add(playerIndex, event, settings.maxMarkers)
 end
@@ -69,23 +145,28 @@ local worldSoundSamples = 0
 local worldSoundFailed = false
 
 local function handleWorldSound(x, y, z, radius, volume, source)
-    if worldSoundSamples < 3 then
-        -- The argument order comes from community event docs, not vanilla code: show real samples.
+    local category = Hearing.categoryOf(source)
+    if worldSoundSamples < 8 then
+        -- The arguments are read from bytecode (docs/game-api.md §5); the samples show which sources and
+        -- categories arrive in practice.
         worldSoundSamples = worldSoundSamples + 1
         Log.debug("OnWorldSound sample: x=" .. tostring(x) .. " y=" .. tostring(y) .. " z=" .. tostring(z)
-            .. " radius=" .. tostring(radius) .. " volume=" .. tostring(volume) .. " source=" .. tostring(source))
+            .. " radius=" .. tostring(radius) .. " volume=" .. tostring(volume) .. " source=" .. tostring(source)
+            .. " category=" .. tostring(category))
     end
     local settings = Config.hearing
     local loudness = math.min(1, math.max(0.25, volume / settings.loudVolume))
     local now = getTimestampMs()
     for playerIndex = 0, 3 do
         local player = getSpecificPlayer(playerIndex)
-        if player ~= nil and source ~= player and not player:isDead() and BlindnessManager.isActive(player) then
+        -- The player's own sounds, and those of the vehicle they sit in, are not news to them.
+        if player ~= nil and source ~= player and not player:isDead() and BlindnessManager.isActive(player)
+            and (source == nil or source ~= player:getVehicle()) then
             local dx, dy = x - player:getX(), y - player:getY()
             local intensity, confidence = Hearing.perceive(math.sqrt(dx * dx + dy * dy), radius, loudness,
                 BlindnessManager.hearingMultiplier(player), settings.minIntensity)
             if intensity ~= nil then
-                addMarker(playerIndex, x + 0.5, y + 0.5, z, intensity, confidence, sourceTypeOf(source), now)
+                addSound(playerIndex, x + 0.5, y + 0.5, z, intensity, confidence, category, source, now)
             end
         end
     end
@@ -165,7 +246,8 @@ local function pollZombies(player, playerIndex, now)
                         multiplier, settings.minIntensity)
                     if intensity ~= nil then
                         heard[zombie] = now
-                        addMarker(playerIndex, zx, zy, zombie:getZ(), intensity, confidence, "zombie", now)
+                        addSound(playerIndex, zx, zy, zombie:getZ(), intensity, confidence, SoundClassifier.ZOMBIE,
+                            zombie, now)
                     end
                 end
             end

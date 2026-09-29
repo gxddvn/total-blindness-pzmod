@@ -27,7 +27,9 @@ function DebugOverlay.render()
             local text = "Total Blindness  " .. tostring(Darkness.mode(playerIndex))
                 .. "  Echolocation " .. tostring(EcholocationSkill.level(player))
                 .. " (range " .. string.format("%.1f", EcholocationSkill.range(player)) .. ")"
-                .. "  sounds " .. tostring(SoundRenderer.stats.markers)
+                .. "  sounds " .. tostring(SoundRenderer.stats.markers) .. " (recognized "
+                .. tostring(SoundRenderer.stats.recognized) .. ", partial " .. tostring(SoundRenderer.stats.partial)
+                .. ", unknown " .. tostring(SoundRenderer.stats.unknown) .. ")"
             local pulse = EcholocationController.lastPulse
             if pulse ~= nil then
                 text = text .. "  last pulse: " .. (pulse.automatic and "auto" or "manual") .. ", "

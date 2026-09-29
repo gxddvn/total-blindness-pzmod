@@ -41,7 +41,7 @@ end
 -- Runner -----------------------------------------------------------------------------------------
 -- Suites to run: names given on the command line, or all of them.
 local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geometry_scanner", "test_hearing",
-    "test_echolocation" }
+    "test_echolocation", "test_sound_classifier" }
 if arg and #arg > 0 then SUITES = arg end
 
 local failures, passed = 0, 0

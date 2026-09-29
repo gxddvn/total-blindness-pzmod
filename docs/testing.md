@@ -142,7 +142,15 @@ afterwards before Claude has read `console.txt`.
 
 **E. Sounds, maps, lifecycle**
 
-12. Make world noise (slam a door, break a window): a faint ring near the source.
+12. Sounds (stand still, don't press K):
+    - A zombie growling **close** to you: a still zombie figure with dark lines appears where it was, then fades.
+      A zombie far away: only pulsing rings with a short upright line, not a figure.
+    - Knock on / break a window or a door nearby (or let a zombie thump one): the window or door itself
+      appears in grey where it is, for a moment. From far away: pulsing rings with a short bar.
+    - A car horn or engine nearby (a car with a key, or one another player drives): a dark car-sized shape with
+      white lines, pointing the way the car stood. *Screenshot.*
+    - A sound whose source the game does not name (e.g. thunder, if it comes): only pulsing rings, no shape.
+    - Louder sounds send more rings and last longer. Your own footsteps and your own car make nothing.
 13. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
     inventory → Check map: the character says "I can't see a map."
 14. Save and quit, then load: black again, the character and K still work, and Echolocation XP is kept.
@@ -150,7 +158,7 @@ afterwards before Claude has read `console.txt`.
     normally (none stays invisible from the previous character).
 
 **Send:**
-- the screenshots from steps 1, 6, 8 and 11;
+- the screenshots from steps 1, 6, 8, 11 and 12;
 - the step number of anything that looked wrong;
 - rough FPS while pulsing (step 6) and in automatic mode (step 10).
 
@@ -158,7 +166,9 @@ afterwards before Claude has read `console.txt`.
 - `darkness for player 0: shader`, then `tiles` after the switch;
 - `avatar on`;
 - `exclusion with base:deaf is mutual`;
-- in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`.
+- in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`;
+- in `-debug`, up to 8 `DEBUG: OnWorldSound sample: … source=… category=…` lines: they show which sources the
+  game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown.
 
 There must be no `ERROR` from `[TotalBlindness]`. A WARN about `Perks.Echolocation` means `perks.txt` did not
 load.
