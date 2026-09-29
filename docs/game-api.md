@@ -520,6 +520,12 @@ unless tagged otherwise.
   `isValid` (`:6`), grants the XP multiplier as pages are read (`checkMultiplier`, `addXpMultiplier`), and the
   inventory menu greys "Read" out in the dark (`ISInventoryPaneContextMenu.doLiteratureMenu`, `:1030`).
   `SkillBook[skill].perk` maps a book's skill to its perk (`server/XpSystem/XPSystem_SkillBook.lua`).
+- **Reading progress and multipliers** `[bytecode]`: `IsoGameCharacter` has `getAlreadyReadPages(fullType)`,
+  `setAlreadyReadPages(fullType, pages)`, `isReading()`, `isPlayerMoving()`, `isAsleep()`, `isSitOnGround()` and
+  `isSittingOnFurniture()`. The global `addXpMultiplier(player, perk, multiplier, minLevel, maxLevel)` applies it
+  directly in single player and, on a server, sends it to that player (`GameServer.addXpMultiplier`); vanilla
+  counts pages only where `not isClient()` (`ISReadABook.lua:28`). `getOnlinePlayers()` lists players on a
+  server (`server/Foraging/forageServer.lua:463`) `[install]`.
 - **Loot lists** `[install]`: flat `{ "BookCarpentry1", 10, … }` arrays under `ProceduralDistributions.list.<name>.items`
   (`server/Items/ProceduralDistributions.lua:5958`) and the room tables; `Events.OnPreDistributionMerge` runs before
   the merge (`server/Items/SuburbsDistributions.lua:208`).

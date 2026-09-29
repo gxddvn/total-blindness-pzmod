@@ -83,11 +83,11 @@ function BrailleReading.install()
     if installed then
         return
     end
-    installed = true
     if ISReadABook == nil or ISReadABook.isValid == nil then
-        Log.warn("ISReadABook.isValid not found; blind reading rules are off")
+        Log.warn("ISReadABook.isValid not found yet; blind reading rules are not installed")
         return
     end
+    installed = true
     local original = ISReadABook.isValid
     ISReadABook.isValid = function(self)
         if self.item == nil or self.character == nil then
@@ -106,6 +106,12 @@ function BrailleReading.install()
     end
 end
 
+-- Vanilla's shared/TimedActions load before shared/TotalBlindness, so the action is usually there already.
+-- The events are fallbacks, also for a dedicated server; installing twice changes nothing.
+if ISReadABook ~= nil then
+    BrailleReading.install()
+end
 Events.OnGameBoot.Add(BrailleReading.install)
+Events.OnServerStarted.Add(BrailleReading.install)
 
 return BrailleReading

@@ -19,5 +19,11 @@
     "Sandbox_TotalBlindness_FreezeMovingEntities": "Freeze moving things in scans",
     "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies, animals and other players are shown where they were at the moment of the pulse, not live.",
     "Sandbox_TotalBlindness_BrailleBookRatio": "Braille books per printed book",
-    "Sandbox_TotalBlindness_BrailleBookRatio_tooltip": "Braille editions of the skill books spawn wherever the printed ones do, at this share of their chance. 0.5 = one braille book for every two printed ones. 0 = none."
+    "Sandbox_TotalBlindness_BrailleBookRatio_tooltip": "Braille editions of the skill books spawn wherever the printed ones do, at this share of their chance. 0.5 = one braille book for every two printed ones. 0 = none.",
+    "Sandbox_TotalBlindness_ReadAloud": "Reading aloud",
+    "Sandbox_TotalBlindness_ReadAloud_tooltip": "Players close to someone reading a skill book learn from it too: they get the pages read while they listened, and the book's XP multiplier.",
+    "Sandbox_TotalBlindness_ReadAloudRadius": "Reading aloud: distance (tiles)",
+    "Sandbox_TotalBlindness_ReadAloudRadius_tooltip": "How close a listener must be. They must also be on the same floor, in the same room, standing still and awake.",
+    "Sandbox_TotalBlindness_ReadAloudMaxListeners": "Reading aloud: listeners",
+    "Sandbox_TotalBlindness_ReadAloudMaxListeners_tooltip": "How many players, the nearest, can follow one reader."
 }

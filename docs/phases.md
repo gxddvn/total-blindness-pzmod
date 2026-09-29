@@ -347,3 +347,15 @@ around the player and also darkens the character. See design D4.
   same floor, indoors or outdoors alike, once per line per player. That covers audiobooks, TV and radio.
 - Adding them to an existing world is safe: new media ids are appended to the save's list.
 
+**V6c reading aloud implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Mechanic** (spec §46): whoever reads a skill book, printed or braille, reads it to the players around
+  them. A listener gets the pages read while they were there (their own read progress for that book) and,
+  from those pages, the book's XP multiplier by vanilla's formula (every 10 % of the book, 10 % of its
+  maximum). The book must suit the listener's level, as for reading; illiterate listeners can learn this way.
+- **Limits** (§47): within `ReadAloudRadius` (3 tiles), same floor, same room, standing still, awake, not
+  reading themselves, not deaf; at most `ReadAloudMaxListeners` (4), the nearest. Pages only count from the
+  moment a listener is there, so nobody gets more than they heard. It can be switched off (`ReadAloud`).
+- **Where it runs**: after vanilla's `ISReadABook:update`, where pages are counted: in single player, and on
+  the server in multiplayer, where the global `addXpMultiplier` sends the multiplier to the listener's client
+  (`[bytecode]` `LuaManager.GlobalObject.addXpMultiplier`). No new network messages.
+

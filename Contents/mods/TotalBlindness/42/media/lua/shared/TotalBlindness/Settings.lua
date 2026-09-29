@@ -15,6 +15,9 @@ Settings.DEFAULTS = {
     EchoNoiseSpread = 0.5,
     FreezeMovingEntities = true,
     BrailleBookRatio = 0.5,
+    ReadAloud = true,
+    ReadAloudRadius = 3,
+    ReadAloudMaxListeners = 4,
 }
 
 ---@param name string option name as in media/sandbox-options.txt

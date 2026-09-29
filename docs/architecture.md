@@ -76,6 +76,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `BrailleReading` | shared | Blind readers cannot read print; braille editions need no light and only blind readers can read them (wraps `ISReadABook.isValid` on client and server) | ✅ v2 |
 | `ReadingMenu` | client | The inventory "Read"/"Inspect" entries under those rules (wraps `doLiteratureMenu`, `doPrintMediaMenu`) | ✅ v2 |
 | `Audiobooks` | shared | Audiobooks as vanilla recorded media on retail CDs: XP for everyone who hears them, through vanilla's own media code | ✅ v2 |
+| `ReadAloud` | shared | Players close to someone reading a skill book get the pages read while they listened and the book's multiplier; runs where vanilla counts pages (SP, MP server) | ✅ v2 |
 | `BrailleLoot` | server | Adds braille editions to every loot list that has the printed book, at `BrailleBookRatio` of its weight | ✅ v2 |
 | `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates); closes maps already open when blindness starts | ✅ v2 |
 | `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |

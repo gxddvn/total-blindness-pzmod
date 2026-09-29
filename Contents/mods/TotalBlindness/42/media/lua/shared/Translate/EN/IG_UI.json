@@ -2,5 +2,6 @@
     "IGUI_perks_Echolocation": "Echolocation",
     "IGUI_TotalBlindness_CannotSeeMap": "I can't see a map.",
     "IGUI_TotalBlindness_CannotSeeText": "I can't see the text.",
-    "IGUI_TotalBlindness_CannotReadBraille": "It's in braille. I can't read it."
+    "IGUI_TotalBlindness_CannotReadBraille": "It's in braille. I can't read it.",
+    "IGUI_TotalBlindness_Listening": "Listening to the reading"
 }
