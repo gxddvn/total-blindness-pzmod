@@ -17,5 +17,7 @@
     "Sandbox_TotalBlindness_EchoNoiseSpread": "Click noise randomness",
     "Sandbox_TotalBlindness_EchoNoiseSpread_tooltip": "How much each click's noise radius varies downwards, so farther zombies only sometimes hear it. 0.5 = between half and the full radius.",
     "Sandbox_TotalBlindness_FreezeMovingEntities": "Freeze moving things in scans",
-    "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies, animals and other players are shown where they were at the moment of the pulse, not live."
+    "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies, animals and other players are shown where they were at the moment of the pulse, not live.",
+    "Sandbox_TotalBlindness_BrailleBookRatio": "Braille books per printed book",
+    "Sandbox_TotalBlindness_BrailleBookRatio_tooltip": "Braille editions of the skill books spawn wherever the printed ones do, at this share of their chance. 0.5 = one braille book for every two printed ones. 0 = none."
 }

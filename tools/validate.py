@@ -395,7 +395,7 @@ def check_references(version_dir):
             pass  # reported by check_files
     for lua_file in sorted((media / "lua").rglob("*.lua")) if (media / "lua").is_dir() else []:
         for line_no, line in enumerate(lua_file.read_text(encoding="utf-8").splitlines(), 1):
-            for key in re.findall(r'getText\(\s*"(UI_TotalBlindness[^"]*|UI_trait_totalblindness[^"]*)"', line):
+            for key in re.findall(r'"((?:UI|IGUI)_TotalBlindness_\w+|UI_trait_totalblindness\w*)"', line):
                 if key not in keys:
                     report("FAIL", f"{rel(lua_file)}:{line_no}: translation key '{key}' is missing from Translate/EN")
 

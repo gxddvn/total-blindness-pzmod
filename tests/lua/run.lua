@@ -6,10 +6,17 @@
 -- are stubbed here with the minimum each module touches; tests replace them as needed.
 
 local MOD_LUA = "Contents/mods/TotalBlindness/42/media/lua/"
-package.path = MOD_LUA .. "shared/?.lua;" .. MOD_LUA .. "client/?.lua;tests/lua/?.lua;" .. package.path
+package.path = MOD_LUA .. "shared/?.lua;" .. MOD_LUA .. "client/?.lua;" .. MOD_LUA .. "server/?.lua;tests/lua/?.lua;"
+    .. package.path
 
 -- Game global stubs ------------------------------------------------------------------------------
 isDebugEnabled = function() return false end
+-- Events.X.Add(fn) at module load: accepted and ignored.
+Events = setmetatable({}, { __index = function(events, name)
+    local event = { Add = function() end, Remove = function() end }
+    rawset(events, name, event)
+    return event
+end })
 getTimestampMs = function() return 0 end
 ZombRandFloat = function(min, max) return (min + max) / 2 end
 LOG_LINES = {}
@@ -41,7 +48,7 @@ end
 -- Runner -----------------------------------------------------------------------------------------
 -- Suites to run: names given on the command line, or all of them.
 local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geometry_scanner", "test_hearing",
-    "test_echolocation", "test_sound_classifier", "test_memory_map", "test_spatial_memory" }
+    "test_echolocation", "test_sound_classifier", "test_memory_map", "test_spatial_memory", "test_braille" }
 if arg and #arg > 0 then SUITES = arg end
 
 local failures, passed = 0, 0

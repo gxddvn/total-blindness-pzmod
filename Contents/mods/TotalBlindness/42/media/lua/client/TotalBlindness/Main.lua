@@ -14,11 +14,12 @@ local Hearing = require("TotalBlindness/Hearing")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 local MapBlock = require("TotalBlindness/MapBlock")
+local ReadingMenu = require("TotalBlindness/ReadingMenu")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
     SoundFigures, EcholocationController, EcholocationRenderer, Hearing, SpatialMemory, MemoryRenderer, MapBlock,
-    DebugOverlay }
+    ReadingMenu, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -34,6 +35,7 @@ local function onGameBoot()
     end
     TraitSetup.makeExclusionsMutual()
     MapBlock.install()
+    ReadingMenu.install()
 end
 
 ---@param player IsoPlayer|nil

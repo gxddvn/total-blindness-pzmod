@@ -162,7 +162,15 @@ afterwards before Claude has read `console.txt`.
 15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty.
 16. Break a wall or move furniture you remember (debug is fine), then pulse there 2–3 times: it fades.
 
-**G. Maps and lifecycle**
+**G. Reading**
+
+17a. Blind: right-click any printed book or magazine → "Read" is greyed out ("You are blind: print …").
+17b. Debug-spawn `TotalBlindness.BrailleBookCarpentry1` (Items List, search "Braille"): it reads, even at night
+     in a dark room, and the Carpentry XP multiplier appears as with the printed book. A sighted character
+     cannot read it ("Written in braille").
+17c. Check a bookstore or library shelf (or several houses): braille books turn up, rarer than printed ones.
+
+**G2. Maps and lifecycle**
 
 17. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
     inventory → Check map: the character says "I can't see a map."

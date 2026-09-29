@@ -41,7 +41,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V3 | Sound events: recognized vs unknown, generic pulsing indicator, click heard by zombies | IN PROGRESS |
 | V4 | Spatial memory: structures, routes and roads; persistence; weaker look than live scans | IN PROGRESS |
 | V5 | Map and minimap blocked for blind players | IN PROGRESS |
-| V6 | Blind books, audiobooks, shared learning | TODO |
+| V6 | Blind books, audiobooks, shared learning | IN PROGRESS |
 | V7 | Serum: item, two global spawns, treatment to Short Sighted | TODO |
 | V8 | Multiplayer surgery | TODO |
 | V9 | Balance, multiplayer, save/load, performance | TODO |
@@ -323,4 +323,17 @@ around the player and also darkens the character. See design D4.
   pulse. Minor fixes: paths no longer cross walls, the drawing cache is bounded and keyed by numbers, empty
   tables are dropped, a memory drawing bug no longer switches the sound markers' line mode, and nothing is
   removed from a table while `pairs` walks it.
+
+**V6a braille books implemented (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Items** (spec §43): `tools/gen_learning_items.py` reads the installed game and writes a braille edition of
+  each of the 120 vanilla skill books (24 skills × 5 volumes): same skill, levels and pages (so the same XP
+  multiplier as the printed book, through vanilla's own reading code), twice the weight, name "… (Braille)".
+  A test fails when the game's books change and the files were not regenerated.
+- **Reading rules** (§42): a blind character cannot read print (books, magazines, newspapers, pictures); a
+  braille book is read by touch, needs no light, and only a blind reader can read it (assumption: sighted
+  characters do not read braille). Vanilla's other checks stay (illiterate, too hard, too simple, asleep).
+  `ISReadABook.isValid` is wrapped in shared code, so client and server agree; the inventory menu shows the
+  reason on a greyed-out "Read".
+- **Loot**: every vanilla loot list that has a skill book also gets its braille edition at
+  `BrailleBookRatio` × its weight (sandbox, default 0.5: one braille book for every two printed ones).
 

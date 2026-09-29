@@ -14,6 +14,7 @@ Settings.DEFAULTS = {
     EchoNoiseRadius = 8,
     EchoNoiseSpread = 0.5,
     FreezeMovingEntities = true,
+    BrailleBookRatio = 0.5,
 }
 
 ---@param name string option name as in media/sandbox-options.txt

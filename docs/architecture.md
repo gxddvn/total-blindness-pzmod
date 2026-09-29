@@ -72,6 +72,10 @@ Status: ✅ exists · ⏳ planned (phase).
 | `SpatialMemory` | client | Learns memory from pulses (structure reached, roads nearby, contradictions where the wave passed) and from walking (routes, roads); keeps it in the character's modData | ✅ v2 |
 | `MemoryRenderer` | client | Draws remembered structure around the player on their floor: thin, dim, cool lines weaker than any live scan; nearest chunks first within a line budget | ✅ v2 |
 | `LinePainter` | client | Shared screen lines for overlays (sounds, memory): one budget per frame, `renderline` with a `renderPoly` fallback | ✅ v2 |
+| `LearningData` | shared | Generated (`tools/gen_learning_items.py`): the 120 vanilla skill books with braille editions, the 23 audiobooks and their line codes | ✅ v2 |
+| `BrailleReading` | shared | Blind readers cannot read print; braille editions need no light and only blind readers can read them (wraps `ISReadABook.isValid` on client and server) | ✅ v2 |
+| `ReadingMenu` | client | The inventory "Read"/"Inspect" entries under those rules (wraps `doLiteratureMenu`, `doPrintMediaMenu`) | ✅ v2 |
+| `BrailleLoot` | server | Adds braille editions to every loot list that has the printed book, at `BrailleBookRatio` of its weight | ✅ v2 |
 | `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates); closes maps already open when blindness starts | ✅ v2 |
 | `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |
 | `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view with pulse rings | ✅ v2 |
