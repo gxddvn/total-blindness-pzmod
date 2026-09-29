@@ -48,6 +48,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V10 | Spec completeness: pulse sweep (§16, §66), missing settings (§69), memory forgetting (§70), vehicles in tile snapshots (§85) | IN PROGRESS |
 | V11 | Packaging: a clean Workshop build checked like the game's uploader, copies for multiplayer tests (master spec §33–34, §42) | COMPLETE |
 | V12 | Ukrainian translation of every text, generated book and audiobook names included | IN PROGRESS |
+| V13 | The serum's own inventory icon | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -478,3 +479,12 @@ around the player and also darkens the character. See design D4.
 - How the game loads mod translations, stacks languages over English and reads `Mod.json` was read from the
   bytecode ([game-api.md §2](game-api.md)). `validate.py` now checks every language against English: no extra keys,
   the same placeholders, `%%` for a literal percent, and a warning for untranslated keys.
+
+**V13 serum icon (2026-09-29), awaiting the final test [TF step 21](testing.md#tf-full-test-spec-v2):**
+- The Optic Nerve Serum no longer borrows the antibiotics' icon. `tools/gen_images.py` draws a 32×32 vial of
+  echo-teal liquid with an eye on it, outlined so it reads on light and dark inventory backgrounds:
+  `media/textures/Item_TotalBlindness_OpticNerveSerum.png`, used as `Icon = TotalBlindness_OpticNerveSerum`. On the
+  ground the serum keeps the antibiotics' 3D model.
+- The icon lookup (`Item_X`, then `media/textures/Item_X.png`, else a question mark) was read from the bytecode
+  ([game-api.md §1](game-api.md)). `validate.py` fails when one of the mod's own icons has no file and checks the
+  32×32 size.

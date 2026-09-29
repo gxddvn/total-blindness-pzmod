@@ -5,6 +5,7 @@ Outputs (paths relative to the repo root):
   preview.png                                                          256x256  Workshop preview
   Contents/mods/TotalBlindness/42/poster.png                           256x256  in-game mod list poster
   Contents/mods/TotalBlindness/42/media/ui/Traits/trait_totalblindness.png  18x18  trait icon
+  Contents/mods/TotalBlindness/42/media/textures/Item_TotalBlindness_OpticNerveSerum.png  32x32  serum icon
 
 Usage: python3 tools/gen_images.py
 """
@@ -177,11 +178,67 @@ def trait_icon():
     return c
 
 
+def rounded_box_distance(px, py, cx, cy, half_w, half_h, radius):
+    """Signed distance from a point to a rounded rectangle (negative inside)."""
+    qx = abs(px - cx) - (half_w - radius)
+    qy = abs(py - cy) - (half_h - radius)
+    outside = math.hypot(max(qx, 0.0), max(qy, 0.0))
+    return outside + min(max(qx, qy), 0.0) - radius
+
+
+def serum_icon():
+    """32x32 inventory icon of the Optic Nerve Serum: a stoppered vial of echo-teal liquid with an eye on it.
+
+    Drawn per pixel from distances to the shapes (anti-aliased), with a dark outline so it reads on the light
+    and dark inventory backgrounds.
+    """
+    c = Canvas(32, 32)
+    outline, glass, liquid, liquid_top = (18, 24, 30), (205, 228, 238), (40, 160, 175), ECHO
+    stopper, eye_white, iris_colour, pupil = (92, 96, 108), (245, 250, 250), (22, 96, 110), (10, 12, 16)
+    level = 14.5  # liquid surface (pixel row)
+    # The eye: a lens (two intersecting circles) 10 px wide and 5 px tall, centred on the liquid.
+    eye_x, eye_y, sagitta, half_chord = 16.0, 21.0, 2.5, 5.0
+    lens_radius = (half_chord ** 2 + sagitta ** 2) / (2 * sagitta)
+    lens_offset = lens_radius - sagitta
+
+    def cover(distance):
+        return max(0.0, min(1.0, 0.5 - distance))
+
+    for y in range(32):
+        for x in range(32):
+            px, py = x + 0.5, y + 0.5
+            body = rounded_box_distance(px, py, 16.0, 19.5, 7.0, 9.5, 3.0)
+            neck = rounded_box_distance(px, py, 16.0, 8.5, 3.5, 2.5, 0.5)
+            cap = rounded_box_distance(px, py, 16.0, 4.5, 4.5, 2.5, 1.0)
+            shape = min(body, neck, cap)
+            lens = max(math.hypot(px - eye_x, py - (eye_y + lens_offset)) - lens_radius,
+                       math.hypot(px - eye_x, py - (eye_y - lens_offset)) - lens_radius)
+            iris = math.hypot(px - eye_x, py - eye_y)
+            layers = [
+                (outline, cover(shape - 1.0)),
+                (glass, 0.55 * cover(min(body, neck))),
+                (stopper, cover(cap)),
+                (liquid, cover(body) * max(0.0, min(1.0, py - level))),
+                (liquid_top, cover(body) * max(0.0, 1.0 - abs(py - level - 0.5)) * 0.9),
+                ((255, 255, 255), 0.45 * cover(abs(px - 11.5) - 0.5) * (1.0 if 12.0 <= py <= 26.0 else 0.0)),
+                (outline, cover(lens - 0.9)),
+                (eye_white, cover(lens)),
+                (iris_colour, cover(iris - 2.3) * cover(lens)),
+                (pupil, cover(iris - 1.2)),
+                ((255, 255, 255), cover(math.hypot(px - 15.2, py - 20.2) - 0.45)),
+            ]
+            for colour, coverage in layers:
+                if coverage > 0:
+                    c.plot(x, y, colour, int(255 * coverage))
+    return c
+
+
 def main():
     image = poster()
     image.save(ROOT / "preview.png", with_alpha=False)
     image.save(MOD_VERSION_DIR / "poster.png", with_alpha=False)
     trait_icon().save(MOD_VERSION_DIR / "media" / "ui" / "Traits" / "trait_totalblindness.png")
+    serum_icon().save(MOD_VERSION_DIR / "media" / "textures" / "Item_TotalBlindness_OpticNerveSerum.png")
 
 
 if __name__ == "__main__":

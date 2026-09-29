@@ -386,6 +386,13 @@ def check_references(version_dir):
         for ref in re.findall(r"file\s*=\s*(media/[^,\s]+)", text):
             if not (version_dir / ref).is_file() and not (MOD_DIR / "common" / ref).is_file():
                 report("FAIL", f"{rel(script)}: '{ref}' does not exist in 42/ or common/")
+        # Icon = X shows the texture Item_X: the game's packs first, then media/textures/Item_X.png ([bytecode]).
+        for icon in re.findall(r"^\s*Icon\s*=\s*([\w.]+)\s*,", text, flags=re.M):
+            png = media / "textures" / f"Item_{icon}.png"
+            if png.is_file():
+                check_png(png, (32, 32))
+            elif icon.startswith(MOD_ID):
+                report("FAIL", f"{rel(script)}: icon '{icon}' has no media/textures/Item_{icon}.png")
     keys = {}
     translate = media / "lua" / "shared" / "Translate" / "EN"
     for path in sorted(translate.glob("*.json")) if translate.is_dir() else []:

@@ -62,6 +62,13 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
 - A literal `%` in display text must be written `%%`: translation texts are Java format strings (§2 →
   Translation). `[bytecode]`
 
+**Item icons** `[bytecode]` (`Item.DoParam`, `Texture.trygetTexture`, 42.21). `Icon = X` in an item script names the
+texture `"Item_{}"` (`Item_X`). `trygetTexture` looks it up among the loaded textures (the game's packs) first, then
+as a file `"media/textures/{}"` + `".png"` resolved through the mods (`ZomboidFileSystem.getString`); with neither,
+the item shows `media/inventory/Question_On.png`. So a mod's own icon is `media/textures/Item_X.png`; the icons in
+subscribed Build 42 mods on this Mac are 32×32 (2 273 of 2 292 files). The flat ground sprite is
+`media/inventory/world/WItem_X.png`, which items with a `WorldStaticModel` do not need.
+
 **Workshop upload checks** `[bytecode]` (`SteamWorkshopItem`, 42.21). The uploader takes an item folder from
 `Zomboid/Workshop/`: its content folder is `<item>/Contents` and its preview `<item>/preview.png` (string templates
 `"{}{}Contents"`, `"{}{}preview.png"`). Only these two are uploaded (`SteamWorkshop.SubmitWorkshopItem` passes

@@ -178,7 +178,8 @@ afterwards before Claude has read `console.txt`.
 
 **H. Serum**
 
-21. Debug-spawn `TotalBlindness.OpticNerveSerum`. Blind: right-click → "Inject the serum" (about 5 s). Most
+21. Debug-spawn `TotalBlindness.OpticNerveSerum`. In the inventory it has its own icon, a small vial of teal
+    liquid with an eye on it (not a question mark, not the antibiotics). Blind: right-click → "Inject the serum" (about 5 s). Most
     tries say "Nothing. Still dark."; set the sandbox chance to 1 in a test world to see a cure: the world comes
     back blurry (Short Sighted), the trait list shows Short Sighted instead of Total Blindness, maps work.
     A sighted character sees the option greyed out.

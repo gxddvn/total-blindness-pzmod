@@ -18,8 +18,9 @@ TotalBlindness/                     repo root = Zomboid/Workshop/TotalBlindness
 │       ├── mod.info, poster.png
 │       └── media/
 │           ├── registries.lua      trait ids; the game runs it before all Lua and scripts
-│           ├── scripts/            trait definition (character_trait_definition)
+│           ├── scripts/            trait definition, braille books, serum, sounds
 │           ├── ui/Traits/          trait icon
+│           ├── textures/           item icons (Item_TotalBlindness_OpticNerveSerum.png)
 │           └── lua/
 │               ├── shared/TotalBlindness/   model + logic usable on client and server
 │               ├── shared/Translate/EN/, UA/ texts in English and Ukrainian (UA mirrors EN key for key)
@@ -143,6 +144,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `require` paths | `TotalBlindness/<Module>` |
 | Translation keys | `UI_trait_totalblindness`, `UI_trait_totalblindnessDesc` |
 | Trait icon | `media/ui/Traits/trait_totalblindness.png` (18×18) |
+| Item ids | `TotalBlindness.OpticNerveSerum`, `TotalBlindness.Braille<vanilla book>` |
+| Serum icon | `Icon = TotalBlindness_OpticNerveSerum` → `media/textures/Item_TotalBlindness_OpticNerveSerum.png` (32×32) |
 
 ## Module loading
 
