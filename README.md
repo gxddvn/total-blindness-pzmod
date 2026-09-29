@@ -1,28 +1,30 @@
 # Total Blindness: a Project Zomboid mod
 
 A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes dark, and the character
-perceives it only through sound. At the press of a key the character clicks, a wave spreads out, and the world
-inside it appears for a moment as a dark scanned picture: a frozen snapshot, while the real world goes on.
-The click is a real noise, so zombies hear it.
+perceives it only through sound. At the press of a key the character clicks, a wave spreads out, and what it
+reaches appears for a moment as white line drawings: striped wall planes, door and window frames, furniture,
+trees, and zombies as skeletal silhouettes. It is a frozen snapshot of what the wave detected, never the game's
+own picture, while the real world goes on. The click is a real noise, so zombies hear it.
 
-> **Status: prototype, awaiting its first full playtest.** All of spec v2 is built and statically checked (unit
-> tests, the game's own files and bytecode, code reviews), but none of it has been seen in the game yet. See the
-> [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
+> **Status: prototype.** All of spec v2 and the spec v3 picture are built and statically checked (unit tests, the
+> game's own files and bytecode, code reviews). Only the first spec v2 picture has been seen in the game so far.
+> See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays
 
 - Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
   character and the UI are visible. Maps and the minimap are unavailable.
 - Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
-  wheel, to click your tongue. A ring spreads from you, and inside it the
-  world appears as a dark scanned picture for a few seconds. It is a **snapshot**: zombies are shown frozen
-  where they were at the click, not where they are now. Zombies can hear the clicks.
+  wheel, to click your tongue. A ring spreads from you, and what it passes appears as abstract shapes for a few
+  seconds: walls as striped planes, doorways, windows, fences, furniture of its kind (a table on legs, a chair
+  with its back), stairs, trees, cars as wireframes. It is a **snapshot**: zombies are skeletal silhouettes
+  frozen where and as they were at the click, not where they are now. Zombies can hear the clicks.
 - The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic
   echolocation** (mod option) clicks for you, but teaches almost nothing and keeps making noise.
-- Between clicks you hear the world: a familiar sound heard clearly shows its source in the same scanned style
-  (a zombie's figure, a car's outline, a door); a faint or unknown one shows only as pulsing rings.
-- Places you pulse and walk through again and again stay as faint remembered lines: walls, doors, furniture,
-  your usual routes and the roads. Small loot is never remembered.
+- Between clicks you hear the world: a familiar sound heard clearly shows its source in the same style (a
+  zombie's silhouette, a car's wireframe, a door in its frame); a faint or unknown one shows only as pulsing rings.
+- Places you pulse and walk through again and again stay as faint remembered outlines in the same shapes: walls,
+  doorways, furniture by kind, your usual routes and the roads. Small loot is never remembered.
 - Printed books are closed to you. Braille editions of every skill book, audiobooks on CDs, and a friend reading
   aloud still teach you.
 - Two ways back: a very rare serum (two per world) that may leave you short-sighted, and eye surgery by another
@@ -71,7 +73,7 @@ To hand the mod to another player, or to test a hosted game, build a clean copy 
 
 - Build 42 only.
 - Multiplayer support is built (XP and memory go through the server) but not yet tested.
-- The scanned picture replaces the game's `screen.frag` shader, so it conflicts with other mods that replace it.
-  The fallback picture ("Tile snapshot", mod options) does not use the shader.
-- In multiplayer, with the shader picture, other players' name tags show through the darkness; a server can turn
-  name display off. Details in [phases.md](docs/phases.md) (V10).
+- The black world comes from the mod's copy of the game's `screen.frag` shader, so it conflicts with other mods
+  that replace that shader.
+- In multiplayer, other players' name tags show through the darkness; a server can turn name display off.
+  Details in [phases.md](docs/phases.md) (V10).

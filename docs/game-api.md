@@ -373,11 +373,13 @@ This is the closest vanilla analogue to our click.
   - `drawPolygon(...)`
   - `drawRect(...)`
 - In these UI methods **alpha comes first**. In SpriteRenderer calls it comes last.
-- `getRenderer()` returns a SpriteRenderer `[vanilla]`. Its methods, per `[javadoc]`:
-  - `renderline(tex, x1, y1, x2, y2, r, g, b, a[, thickness])`
-  - `renderlinef(...)`
-  - `renderPoly(x1..y4, r, g, b, a)`
-  - `renderRect(x, y, w, h, r, g, b, a)`
+- `getRenderer()` returns a SpriteRenderer `[vanilla]`. Its methods, per the 42.21 bytecode (`SpriteRenderer`,
+  `GenericSpriteRenderState`) `[bytecode]`:
+  - `renderlinef(tex, x1, y1, x2, y2, r, g, b, a, w1, w2)`, all floats. The quad is offset by ±w in both x and y at
+    each end, so the visible width is about 2w (up to 2.8w on a diagonal). The mod draws its lines with it.
+  - `renderlinef(tex, x1, y1, x2, y2, r, g, b, a, int w)`
+  - `renderline(tex, int x1, int y1, int x2, int y2, r, g, b, a[, w])`: coordinates rounded down to whole pixels.
+  - `renderPoly(x1..y4, r, g, b, a)`; `renderRect(int x, int y, int w, int h, r, g, b, a)`.
 - The only vanilla `renderPoly` call is in a WIP file whose event hook is commented out
   (`server/ISBuildingBlueprintManager.lua:1,52`). It proves nothing about runtime use. Treat as `[unverified]`.
 - Plan: a dashed line is many short segments, one draw call per dash. Cap the dash count per frame.
@@ -547,6 +549,10 @@ unless tagged otherwise.
   - Ranges (`getMin`..`getMax`): radius 0..50 tiles, gradient 0..20, blur, desaturation and darkness 0..1.
     `setEnabled(true)` starts a fade-in flag, which override leaves untouched; the shader's "enabled" is
     `enabled or fading in or fading out`.
+- **Doors, windows, barricades** `[bytecode]`: `IsoDoor`, `IsoWindow` and `IsoThumpable` have `getNorth()` (on the
+  north side of their square, else the west) and `IsOpen()`; `isWindow()` is on `IsoObject`. `IsoBarricade` has no
+  side of its own: `getBarricadedObject()` is the door or window it covers, and `getNumPlanks()`, `isMetal()`,
+  `isMetalBar()` tell what it is made of.
 - **Tile properties** `[bytecode]` (`PropertyContainer`, 42.21): `sprite:getProperties()` reads a property with
   `get(name)`, nil when the tile lacks it, and tests one with `has(name)`. There is **no `Val`** (no vanilla use;
   vanilla reads e.g. `props:get("Facing")`, `shared/Moveables/ISMoveableSpriteProps.lua:132`). Furniture is named

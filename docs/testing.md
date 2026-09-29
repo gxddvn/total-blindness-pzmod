@@ -88,7 +88,7 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 5. Esc → **Save and quit** → load the same save: black again, with the character.
 6. New game **without** the trait: normal visuals.
 
-**Expected** in `console.txt`: `darkness on for player 0` and `avatar on for player 0` in blind games, and
+**Expected** in `console.txt`: `darkness for player 0: on` and `avatar on for player 0` in blind games, and
 none in the game without the trait.
 
 ### TF: full test (spec v2)
@@ -99,8 +99,7 @@ afterwards before Claude has read `console.txt`.
 
 **A. Options and character**
 1. Main menu → Options → **Mods** tab → **Total Blindness**. It lists the echolocation key (K), Automatic
-   echolocation, Automatic interval, and Echolocation picture (Scanned world / Tile snapshot).
-   *Screenshot.*
+   echolocation and Automatic interval (no picture choice any more). *Screenshot.*
 2. New Game → Solo → Custom sandbox, if you want to see the **Total Blindness** settings page. Otherwise use
    any preset.
 3. Traits screen: **Total Blindness** gives **+12**, and Deaf is excluded in both orders. Take it and start.
@@ -108,58 +107,74 @@ afterwards before Claude has read `console.txt`.
 
 **B. Darkness and pulse**
 
-5. Everything is black except your character and the UI. The bottom-left debug line shows `shader`,
+5. Everything is black except your character and the UI. The bottom-left debug line shows
    `Echolocation 0 (range 4.0)`.
-6. Press **K** indoors and outdoors near trees, a road, a car and a fence. You hear a double click, and a
-   ring expands from you. Inside it the world should show **dark, with white scan lines and bright edges**:
-   trees, roads, walls and cars recognizable, dimmer towards the edge. The rings **fade out before they stop**:
-   no bright circle stays at the edge of the range. The picture fades after about 3 s.
+6. Press **K** indoors and outdoors near trees, a car and a fence. You hear a double click, and a dashed cyan
+   ring runs out from you. What it passes appears as **white line drawings, never the game's own picture**
+   (spec v3):
+   - walls are planes with horizontal stripes (more stripes near you, fewer far away);
+   - doorways are frames, windows frames with a cross, fences rows of posts;
+   - furniture is an outlined box of its kind, trees a trunk under canopy rings, cars a wireframe with a cabin.
+
+   A wall appears as the ring passes along it. Walls between you and the camera (south and east of you) are
+   drawn low, so they never hide you. The ring **fades before it stops**: nothing marks the edge of the range.
+   The drawing stays about 3 s, then fades. There are no colours, no textures and no circle of the real world.
    - *Screenshots: mid-pulse and at full reveal.*
-   - At the moment of enabling (first frames of darkness) and when switching the picture technique, the screen
-     should go straight to black, never show a dark vignette with a clear circle.
-   - Seeing **normal colours in a clear circle** instead means the mod's shader did not load. Switch Mods
-     options → Echolocation picture → **Tile snapshot** and repeat step 6. That is an important result.
+   - When blindness starts, the screen goes straight to black, never a dark vignette with a clear circle.
+   - Seeing **the real world in normal colours** (in a circle or anywhere) means the mod's shader did not load:
+     note it and send `console.txt`. There is no fallback picture any more.
 7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again. Press K again
    while a picture is still up: the new wave sweeps through it instead of blanking the screen.
 
 **C. Zombies (snapshot rule)**
 
-8. Pulse near zombies. Each appears as a still figure with dark lines **where it was at the click**, in a
-   standing pose (not arms spread in a T), and stays there while fading, even though the real zombie keeps
-   moving. The real zombies must **not** be visible in the scan, not even flickering. Pulse again: the figures
-   jump to the new positions. Zombies nearby may hear the click and come. *Screenshot.*
-   - If there are animals nearby (a farm), pulse at them too: they should appear frozen at a natural size, or
-     at least not live. Note what you see.
+8. Pulse near zombies. Each appears as a **skeletal, striped silhouette**: a head circle, a spine with ribs
+   across it, arms reaching forward the way it faced. It stands **where it was at the click** and stays there
+   while fading, even though the real zombie keeps moving. A crawler lies low; an attacking one leans in. The
+   real zombies must **not** be visible, not even flickering. Pulse again: the silhouettes jump to the new
+   positions. Zombies nearby may hear the click and come. *Screenshot.*
+   - If there are animals nearby (a farm), pulse at them too: four-legged silhouettes at roughly their size
+     (a chicken small, a cow tall). Note what you see.
 
-**D. Skill, automatic mode, tile picture**
+**D. Skill, automatic mode, furniture**
 
 9. Pulse manually about 30–50 times: Echolocation reaches **level 1**, and the range in the debug line grows.
 10. Mods options → **Automatic echolocation** on, interval **0.5 s**: "ping ping ping", every half second
     (the debug line shows `auto every 0.5 s`). Each ping sweeps through the picture: it never goes black between
-    pings, and frozen figures change only where the new wave has passed. XP barely moves. Set the interval to
+    pings, and silhouettes change only where the new wave has passed. XP barely moves. Set the interval to
     4 s: slower pings. In a world whose sandbox "Automatic echolocation: shortest interval" is 3, a 0.5 s choice
     gives pings every 3 s and the message "Automatic clicks: every 3.0 s (server minimum)". Type a sentence with
     "k" in the chat: no pulse. Pause the game (Esc) and press K: no pulse. Switch automatic mode off again.
-11. Mods options → Echolocation picture → **Tile snapshot**. A pulse redraws the real tiles around you,
-    frozen, for about 3 s; cars show as dark car-sized shapes with white lines. *Screenshot.* Switch back.
+11. In a furnished house, pulse in a kitchen, a living room and a bedroom. Check the shapes against what is
+    really there (switch the trait off in debug, or look at a sighted save):
+    - tables stand on four legs with stripes across the top;
+    - chairs and couches have their back on the side away from where they face;
+    - a bed is low and long, a fridge or wardrobe tall, shelves show shelf lines;
+    - a closed door shows planks across its frame, an open one its leaf standing into the room;
+    - stairs are steps rising the way the stairs go.
+
+    *Screenshot.* The debug line's `echo N shapes, M lines, T ms` should stay around a few ms.
 
 **E. Sounds**
 
 12. Sounds (stand still, don't press K):
-    - A zombie growling **close** to you: a still zombie figure with dark lines appears where it was, then fades.
-      A zombie far away: only pulsing rings with a short upright line, not a figure.
-    - Knock on / break a window or a door nearby (or let a zombie thump one): the window or door itself
-      appears in grey where it is, for a moment. From far away: pulsing rings with a short bar.
-    - A car horn or engine nearby (a car with a key, or one another player drives): a dark car-sized shape with
-      white lines, pointing the way the car stood. *Screenshot.*
+    - A zombie growling **close** to you: its skeletal silhouette appears where it was, then fades. A zombie
+      far away: only pulsing rings with a short upright line, not a silhouette.
+    - Knock on / break a window or a door nearby (or let a zombie thump one): its frame appears on the wall
+      where it is, for a moment (a door open or closed as it is). Zombies beating on a barricade: its planks.
+      From far away: pulsing rings with a short bar.
+    - A car horn or engine nearby (a car with a key, or one another player drives): a wireframe car with a
+      cabin, pointing the way the car stood. *Screenshot.*
     - A sound whose source the game does not name (e.g. thunder, if it comes): only pulsing rings, no shape.
     - Louder sounds send more rings and last longer. Your own footsteps and your own car make nothing.
 
 **F. Memory (spec v2 §28–38)**
 
 13. In a small house, pulse (K) 5–10 times from the same rooms. Then stop pulsing: faint **blue-grey
-    lines** stay where walls are (doors and windows dashed, furniture as small squares), much dimmer than a
-    pulse. After a single pulse in a new place nothing stays. *Screenshot after some pulses.*
+    outlines** stay, in the same shapes as a pulse but plain: walls as outlined planes without stripes, doorways
+    without their doors, windows with their cross, furniture of its kind, stairs as steps. They are much dimmer
+    than a pulse, and zombies are never remembered. After a single pulse in a new place nothing stays.
+    *Screenshot after some pulses.*
 14. Walk the same way (e.g. door → kitchen → door) 5–6 times: a faint dotted path appears along it. Walk on a
     road for a while: a warmer, wider line appears along it.
 15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty.
@@ -197,6 +212,9 @@ afterwards before Claude has read `console.txt`.
 
 **J. Two players (split-screen, or a friend on a server; optional, can be a later session)**
 
+In split-screen with two blind players, each one's pulses, sounds and memory must stay inside their own half of
+the screen: nothing of player 1's drawing crosses into player 2's view.
+
 Split-screen on one machine works with the usual symlink. A hosted game or a server needs a real copy on every
 machine ([development.md → Packaging](development.md#packaging)):
 - on the Mac: `python3 tools/package.py --zip --install ~/Zomboid/Workshop/TotalBlindness --replace-link`;
@@ -233,10 +251,10 @@ machine ([development.md → Packaging](development.md#packaging)):
 **Send:**
 - the screenshots from steps 1, 6, 8, 11, 12 and 13;
 - the step number of anything that looked wrong;
-- rough FPS while pulsing (step 6) and in automatic mode (step 10).
+- rough FPS while pulsing (step 6) and in automatic mode (step 10), and the debug line's `echo … ms` there.
 
 **Expected log lines:**
-- `darkness for player 0: shader`, then `tiles` after the switch;
+- `darkness for player 0: on`;
 - `avatar on`;
 - `exclusion with base:deaf is mutual`;
 - in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`;

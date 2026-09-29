@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MOD_VERSION_DIR = ROOT / "Contents" / "mods" / "TotalBlindness" / "42"
 
 ECHO = (120, 230, 220)   # sonar rings
-WALL = (175, 240, 255)   # revealed geometry
+WALL = (175, 240, 255)   # revealed geometry (trait icon)
+SHAPE = (236, 240, 246)  # what a pulse reached (poster)
 BODY = (235, 235, 235)   # the player
 SLASH = (215, 45, 45)
 
@@ -138,61 +139,105 @@ def fill_polygon(c, points, rgb, alpha=255):
 
 
 def poster():
-    """The spec v2 look: a black world, and inside the pulse's ring a dark scanned snapshot of a room corner with
-    a table and a zombie frozen where it stood; the player stands at the centre, the only thing seen live."""
+    """The spec v3 look (design D7): a black world, and what a pulse reached as white line drawings, never the game's
+    own picture: a room corner with striped walls, a window with its cross, a doorway with its door swung open, a
+    table on legs, a chair with its back, and a zombie as a skeletal silhouette reaching forward, frozen where it
+    stood. The pulse's dashed front runs out around the player, the only thing seen as it is."""
     c = Canvas(256, 256, (0, 0, 0, 255))
-    cx, cy, reach = 128, 138, 5.2
+    cx, cy, reach, k = 128, 146, 5.0, 1.12
+    level = 40 * k  # pixels per floor level
 
-    def quad(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, rgb):
-        fill_polygon(c, [iso(cx, cy, x0, y0, z0), iso(cx, cy, x1, y1, z1), iso(cx, cy, x2, y2, z2),
-                         iso(cx, cy, x3, y3, z3)], rgb)
+    def at(x, y, z=0.0):
+        return cx + (x - y) * 16 * k, cy + (x + y) * 8 * k - z * level
 
-    # Floor, a faint checker so the tiles read.
-    for tx in range(-6, 6):
-        for ty in range(-6, 6):
-            shade = 34 if (tx + ty) % 2 == 0 else 40
-            quad(tx, ty, 0, tx + 1, ty, 0, tx + 1, ty + 1, 0, tx, ty + 1, 0, (shade, shade + 3, shade + 8))
-    # Walls on the north (y = -3) and west (x = -3) sides, a doorway in the west wall.
-    for x in range(-3, 4):
-        quad(x, -3, 0, x + 1, -3, 0, x + 1, -3, 1, x, -3, 1, (92, 98, 110))
-    for y in range(-3, 4):
-        if y != 0:
-            quad(-3, y, 0, -3, y + 1, 0, -3, y + 1, 1, -3, y, 1, (74, 80, 92))
-    # A table: a low box.
-    quad(0.2, -1.8, 0.45, 1.8, -1.8, 0.45, 1.8, -0.9, 0.45, 0.2, -0.9, 0.45, (120, 126, 138))
-    quad(0.2, -0.9, 0, 1.8, -0.9, 0, 1.8, -0.9, 0.45, 0.2, -0.9, 0.45, (70, 75, 86))
-    quad(1.8, -1.8, 0, 1.8, -0.9, 0, 1.8, -0.9, 0.45, 1.8, -1.8, 0.45, (58, 62, 72))
-    # Lit edges of what the wave reached.
-    for (x0, y0), (x1, y1) in (((-3, -3), (4, -3)), ((-3, -3), (-3, 0)), ((-3, 1), (-3, 4))):
-        ax, ay = iso(cx, cy, x0, y0, 1)
-        bx, by = iso(cx, cy, x1, y1, 1)
-        c.line(ax, ay, bx, by, WALL, 150)
-    # A zombie frozen mid-step, hunched, arms out: the scan's grey, not the player's white.
-    zx, zy = iso(cx, cy, 2.6, 1.4, 0)
-    grey = (150, 154, 166)
-    c.disc(zx + 3, zy - 21, 4.5, grey)
-    c.line(zx + 2, zy - 16, zx, zy + 1, grey, thickness=4)
-    c.line(zx + 1, zy - 13, zx + 11, zy - 12, grey, thickness=3)
-    c.line(zx, zy + 1, zx - 5, zy + 11, grey, thickness=3)
-    c.line(zx, zy + 1, zx + 4, zy + 11, grey, thickness=3)
+    def fade(x, y):
+        return max(0.0, min(1.0, 1.15 - math.hypot(x, y) / reach))
 
-    # Only what the pulse reached shows: black beyond its reach, a soft edge just inside it.
-    for y in range(256):
-        for x in range(256):
-            u, v = (x + 0.5 - cx) / 16, (y + 0.5 - cy) / 8  # tile x - y and x + y on the floor plane
-            reach_here = math.hypot((u + v) / 2, (v - u) / 2)
-            keep = max(0.0, min(1.0, (reach - reach_here) / 0.8))
-            px = c.pixels[y * 256 + x]
-            scan = 0.55 if y % 3 == 0 else 1.0  # dark scan lines across the picture
-            for i in range(3):
-                px[i] = int(px[i] * keep * scan)
-    # The pulse's rings at its front, and the player: the only thing seen live.
-    for radius, alpha in ((reach, 220), (reach + 0.5, 110), (reach + 1.0, 45)):
-        c.ellipse(cx, cy, radius * 16 * math.sqrt(2), radius * 8 * math.sqrt(2), ECHO, alpha)
-    c.disc(cx, cy - 22, 5, BODY)
-    c.line(cx, cy - 16, cx, cy + 2, BODY, thickness=4)
-    c.line(cx, cy + 2, cx - 4, cy + 12, BODY, thickness=3)
-    c.line(cx, cy + 2, cx + 4, cy + 12, BODY, thickness=3)
+    def seg(x0, y0, z0, x1, y1, z1, alpha, thickness=1):
+        if alpha > 0.02:
+            ax, ay = at(x0, y0, z0)
+            bx, by = at(x1, y1, z1)
+            c.line(ax, ay, bx, by, SHAPE, int(255 * min(1.0, alpha)), thickness=thickness)
+
+    def plane(x0, y0, x1, y1, z0, z1, stripes, posts=(True, True), strength=1.0):
+        a = strength * fade((x0 + x1) / 2, (y0 + y1) / 2)
+        seg(x0, y0, z0, x1, y1, z0, a, 2)
+        seg(x0, y0, z1, x1, y1, z1, a, 2)
+        if posts[0]:
+            seg(x0, y0, z0, x0, y0, z1, a)
+        if posts[1]:
+            seg(x1, y1, z0, x1, y1, z1, a)
+        for i in range(1, stripes + 1):
+            z = z0 + (z1 - z0) * i / (stripes + 1)
+            seg(x0, y0, z, x1, y1, z, a * 0.5)
+
+    # The north wall (y = -3) with a window at x 0.5..1.5, the west wall (x = -3) with a doorway at y 0..1.
+    plane(-3, -3, 0.5, -3, 0, 1, 5)
+    plane(1.5, -3, 3.5, -3, 0, 1, 5)
+    plane(0.5, -3, 1.5, -3, 0, 0.35, 1)
+    plane(0.5, -3, 1.5, -3, 0.85, 1, 0)
+    a = fade(1, -3)
+    seg(0.5, -3, 0.35, 0.5, -3, 0.85, a)
+    seg(1.5, -3, 0.35, 1.5, -3, 0.85, a)
+    seg(1, -3, 0.35, 1, -3, 0.85, a)
+    seg(0.5, -3, 0.6, 1.5, -3, 0.6, a)
+    plane(-3, -3, -3, 0, 0, 1, 5)
+    plane(-3, 1, -3, 3.5, 0, 1, 5)
+    plane(-3, 0, -3, 1, 0.85, 1, 0)
+    a = fade(-3, 0.5)
+    seg(-3, 0, 0, -3, 0, 0.85, a, 2)
+    seg(-3, 1, 0, -3, 1, 0.85, a, 2)
+    plane(-3, 0, -3 + 0.97 * 0.85, 0.26 * 0.85, 0, 0.85, 2, posts=(False, True), strength=0.9)
+    # A table on legs with stripes across its top, and a chair facing it with its back to the west.
+    a = fade(1.5, -1.5)
+    x0, y0, x1, y1, h = 0.8, -1.9, 2.2, -1.1, 0.42
+    for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+        seg(ax, ay, h, bx, by, h, a, 2)
+    for (x, y) in ((x0 + 0.08, y0 + 0.08), (x1 - 0.08, y0 + 0.08), (x1 - 0.08, y1 - 0.08), (x0 + 0.08, y1 - 0.08)):
+        seg(x, y, 0, x, y, h, a * 0.8)
+    for t in (1 / 3, 2 / 3):
+        y = y0 + (y1 - y0) * t
+        seg(x0, y, h, x1, y, h, a * 0.45)
+    a = fade(0.1, -1.5)
+    x0, y0, x1, y1, h = -0.15, -1.75, 0.35, -1.25, 0.25
+    for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+        seg(ax, ay, h, bx, by, h, a, 2)
+    for (x, y) in ((x0 + 0.06, y0 + 0.06), (x1 - 0.06, y0 + 0.06), (x1 - 0.06, y1 - 0.06), (x0 + 0.06, y1 - 0.06)):
+        seg(x, y, 0, x, y, h, a * 0.8)
+    seg(x0, y0, h, x0, y0, 0.62, a)
+    seg(x0, y1, h, x0, y1, 0.62, a)
+    seg(x0, y0, 0.62, x0, y1, 0.62, a)
+
+    # A zombie frozen mid-step, reaching towards the player: a skeletal, striped silhouette (EchoPainter's pose).
+    fx, fy = at(2.4, 1.3)
+    a = int(255 * fade(2.4, 1.3) * 1.1)
+    facing = -1
+
+    def limb(u0, v0, u1, v1, thickness=1, alpha=a):
+        c.line(fx + u0 * level * facing, fy - v0 * level, fx + u1 * level * facing, fy - v1 * level, SHAPE,
+               min(255, alpha), thickness=thickness)
+
+    c.ellipse(fx + 0.04 * level * facing, fy - 0.69 * level, 0.075 * level, 0.081 * level, SHAPE, min(255, a))
+    limb(0.03, 0.59, 0, 0.31, 2)
+    limb(-0.07, 0.55, 0.13, 0.55)
+    limb(-0.065, 0.31, 0.065, 0.31)
+    limb(-0.07, 0.55, 0.23, 0.52)
+    limb(0.09, 0.55, 0.27, 0.5)
+    limb(-0.03, 0.31, -0.1, 0.14)
+    limb(-0.1, 0.14, -0.07, 0)
+    limb(0.03, 0.31, 0.1, 0)
+    for v, w in ((0.53, 0.07), (0.48, 0.065), (0.43, 0.055)):
+        limb(0.02 - w, v, 0.02 + w, v, alpha=int(a * 0.6))
+
+    # The pulse's dashed front and a fainter ring behind it; the player at the centre.
+    for radius, alpha in ((reach, 230), (reach - 0.5, 90)):
+        c.ellipse(cx, cy, radius * 16 * k * math.sqrt(2), radius * 8 * k * math.sqrt(2), ECHO, alpha, dash=7, gap=5)
+    c.disc(cx + 1, cy - 0.7 * level, 0.09 * level, BODY)
+    c.line(cx + 1, cy - 0.6 * level, cx, cy - 0.31 * level, BODY, thickness=3)
+    c.line(cx, cy - 0.31 * level, cx - 3, cy, BODY, thickness=2)
+    c.line(cx, cy - 0.31 * level, cx + 3, cy, BODY, thickness=2)
+    c.line(cx + 1, cy - 0.56 * level, cx - 4, cy - 0.33 * level, BODY, thickness=2)
+    c.line(cx + 1, cy - 0.56 * level, cx + 5, cy - 0.33 * level, BODY, thickness=2)
     return c
 
 

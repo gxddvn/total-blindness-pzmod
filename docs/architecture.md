@@ -48,34 +48,34 @@ Status: ✅ exists · ⏳ planned (phase).
 | `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
-| `Darkness` | client | Blind baseline per player technique: shader (black via `ScanShader`) or tiles (black canvas in `OnPreUIDraw`); keeps foraging search mode off | ✅ v2 |
+| `Darkness` | client | Blind baseline per player: the world painted black by the screen shader (`ScanShader`), held every frame; keeps foraging search mode off | ✅ v2, V18 |
 | `PlayerAvatar` | client | The player's own character drawn over the darkness as an isometric `ISUI3DModel` that follows position, zoom, direction and movement | ✅ Phase 4 |
-| `ModelLayout` | client | Places a character model panel so its feet stand on a world position (shared by `PlayerAvatar` and `FrozenEntities`) | ✅ v2 |
-| `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval, picture technique | ✅ v2 |
+| `ModelLayout` | client | Places a character model panel so its feet stand on a world position (`PlayerAvatar`) | ✅ v2 |
+| `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval | ✅ v2 |
 | `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
 | `EcholocationController` | client | Manual (key, or the gamepad wheel) and automatic pulses: click sound, zombie-audible noise, snapshot, XP. Automatic mode per local player: the mod option by default, switchable per player on the wheel | ✅ v2 |
 | `JoypadEcho` | client | Gamepad echolocation: "Echolocation click" and "Automatic echolocation: turn on/off" on vanilla's D-pad right wheel (`ISDPadWheels.onDisplayRight`) for blind players | ✅ V14 |
-| `EcholocationScan` | client | Captures a snapshot: structure (`GeometryScanner`), up to 12 characters (zombies, animals, other players), optional tile sprites nearest first | ✅ v2 |
+| `EcholocationScan` | client | Captures a snapshot as data: structure with furniture kinds, door states and stair parts (`GeometryScanner`), up to 12 characters with pose, facing and size, vehicles' footprints; `character()` builds a character's record for pulses and sounds | ✅ v2, V17 |
 | `Pulse` | shared | Pure pulse timeline: front, hold, fade, ring strength (rings dissipate before the front stops); the sweep of a new pulse through the previous picture | ✅ v2 |
-| `EcholocationRenderer` | client | Shows a player's latest snapshot with the chosen technique; drives `ScanShader`, tile redraws, `FrozenEntities`; hides live characters from the shader picture in `OnTick`; clears frozen models when a player stops being drawn | ✅ v2 |
-| `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1) | ✅ v2 |
-| `FigurePool` | client | Per-player pool of frozen character figures (`ISUI3DModel` + stripe overlay, animals with their own animation set): the scan language for characters | ✅ v2 |
-| `FrozenEntities` | client | Figures of the last two snapshots' characters: the latest within its front, the previous beyond it | ✅ v2 |
-| `VehicleShape` | client | A vehicle's footprint taken from its transform, drawn dark with scan lines (recognized vehicle sounds, vehicles in tile snapshots) | ✅ v2 |
+| `ObjectKinds` | shared | Pure: furniture category from a tile's names (table, seat, couch, bed, counter, tall, shelf, appliance, fixture, crate) and how each is drawn | ✅ V17 |
+| `EchoShapes` | client | Pure: a snapshot → the abstract shapes a blind player perceives (wall and fence runs, doorways, windows, boxes by kind, trees, stairs, vehicles, figures), nearest first; which planes face the camera; the parts of a run inside a front | ✅ V17 |
+| `EchoPainter` | client | Draws shapes as lines in one player's projection: striped planes, frames, volumes, steps, wireframes, skeletal figures in their pose; the front's dashed ring. Pulses, sounds and memory all use it | ✅ V18 |
+| `EcholocationRenderer` | client | Draws each blind player's pulses in their own viewport: shapes appear as the front reaches them, stay, fade; a new pulse sweeps through the previous picture; the front's dashed ring; figures frozen or following their characters (sandbox); a failing kind of shape is switched off alone | ✅ v2, V18 |
+| `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1), which paints the world black | ✅ v2, V18 |
+| `VehicleShape` | client | A vehicle's footprint taken from its transform (pulses and recognized vehicle sounds) | ✅ v2 |
 | `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, confidence, category, recognition, ring count, captured reveal; the fade curve | ✅ Phase 5, v2 |
-| `SoundClassifier` | shared | Pure: source category → recognized / partial / unknown, how a recognized source is shown (figure, outline, sprite), indicator rings and duration | ✅ v2 |
+| `SoundClassifier` | shared | Pure: source category → recognized / partial / unknown, how a recognized source is shown (figure or shape), indicator rings and duration | ✅ v2, V19 |
 | `EchoStore` | client | Active sound markers per player, capped and pruned | ✅ Phase 5 |
-| `GeometryScanner` | client | Flood fill from the player within a radius that stops at walls/closed doors/windows; returns shapes (edges, objects, trees, vehicles, characters with their object and kind) and optionally the reached squares | ✅ Phases 7–8, v2 |
+| `GeometryScanner` | client | Flood fill from the player within a radius that stops at walls/closed doors/windows; returns shapes (edges with door states, objects with furniture kind and facing, trees, stairs with their part of the flight, vehicles, characters with their object and kind) and optionally the reached squares | ✅ Phases 7–8, v2, V17 |
 | `Projection` | client | Affine iso projection per frame from 8 probe calls | ✅ Phase 7 |
-| `Dashes` | client | Splits screen lines into dashes (pure) | ✅ Phase 7 |
-| `SoundRenderer` | client | Heard sounds: pulsing indicator (unknown), plus a sign of the kind (partial), or the source in scan language (recognized vehicle footprint, object sprite); guarded, with fallbacks | ✅ v2 |
-| `SoundFigures` | client | Figures of recognized characters heard (zombie, person, animal), for as long as the sound lasts; reads `EchoStore` | ✅ v2 |
-| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → classified sounds (`SoundClassifier`) with distance, intensity, position error and, when recognized, the captured source | ✅ Phases 9–11, v2 |
-| `MemoryMap` | shared | Pure spatial memory: chunked per floor, edges (walls/doors/windows/fences), objects (furniture, trees, stairs), walked routes, roads; gradual familiarity, contradictions, pruning; merged drawing data per chunk, cached | ✅ v2 |
+| `Dashes` | client | Splits screen lines into dashes, counting only those drawn (pure) | ✅ Phase 7 |
+| `SoundRenderer` | client | Heard sounds: pulsing indicator (unknown), plus a sign of the kind (partial), or the source drawn by `EchoPainter` (recognized: a skeletal figure, a doorway, a window, planks, a box, a vehicle wireframe) with one faint ring | ✅ v2, V19 |
+| `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → classified sounds (`SoundClassifier`) with distance, intensity, position error and, when recognized, the source captured as a shape record | ✅ Phases 9–11, v2, V19 |
+| `MemoryMap` | shared | Pure spatial memory: chunked per floor, edges (walls/doors/windows/fences), objects (furniture by kind and facing, trees, stairs by their part), walked routes, roads; gradual familiarity, contradictions, pruning; merged drawing data per chunk, cached. Kind codes are only appended | ✅ v2, V20 |
 | `SpatialMemory` | client | Learns memory from pulses (structure reached, roads nearby, contradictions where the wave passed) and from walking (routes, roads); keeps it in the character's modData | ✅ v2 |
-| `MemoryRenderer` | client | Draws remembered structure around the player on their floor: thin, dim, cool lines weaker than any live scan; nearest chunks first within a line budget | ✅ v2 |
-| `LinePainter` | client | Shared screen lines for overlays (sounds, memory): one budget per frame, `renderline` with a `renderPoly` fallback | ✅ v2 |
+| `MemoryRenderer` | client | Draws remembered structure around the player on their floor with `EchoPainter`, plainly: outlines only, dim and blue-grey, weaker than any live scan; nearest chunks first within a line budget | ✅ v2, V20 |
+| `LinePainter` | client | Shared screen lines for overlays: one budget per frame, clipped to the player's viewport, `renderlinef` with `renderline` and `renderPoly` fallbacks | ✅ v2, V18 |
 | `LearningData` | shared | Generated (`tools/gen_learning_items.py`): the 120 vanilla skill books with braille editions, the 23 audiobooks and their line codes | ✅ v2 |
 | `BrailleReading` | shared | Blind readers cannot read print; braille editions need no light and only blind readers can read them (wraps `ISReadABook.isValid` on client and server) | ✅ v2 |
 | `ReadingMenu` | client | The inventory "Read"/"Inspect" entries under those rules (wraps `doLiteratureMenu`, `doPrintMediaMenu`) | ✅ v2 |
@@ -90,8 +90,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `SurgeryMenu` | client | "Eye surgery on <name>" in the world menu next to a blind player; the tooltip lists what is missing | ✅ v2 |
 | `BrailleLoot` | server | Adds braille editions to every loot list that has the printed book, at `BrailleBookRatio` of its weight | ✅ v2 |
 | `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates); closes maps already open when blindness starts | ✅ v2 |
-| `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |
-| `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view with pulse rings | ✅ v2 |
+| `DebugOverlay` | client | In `-debug`: Echolocation level and range, sound markers, memory, the echo's shapes, lines and milliseconds per frame, the last pulse | ✅ v2 |
+| `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch that paints a blind player's world black | ✅ v2, V18 |
 | `media/perks.txt`, `media/sandbox-options.txt` | game-loaded | The Echolocation perk; server settings | ✅ v2 |
 | `EchoServer` | server | Multiplayer: grants echolocation XP for a client's pulses (one command per pulse, at most one grant per second, blind players only) | ✅ v2 |
 | (no click relay) | — | Not needed: `addSound` on a client already sends the noise to the server (`WorldSoundManager.addSound` → `GameClient.sendWorldSound`) | ✅ v2 |
@@ -100,26 +100,23 @@ Status: ✅ exists · ⏳ planned (phase).
 
 ```
  key / automatic timer ──▶ EcholocationController ──▶ EcholocationScan (GeometryScanner, once per pulse)
-                                   │ XP ▶ EcholocationSkill                 │ snapshot
+                                   │ XP ▶ EcholocationSkill                 │ snapshot (data)
                                    ▼                                        ▼
-                         addSound (zombies hear)            EcholocationRenderer ──▶ ScanShader (screen.frag) or tile redraw
-                                                                           └──────▶ FrozenEntities (UI models)
+                         addSound (zombies hear)            EcholocationRenderer ── EchoShapes.build (once)
+                                                                           └──────▶ EchoPainter (per frame)
  OnWorldSound, nearby zombies (polled) ──▶ Hearing ──▶ EchoEvent ──▶ EchoStore ──▶ SoundRenderer (indicators,
-                  (SoundClassifier: category,          (recognition,           │      footprints, sprites)
-                   recognition, captured reveal)        reveal)               └──▶ SoundFigures (UI models)
+                  (SoundClassifier: category,          (recognition,                   signs; EchoPainter for
+                   recognition, reveal as a shape)       reveal)                        recognized sources)
 
  pulse snapshot + reached squares ──▶ SpatialMemory ◀── steps (OnPlayerUpdate)
                                          │ MemoryMap in the character's modData (saved with them)
                                          ▼
-                                   MemoryRenderer (always, weaker than live scans)
-
- OnTick (after the world update, before rendering) ──▶ EcholocationRenderer.onTick: live characters' alpha 0
-   for blind shader players, so only their frozen copies show.
+                                   MemoryRenderer ──▶ EchoPainter (always, plain and dim)
 
  BlindnessManager.isActive(player) gates every step for every player.
- Screen stack for a blind player: world → screen.frag (black outside pulses; scanned world inside)
-   → OnPreUIDraw: black canvas (tile technique), remembered structure, tile redraws, sounds, debug numbers
-   → UI models: frozen characters (pulses, recognized sounds), own body → the rest of the UI.
+ Screen stack for a blind player: world → screen.frag (black) → text (name tags, halo texts)
+   → OnPreUIDraw: remembered structure, pulse shapes, sounds, debug numbers, each clipped to the player's viewport
+   → UI: own body (PlayerAvatar) → the rest of the UI.
 ```
 
 ## Rules
@@ -127,8 +124,8 @@ Status: ✅ exists · ⏳ planned (phase).
 1. **One trait check.** Only `BlindnessManager` looks at the trait. Everything else calls
    `BlindnessManager.isActive(player)`.
 2. **Detection never draws; the renderer never queries the game.** They meet only in `EchoEvent` and `EchoStore`.
-3. **Geometry is computed once per echo**, not per frame. Per frame the renderer only draws cached segments
-   with the current alpha.
+3. **Geometry is computed once per echo**, not per frame. Per frame the renderer only projects and draws the
+   cached shapes with the current alpha.
 4. **Early exit for non-blind players** in every per-frame or per-event handler.
 5. **Tunables live in `Config`**, not scattered as literals. The trait's point `Cost` is the one exception:
    the game reads it from the script file.

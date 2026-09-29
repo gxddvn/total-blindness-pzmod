@@ -36,14 +36,17 @@ With `-debug`, Lua errors also show an on-screen error counter.
 
 ## The echolocation picture looks wrong
 
-- **Normal colours inside a clear circle instead of the dark scanned look.** The mod's `media/shaders/screen.frag`
-  did not load or was overridden by another shader mod (e.g. ShadowZ). The vanilla shader is drawing the
-  same parameters. Use Mods options → Echolocation picture → Tile snapshot, and send `console.txt`.
-- **Zombies visible live inside a pulse** (as well as, or instead of, frozen figures). Hiding by per-player
-  alpha did not work. Set the sandbox option "Freeze moving things in scans" off to avoid duplicates, and
-  report it.
-- **Frozen figures offset or wrongly sized.** They share the avatar's size settings. In `-debug`, hold Shift
-  and use 9/0, ;/' and ,/. , then send the `avatar calibration:` line.
+- **The real world shows (normal colours, a dark vignette, a clear circle) instead of black.** The mod's
+  `media/shaders/screen.frag` did not load or was overridden by another shader mod (e.g. ShadowZ): the vanilla
+  shader is drawing the same parameters as a vignette. There is no fallback picture since spec v3 (design D7).
+  Disable the other shader mod and send `console.txt`.
+- **Lines drawn but some kinds missing** (e.g. no furniture, only walls). Look for `echolocation <kind> shapes
+  failed` or `reading furniture kinds failed` in `console.txt`: that kind switched itself off after an error, and
+  the rest keeps working. Send the line.
+- **Shapes jitter by a pixel while walking.** The line call fell back to `renderline`, which rounds to whole
+  pixels (a `switching to renderline` warning). Send the line.
+- **Figures much smaller or larger than your own character.** Silhouettes are about 0.78 of a floor level tall,
+  and your character is a model sized by the avatar settings. Note which one looks right.
 
 ## Known log noise and limitations (observed 2026-09-28, 42.21.0)
 
@@ -67,14 +70,15 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: require() did not return module tables` | The game's `require` does not return module values, so the module pattern is wrong | Send the log. The module layout needs to change (architecture.md → Module loading). |
 | `WARN: module files ran more than once` | The game executes module files both on auto-load and on `require` | Send the log. Harmless now; it matters once modules keep state. |
 | `ERROR: trait 'totalblindness:totalblindness' is not registered` | `CharacterTrait.get` found no trait: `media/registries.lua` did not run or failed | Send the log, including lines around `registries`. |
-| `darkness on for player N` / `darkness off for player N` | The black canvas was switched on or off for that player | Informational. |
+| `darkness for player N: on` / `off` / `off (left the game)` | The black world was switched on or off for that player | Informational. |
 | `avatar on for player N` / `avatar off for player N` | The character model over the darkness was created or removed | Informational. |
-| `ERROR: darkness drawing failed and is switched off: …` | Drawing the black canvas threw (e.g. a renderer API mismatch). The world stays visible for the session | Send the log line. |
+| `ERROR: holding the black world failed and is switched off: …` | Re-setting the shader's black each frame threw; the black set when darkness came on stays | Send the log line. |
 | `WARN: Events.OnWorldSound is not available` | This game version has no world-sound event; passive world-sound rings are off, zombie hearing still works | Send the log line. |
 | `avatar calibration: …` | Output of the debug calibration keys | Send the last one. |
-| `darkness for player N: shader` / `tiles` / `off` | The blind baseline switched technique, following the mod option | Informational. |
-| `ERROR: echolocation shader failed …` / `… tile snapshot failed …` / `… frozen characters failed …` / `… hiding live zombies failed …` | One part of the pulse picture threw and switched itself off; the rest keeps working | Send the line. Try the other picture in the mod options. |
-| `WARN: darkness with renderRect failed (…); switching to renderPoly` / `WARN: sound markers with renderline failed (…); switching to renderPoly` | A drawing call has a different signature than documented; the fallback took over | Send the line. Nothing else to do if the picture looks right. |
+| `ERROR: echolocation <kind> shapes failed and are no longer drawn: …` | Drawing one kind of shape (wall, door, box, figure, front…) threw; that kind switched itself off, the rest keeps working | Send the line. |
+| `ERROR: echolocation drawing failed and is switched off: …` | The pulse drawing itself threw outside any shape; pulses still teach memory and give XP | Send the line. |
+| `WARN: reading furniture kinds failed; objects are plain blocks from now on: …` | Tile properties could not be read; furniture is drawn and remembered as plain blocks | Send the line. |
+| `WARN: echolocation lines with renderlinef failed (…); switching to renderline` (also for sound markers and memory lines) | A drawing call has a different signature than documented; the next way of drawing lines took over | Send the line. Nothing else to do if the picture looks right. |
 | `WARN: Perks.Echolocation is missing …` | `media/perks.txt` did not load: the skill stays at level 0 (range = base) and gives no XP | Send the log lines around "perks". |
 | `WARN: ISWorldMap.IsAllowed not found …` (or `ISMiniMap` / `onCheckMap`) | A vanilla map gate was renamed in this game version: that map path is not blocked | Send the line. |
 | `DEBUG: pulse (manual/auto): radius …` | One line per pulse in `-debug` | Informational. |
