@@ -51,7 +51,8 @@ local function collectVehicles(squares, px, py)
             seen[vehicle] = true
             local ok, shape = pcall(VehicleShape.footprint, vehicle)
             if ok then
-                local dx, dy = vehicle:getX() - px, vehicle:getY() - py
+                shape.cx, shape.cy = vehicle:getX(), vehicle:getY()
+                local dx, dy = shape.cx - px, shape.cy - py
                 shape.dist = math.sqrt(dx * dx + dy * dy)
                 vehicles[#vehicles + 1] = shape
             end

@@ -414,8 +414,13 @@ around the player and also darkens the character. See design D4.
 
 **V10 spec completeness (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
 - **Sweep** (spec §16, §66): a new pulse no longer blanks the picture. Inside the new front the new snapshot
-  shows, beyond it the previous one, until the new front passes or the old picture fades (`Pulse.sweep`; two
-  figure pools per player). The picture therefore stays whole at any interval, which removed the need to hold
+  shows, beyond it the previous one (`Pulse.sweep`; two figure pools per player). The previous part is held as
+  bright as it was when the new pulse began, never brighter than the new picture, until the new front passes
+  it, so a pulse during a fade neither flashes the old picture back to full nor lets it pop out from under the
+  sweep. Things of the previous snapshot are measured from the new pulse's origin, in case the player moved.
+  Shader limit: the shader has one front, so while the sweep lasts its edge (and ring) is the previous
+  picture's and its brightness blends towards the new one; the new wave shows through its frozen figures and
+  tiles, and its own ring only once it is the outermost. The picture therefore stays whole at any interval, which removed the need to hold
   automatic pulses back until a picture was complete. Automatic mode is again configurable down to the spec's
   0.5 s (player option 0.5–15 s); the server minimum `EchoAutoMinInterval` (default 3 s, now 0.5–30) is what
   keeps it from becoming live tracking (§76). **Owner's call:** the spec's example is 0.5 s; the default stays
@@ -439,4 +444,9 @@ around the player and also darkens the character. See design D4.
     should.
   - *Tile snapshot*: its black canvas is UI, drawn after that text, so it also hides the player's own halo texts
     and speech. It is the fallback, for when the shader does not load.
+- **Review of V10 (2026-09-29).** No crash; 1 major issue fixed: in the shader picture, a pulse during the
+  previous picture's fade flashed it back to full brightness and then popped its range away (now held and
+  blended, see Sweep). Minor fixes: the previous snapshot is measured from the new origin, tile-mode vehicles
+  fall back to quads when line drawing fails, and clearing frozen figures no longer shares a guard with
+  updating them, so a failed update cannot leave figures on screen.
 

@@ -62,8 +62,8 @@ function tests.rings_dissipate_before_the_front_stops()
 end
 
 function tests.a_new_pulse_sweeps_through_the_previous_picture()
-    local previous = { time = 0, radius = 16 }   -- full at 889 ms
-    local current = { time = 1000, radius = 16 } -- starts a second later
+    local previous = { time = 0, radius = 16, x = 0, y = 0 }   -- full at 889 ms
+    local current = { time = 1000, radius = 16, x = 0, y = 0 } -- starts a second later
     local view = Pulse.sweep(current, previous, 1250, 18, 1500, 1500, 0.6)
     T.near(view.currentFront, 4.5, 1e-9, "the new front is out 4.5 tiles")
     T.near(view.front, 16, 1e-9, "the picture keeps the previous pulse's range: no blank restart")
@@ -72,14 +72,39 @@ function tests.a_new_pulse_sweeps_through_the_previous_picture()
     view = Pulse.sweep(current, previous, 2000, 18, 1500, 1500, 0.6)
     T.near(view.front, 16, 1e-9, "the new front has caught up")
     T.near(view.currentFront, 16, 1e-9, "and is the picture's edge now")
+    T.eq(view.previousVisibility, 0, "the previous picture is replaced")
+end
+
+function tests.a_pulse_during_the_fade_neither_flashes_nor_pops()
+    local previous = { time = 0, radius = 16, x = 0, y = 0 }    -- holds until 2389 ms, gone at 3889 ms
+    local current = { time = 3500, radius = 16, x = 0, y = 0 }  -- the previous is at about 0.26 then
+    local _, held = Pulse.timeline(previous, 3500, 18, 1500, 1500, 0.6)
+    local start = Pulse.sweep(current, previous, 3500, 18, 1500, 1500, 0.6)
+    T.near(start.visibility, held, 1e-9, "no flash: the picture starts as bright as it was")
+    T.near(start.front, 16, 1e-9, "and as wide")
+    local later = Pulse.sweep(current, previous, 4100, 18, 1500, 1500, 0.6) -- the previous alone would be gone
+    T.near(later.front, 16, 1e-9, "no pop: the previous part is held until the new front passes it")
+    T.near(later.previousVisibility, held, 1e-9, "held, not faded out")
+    T.truthy(later.visibility > held and later.visibility < 1, "brightening as the new wave travels")
+    local done = Pulse.sweep(current, previous, 4500, 18, 1500, 1500, 0.6)
+    T.eq(done.visibility, 1, "the new picture, fully")
+end
+
+function tests.the_held_part_fades_with_the_new_picture()
+    local previous = { time = 0, radius = 30, x = 0, y = 0 }
+    local current = { time = 1000, radius = 8, x = 0, y = 0 } -- a smaller pulse never covers the old range
+    local view = Pulse.sweep(current, previous, 1000 + 444 + 1500 + 750, 18, 1500, 1500, 0.6)
+    T.near(view.currentVisibility, 0.5, 1e-2, "the new picture half faded")
+    T.truthy(view.previousVisibility <= view.currentVisibility, "the held part never outlives it")
 end
 
 function tests.a_faded_previous_picture_leaves_only_the_new_one()
-    local previous = { time = 0, radius = 16 }
-    local current = { time = 5000, radius = 16 }  -- the previous one faded out at about 3.9 s
+    local previous = { time = 0, radius = 16, x = 0, y = 0 }
+    local current = { time = 5000, radius = 16, x = 3, y = 4 }  -- the previous one faded out at about 3.9 s
     local view = Pulse.sweep(current, previous, 5250, 18, 1500, 1500, 0.6)
     T.eq(view.previousVisibility, 0, "gone")
     T.near(view.front, 4.5, 1e-9, "only the new front")
+    T.eq(view.originX, 3, "things are measured from the new pulse's origin")
     local nothing = Pulse.sweep(nil, nil, 100, 18, 1500, 1500, 0.6)
     T.eq(nothing.visibility, 0, "no pulse: black")
 end

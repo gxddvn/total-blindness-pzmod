@@ -109,7 +109,7 @@ local function learnPulse(map, snapshot, reached, automatic)
     local learnRadius = settings.learnRadius
     local gainScale = (automatic and settings.automaticFactor or 1) * Settings.get("MemoryLearningRate")
     if gainScale <= 0 then
-        return
+        return -- rate 0: memory is switched off, so it is neither taught nor corrected
     end
     local z = math.floor(snapshot.z)
     local seenEdges, seenObjects = {}, {}

@@ -79,8 +79,16 @@ function EcholocationRenderer.latest(playerIndex)
     return current[playerIndex]
 end
 
----Redraws a snapshot's captured sprites between two distances from where it was taken.
-local function drawTiles(snapshot, from, to, visibility)
+---Whether (x, y) lies beyond the new front, measured from the new pulse's origin: the previous snapshot shows
+---only there (if the player moved between pulses, its own distances are from another spot).
+local function beyondNewFront(view, x, y)
+    local dx, dy = x - view.originX, y - view.originY
+    return dx * dx + dy * dy > view.currentFront * view.currentFront
+end
+
+---Redraws a snapshot's captured sprites up to `to` from where it was taken; with `sweptView`, only those the
+---new front has not reached yet.
+local function drawTiles(snapshot, to, visibility, sweptView)
     local tiles = snapshot.tiles
     if tiles == nil or visibility <= 0 then
         return
@@ -90,20 +98,20 @@ local function drawTiles(snapshot, from, to, visibility)
         if tile.dist > to then
             return -- nearest first: the rest are not reached yet
         end
-        if tile.dist > from then
-            tile.sprite:RenderGhostTileColor(tile.x, tile.y, tile.z, 0.82, 0.82, 0.88, visibility)
+        if sweptView == nil or beyondNewFront(sweptView, tile.x + 0.5, tile.y + 0.5) then
+            tile.sprite:RenderGhostTileColor(tile.x, tile.y, tile.z, SCAN_TINT[1], SCAN_TINT[2], SCAN_TINT[3], visibility)
         end
     end
 end
 
-local function drawVehiclesOf(proj, snapshot, from, to, visibility)
+local function drawVehiclesOf(proj, snapshot, to, visibility, sweptView)
     local vehicles = snapshot and snapshot.vehicles
     if vehicles == nil or visibility <= 0 then
         return
     end
     for i = 1, #vehicles do
         local vehicle = vehicles[i]
-        if vehicle.dist > from and vehicle.dist <= to then
+        if vehicle.dist <= to and (sweptView == nil or beyondNewFront(sweptView, vehicle.cx, vehicle.cy)) then
             VehicleShape.draw(proj, vehicle, visibility)
         end
     end
@@ -120,8 +128,28 @@ local function drawVehicles(playerIndex, older, latest, view)
     local proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
     LinePainter.begin(Config.render.maxDashesPerFrame)
     LinePainter.style(SCAN_TINT[1], SCAN_TINT[2], SCAN_TINT[3], 1, 1)
-    drawVehiclesOf(proj, older, view.currentFront, view.previousFront, view.previousVisibility)
-    drawVehiclesOf(proj, latest, -1, view.currentFront, view.currentVisibility)
+    drawVehiclesOf(proj, older, view.previousFront, view.previousVisibility, view)
+    drawVehiclesOf(proj, latest, view.currentFront, view.currentVisibility, nil)
+end
+
+local vehiclesFailed = false
+
+---Like guarded, but a failing line call switches LinePainter to its fallback first (as the other overlays do).
+local function tryDrawVehicles(playerIndex, older, latest, view)
+    if vehiclesFailed then
+        return
+    end
+    local ok, err = pcall(drawVehicles, playerIndex, older, latest, view)
+    if not ok then
+        local mode = LinePainter.modeName()
+        if LinePainter.drawFailed() and LinePainter.fallBack() then
+            Log.warn("snapshot vehicles with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
+                .. LinePainter.modeName())
+        else
+            vehiclesFailed = true
+            Log.error("echolocation snapshot vehicles failed and are switched off: " .. tostring(err))
+        end
+    end
 end
 
 ---Live characters must not show in the live scanned picture: the snapshot shows them frozen instead.
@@ -150,7 +178,7 @@ local function renderPlayer(playerIndex, mode, now)
         EcholocationRenderer.fadeMs(), Config.echo.ringFadeFrom, views[playerIndex])
     views[playerIndex] = view
     if older ~= nil and view.previousVisibility <= 0 then
-        previous[playerIndex] = nil
+        previous[playerIndex] = nil -- swept over, or gone before the new pulse began
         older = nil
     end
     if latest ~= nil and view.currentVisibility <= 0 then
@@ -160,17 +188,17 @@ local function renderPlayer(playerIndex, mode, now)
     if mode == PlayerOptions.MODE_SHADER then
         guarded("shader", ScanShader.set, playerIndex, view.front, view.visibility, view.ring)
     else
-        if older ~= nil then
-            guarded("tile snapshot", drawTiles, older, view.currentFront, view.previousFront, view.previousVisibility)
+        if older ~= nil and view.previousVisibility > 0 then
+            guarded("tile snapshot", drawTiles, older, view.previousFront, view.previousVisibility, view)
         end
         if latest ~= nil then
-            guarded("tile snapshot", drawTiles, latest, -1, view.currentFront, view.currentVisibility)
+            guarded("tile snapshot", drawTiles, latest, view.currentFront, view.currentVisibility, nil)
         end
         if (latest ~= nil and latest.vehicles ~= nil) or (older ~= nil and older.vehicles ~= nil) then
-            guarded("snapshot vehicles", drawVehicles, playerIndex, older, latest, view)
+            tryDrawVehicles(playerIndex, older, latest, view)
         end
     end
-    guarded("frozen characters", FrozenEntities.update, playerIndex, view)
+    guarded("frozen characters (update)", FrozenEntities.update, playerIndex, view)
 end
 
 ---OnPreUIDraw, after Darkness. When a player stops being drawn (blindness ended, left the game), their
@@ -186,7 +214,11 @@ function EcholocationRenderer.render()
         elseif drawn[playerIndex] then
             drawn[playerIndex] = nil
             current[playerIndex], previous[playerIndex] = nil, nil
-            guarded("frozen characters", FrozenEntities.clear, playerIndex)
+            -- Not behind a guard another part may have tripped: nothing may stay on screen.
+            local ok, err = pcall(FrozenEntities.clear, playerIndex)
+            if not ok then
+                Log.error("clearing frozen characters failed: " .. tostring(err))
+            end
         end
     end
 end

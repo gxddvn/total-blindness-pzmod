@@ -40,10 +40,18 @@ function FrozenEntities.show(playerIndex, snapshot)
     end
 end
 
-local function showWithin(pool, visibility, from, to)
+---Shows a pool's figures up to `to` from where their snapshot was taken; with `sweptView`, only those the new
+---front has not reached yet, measured from the new pulse's origin (the player may have moved between pulses).
+local function showWithin(pool, visibility, to, sweptView)
+    local visible = visibility >= VISIBLE_FROM
     for i = 1, pool:count() do
         local entity = pool:figure(i)
-        pool:setShown(i, entity ~= nil and visibility >= VISIBLE_FROM and entity.dist > from and entity.dist <= to)
+        local shown = visible and entity ~= nil and entity.dist <= to
+        if shown and sweptView ~= nil then
+            local dx, dy = entity.x - sweptView.originX, entity.y - sweptView.originY
+            shown = dx * dx + dy * dy > sweptView.currentFront * sweptView.currentFront
+        end
+        pool:setShown(i, shown)
     end
 end
 
@@ -54,8 +62,8 @@ function FrozenEntities.update(playerIndex, view)
     if state == nil then
         return
     end
-    showWithin(state.pools[state.current], view.currentVisibility, -1, view.currentFront)
-    showWithin(state.pools[3 - state.current], view.previousVisibility, view.currentFront, view.previousFront)
+    showWithin(state.pools[state.current], view.currentVisibility, view.currentFront, nil)
+    showWithin(state.pools[3 - state.current], view.previousVisibility, view.previousFront, view)
 end
 
 ---Hides everything for the player but keeps the models for the next snapshot (blindness lost).
