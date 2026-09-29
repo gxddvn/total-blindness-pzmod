@@ -47,6 +47,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V9 | Balance, multiplayer, save/load, performance | IN PROGRESS |
 | V10 | Spec completeness: pulse sweep (§16, §66), missing settings (§69), memory forgetting (§70), vehicles in tile snapshots (§85) | IN PROGRESS |
 | V11 | Packaging: a clean Workshop build checked like the game's uploader, copies for multiplayer tests (master spec §33–34, §42) | COMPLETE |
+| V12 | Ukrainian translation of every text, generated book and audiobook names included | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -467,3 +468,13 @@ around the player and also darkens the character. See design D4.
 - Along the way, the class-file disassembler learned to show string templates (`"media/textures/{}"`). They showed
   that translation texts are Java format strings: the surgery chance `…%1%.` would have failed to format in the
   game. It is now `%1%%`, as vanilla writes it, and the validator checks every language for a lone `%`.
+
+**V12 Ukrainian translation (2026-09-29), awaiting the final test [TF step 29](testing.md#tf-full-test-spec-v2):**
+- `Translate/UA/` mirrors every English file key for key: trait, mod options, sandbox page (25 options), context
+  menus, tooltips, halo texts, and `Mod.json` for the mod list's description. Vanilla's Ukrainian wording is
+  followed: «Короткозорість», «ОД» for XP, «карта», «клітинки» for tiles, the polite «ви».
+- The 120 braille book names and the 23 audiobooks (names, titles, chapter lines) are generated from the game's own
+  Ukrainian book and skill names (`tools/gen_learning_items.py`, `LANGUAGES`); the English output is unchanged.
+- How the game loads mod translations, stacks languages over English and reads `Mod.json` was read from the
+  bytecode ([game-api.md §2](game-api.md)). `validate.py` now checks every language against English: no extra keys,
+  the same placeholders, `%%` for a literal percent, and a warning for untranslated keys.

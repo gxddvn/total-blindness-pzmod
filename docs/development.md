@@ -78,6 +78,21 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
   `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
 - Passing all of this proves nothing about in-game behaviour.
 
+## Translations
+
+The mod ships English (`Translate/EN/`) and Ukrainian (`Translate/UA/`). English is the reference: every other
+language has the same files and keys, and the game shows English for any key a language lacks.
+- **A new or changed text** goes into `EN/` and `UA/` in the same commit. `validate.py` warns about keys a language
+  does not translate, and fails on keys English does not have, on placeholders (`%1`) that differ from English,
+  and on a lone `%` (write `%%`: the game formats every text with Java's `String.format`).
+- **Generated files** (`ItemName.json`, `Recorded_Media.json`) come from `tools/gen_learning_items.py` for every
+  language in its `LANGUAGES`, with book and skill names taken from the game's own translations. Edit the
+  generator, never the output.
+- **`Mod.json`** holds the mod list's description in that language; English comes from `mod.info`.
+- **Adding a language**: add its code to `LANGUAGES` in the generator (with the braille suffix, the serum name and
+  the audiobook texts), run it, and translate the hand-written files. The codes are the folder names in the game's
+  `media/lua/shared/Translate/`.
+
 ## Packaging
 
 `tools/package.py` builds the mod as a clean Workshop item (master spec §33–34): only what the game needs,

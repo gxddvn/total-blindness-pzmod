@@ -22,7 +22,7 @@ TotalBlindness/                     repo root = Zomboid/Workshop/TotalBlindness
 │           ├── ui/Traits/          trait icon
 │           └── lua/
 │               ├── shared/TotalBlindness/   model + logic usable on client and server
-│               ├── shared/Translate/EN/     UI.json (trait name, description)
+│               ├── shared/Translate/EN/, UA/ texts in English and Ukrainian (UA mirrors EN key for key)
 │               └── client/TotalBlindness/   wiring, darkness, detection, rendering
 ├── docs/                           design, API evidence, phases, how-tos
 ├── tools/                          validate.py, package.py, generators, check_shaders.py, disasm_class.py

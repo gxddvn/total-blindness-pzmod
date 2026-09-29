@@ -180,6 +180,18 @@ no language code in the file name, e.g. `media/lua/shared/Translate/EN/UI.json`:
 
 The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` and `description`.
 
+**How mod translations load** `[bytecode]` (`Translator`, 42.21):
+- Path template `"%s/media/lua/shared/Translate/%s/%s.json"`: the mod's `common/` and version folder, the language
+  code, the file name (`tryFillMapFromMods`, `tryFillMapFromFile`). Each file is read as UTF-8 text and parsed with
+  org.json; a parse error throws `JSON Error in: <file>`, so a broken JSON stops the load.
+- Languages are stacked (`forLanguageStack`): English first, then the language's base, then the chosen language,
+  each overriding the one before. A key missing in Ukrainian therefore shows its English text.
+- `readModTranslation` reads `Mod.json` the same way and takes its `name` and `description` for the mod list,
+  keeping `mod.info`'s where a key is missing.
+- Ukrainian is the language code `UA` (`Translate/UA/language.json`: `"language_name": "Ukrainian"`) `[install]`.
+  The game's own UA files give the braille book and audiobook skill names (`tools/gen_learning_items.py`). The
+  Foraging skill's name is `IGUI_perks_Foraging`, not `IGUI_perks_PlantScavenging` (its perk id) `[install]`.
+
 **Translation texts are Java format strings** `[bytecode]` (`Translator.formatFixer`,
 `reportMissingArgumentsFromPastAbuse`). When a file loads, the pattern `%%|%([1-9])` rewrites `%1`…`%9` to
 `%1$s`… and keeps `%%`; `getText(key, args)` then formats the text with `String.formatted(args)`, which turns `%%`

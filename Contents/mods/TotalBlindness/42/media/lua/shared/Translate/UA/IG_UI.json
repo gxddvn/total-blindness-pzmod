@@ -1,0 +1,13 @@
+{
+    "IGUI_perks_Echolocation": "Ехолокація",
+    "IGUI_TotalBlindness_CannotSeeMap": "Я не бачу карти.",
+    "IGUI_TotalBlindness_CannotSeeText": "Я не бачу тексту.",
+    "IGUI_TotalBlindness_CannotReadBraille": "Це шрифт Брайля. Я не можу його прочитати.",
+    "IGUI_TotalBlindness_Listening": "Слухаю читання",
+    "IGUI_TotalBlindness_SerumWorked": "Світло... обриси... Я трохи бачу!",
+    "IGUI_TotalBlindness_SerumFailed": "Нічого. Досі темно.",
+    "IGUI_TotalBlindness_SurgeryWorked": "Я бачу! Усе таке яскраве...",
+    "IGUI_TotalBlindness_SurgeryWorkedSurgeon": "Вийшло.",
+    "IGUI_TotalBlindness_SurgeryFailed": "Операція не вдалася.",
+    "IGUI_TotalBlindness_AutoLimited": "Автоматичні клацання: кожні %1 с (мінімум сервера)"
+}

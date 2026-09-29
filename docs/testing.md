@@ -207,11 +207,19 @@ machine ([development.md → Packaging](development.md#packaging)):
     Walking away stops it. Both hear an audiobook played nearby and both get its XP.
 27. Player B (sighted) right-clicks next to blind player A: "Eye surgery on A" is greyed out and lists what is
     missing. Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
-    hospital room; A sits on the floor. The option works: B operates for about a minute. Set the sandbox
+    hospital room; A sits on the floor. The tooltip now reads "A long operation. Chance of success: 25%." (with the
+    percent sign, not an error text). The option works: B operates for about a minute. Set the sandbox
     chance to 1 to see a success: A's world returns fully (no blur), the trait is gone.
 28. On a server: pulses give Echolocation XP, and after reconnecting it is kept, and so is the memory. Note
     whether other players' name tags show through the darkness (a known limit of the shader picture; the
     server can turn names off).
+
+**K. Ukrainian (optional, about 5 minutes)**
+
+29. Main menu → Options → Language → Українська (restart the game if it asks). The Mods list describes the mod in
+    Ukrainian; the trait reads «Повна сліпота»; the mod options, the sandbox page, the context menus and the halo
+    texts («Я не бачу карти.») are Ukrainian. A braille book is «… (шрифт Брайля)», an audiobook «Аудіокнига: … для
+    початківців», and its chapters play in Ukrainian. Nothing shows a raw key such as `UI_TotalBlindness_…`.
 
 **Send:**
 - the screenshots from steps 1, 6, 8, 11, 12 and 13;

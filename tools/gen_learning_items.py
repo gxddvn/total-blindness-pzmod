@@ -9,9 +9,10 @@ hears a line (ISRadioInteractions), so shared listening needs no extra code.
 
 Writes (all generated, do not edit by hand):
   42/media/scripts/TotalBlindness_BrailleBooks.txt           item scripts
-  42/media/lua/shared/Translate/EN/ItemName.json             braille book names ("… (Braille)"), other items
   42/media/lua/shared/TotalBlindness/LearningData.lua        braille and audiobook lists for Lua
-  42/media/lua/shared/Translate/EN/Recorded_Media.json       audiobook names and lines
+  and for each language in LANGUAGES (EN, UA), with book and skill names from the game's own translations:
+  42/media/lua/shared/Translate/<LANG>/ItemName.json         braille book names ("… (Braille)"), other items
+  42/media/lua/shared/Translate/<LANG>/Recorded_Media.json   audiobook names and lines
 
 Usage: python3 tools/gen_learning_items.py [--check] [--game PATH]
   --check  compare with the committed files instead of writing; exit 1 on a difference.
@@ -32,26 +33,61 @@ WEIGHT_FACTOR = 2.0       # braille is bulky
 AUDIOBOOK_SPAWNING = 2    # rare: vanilla has no rare CDs, so about 10 % of retail CDs are audiobooks
 NARRATOR_COLOR = (0.80, 0.80, 0.60)
 
+LANGUAGES = ("EN", "UA")
+BRAILLE_SUFFIX = {"EN": "(Braille)", "UA": "(шрифт Брайля)"}
+
 # Names of the mod's other items, written into the same ItemName.json.
 EXTRA_ITEM_NAMES = {
-    "TotalBlindness.OpticNerveSerum": "Optic Nerve Serum (experimental)",
+    "EN": {"TotalBlindness.OpticNerveSerum": "Optic Nerve Serum (experimental)"},
+    "UA": {"TotalBlindness.OpticNerveSerum": "Сироватка для зорового нерва (експериментальна)"},
 }
 
-# The audiobook's lines. Lines 2-9 teach (media code +1 each, 50 XP in vanilla's doSkill, up to the
+# The audiobook's line codes. Lines 2-9 teach (media code +1 each, 50 XP in vanilla's doSkill, up to the
 # sandbox media XP cutoff); the first and last only ease boredom, like vanilla CDs.
-LINES = [
-    ("Welcome to {skill} for Beginners, an audiobook for the blind and for anyone with busy hands.", "BOR-1"),
-    ("Chapter one. The basics of {skill}, and the words you will hear again and again.", "{code}+1"),
-    ("Chapter two. Tools and materials: what they feel like, and how to tell them apart without looking.",
-     "{code}+1"),
-    ("Chapter three. Your first attempt at {skill}, step by step, slowly.", "{code}+1"),
-    ("Chapter four. Common mistakes, and how to notice them early by touch and by sound.", "{code}+1"),
-    ("Chapter five. Safety: what can hurt you, and how to avoid it.", "{code}+1"),
-    ("Chapter six. Practice routines you can repeat every day.", "{code}+1"),
-    ("Chapter seven. Taking care of your tools and your work.", "{code}+1"),
-    ("Chapter eight. Harder tasks, built from the simple ones.", "{code}+1"),
-    ("This concludes {skill} for Beginners. Thank you for listening.", "BOR-1"),
-]
+LINE_CODES = ["BOR-1"] + ["{code}+1"] * 8 + ["BOR-1"]
+
+# Skill names that read badly in a title, by language and perk (the game's UA "Довга різальна" drops "зброя").
+SKILL_NAME_OVERRIDES = {"UA": {"LongBlade": "Довга різальна зброя"}}
+
+# The audiobook's texts; {skill} is the skill's name in that language, as the game's skills panel shows it.
+AUDIOBOOK_TEXTS = {
+    "EN": {
+        "author": "Read by the Kentucky Library for the Blind",
+        "extra": "Audiobook",
+        "name": "Audiobook: {skill} for Beginners",
+        "title": "{skill} for Beginners",
+        "lines": [
+            "Welcome to {skill} for Beginners, an audiobook for the blind and for anyone with busy hands.",
+            "Chapter one. The basics of {skill}, and the words you will hear again and again.",
+            "Chapter two. Tools and materials: what they feel like, and how to tell them apart without looking.",
+            "Chapter three. Your first attempt at {skill}, step by step, slowly.",
+            "Chapter four. Common mistakes, and how to notice them early by touch and by sound.",
+            "Chapter five. Safety: what can hurt you, and how to avoid it.",
+            "Chapter six. Practice routines you can repeat every day.",
+            "Chapter seven. Taking care of your tools and your work.",
+            "Chapter eight. Harder tasks, built from the simple ones.",
+            "This concludes {skill} for Beginners. Thank you for listening.",
+        ],
+    },
+    "UA": {
+        "author": "Читає Бібліотека для незрячих штату Кентуккі",
+        "extra": "Аудіокнига",
+        "name": "Аудіокнига: {skill} для початківців",
+        "title": "{skill} для початківців",
+        "lines": [
+            "Вітаємо! Це аудіокнига «{skill} для початківців» — для незрячих і для всіх, у кого зайняті руки.",
+            "Розділ перший. {skill}: основи і слова, які ви чутимете знову й знову.",
+            "Розділ другий. Інструменти й матеріали: які вони на дотик і як розрізнити їх, не дивлячись.",
+            "Розділ третій. {skill}: перша спроба, крок за кроком, повільно.",
+            "Розділ четвертий. Типові помилки і як помітити їх вчасно — на дотик і на слух.",
+            "Розділ п'ятий. Безпека: що може вам зашкодити і як цього уникнути.",
+            "Розділ шостий. Вправи, які можна повторювати щодня.",
+            "Розділ сьомий. Як доглядати за інструментами й своєю роботою.",
+            "Розділ восьмий. Складніші завдання, зібрані з простих.",
+            "На цьому аудіокнига «{skill} для початківців» закінчується. Дякуємо, що слухали.",
+        ],
+    },
+}
 
 HEADER_SCRIPT = """/* Generated by tools/gen_learning_items.py from the installed game's skill books. Do not edit.
    Braille editions (spec v2 §43): same skill, levels and pages as the printed book, twice the weight.
@@ -89,15 +125,25 @@ def braille_script(books):
     return "".join(out)
 
 
-def braille_names(game, books):
-    vanilla = json.loads(read(game / "lua" / "shared" / "Translate" / "EN" / "ItemName.json"))
+def game_translation(game, language, name):
+    return json.loads(read(game / "lua" / "shared" / "Translate" / language / f"{name}.json"))
+
+
+def braille_names(game, books, language="EN"):
+    """Braille edition names from the game's own book names in that language.
+
+    A book the game has no name for in another language is left out, so it shows the English name.
+    """
+    vanilla = game_translation(game, language, "ItemName")
     names = {}
     for name, _ in books:
         base = vanilla.get(f"Base.{name}")
         if base is None:
-            raise SystemExit(f"no English name for Base.{name}")
-        names[f"TotalBlindness.{BRAILLE_PREFIX}{name}"] = f"{base} (Braille)"
-    names.update(EXTRA_ITEM_NAMES)
+            if language == "EN":
+                raise SystemExit(f"no English name for Base.{name}")
+            continue
+        names[f"TotalBlindness.{BRAILLE_PREFIX}{name}"] = f"{base} {BRAILLE_SUFFIX[language]}"
+    names.update(EXTRA_ITEM_NAMES[language])
     return names
 
 
@@ -113,37 +159,48 @@ def book_perks(game):
     return dict(re.findall(r'SkillBook\["(\w+)"\]\.perk = Perks\.(\w+)', text))
 
 
-def perk_names(game):
-    text = json.loads(read(game / "lua" / "shared" / "Translate" / "EN" / "IG_UI.json"))
+def perk_names(game, language="EN"):
+    """Skill names by translation key suffix (IGUI_perks_<key>) in that language."""
+    text = game_translation(game, language, "IG_UI")
     return {key[len("IGUI_perks_"):]: value for key, value in text.items() if key.startswith("IGUI_perks_")}
 
 
+def skill_name(names, perk, skill):
+    """A skill's display name: most perks are named by their id (Woodwork -> "Carpentry"); some by the book's
+    skill (PlantScavenging's name is IGUI_perks_Foraging)."""
+    return names.get(perk) or names.get(skill)
+
+
 def audiobooks(game, books):
-    """[(skill, perk, code, english name)] for skills with a book series and a media code."""
+    """[(skill, perk, code)] for skills with a book series and a media code."""
     skills = []
     for _, body in books:
         skill = re.search(r"^\s*SkillTrained\s*=\s*(\w+)", body, re.M).group(1)
         if skill not in skills:
             skills.append(skill)
-    perks, codes, names = book_perks(game), media_codes(game), perk_names(game)
+    perks, codes = book_perks(game), media_codes(game)
     result = []
     for skill in skills:
         perk = perks.get(skill)
         code = codes.get(perk)
         if perk and code:
-            result.append((skill, perk, code, names.get(perk, skill)))
+            result.append((skill, perk, code))
     return result
 
 
-def audiobook_translations(books_audio):
+def audiobook_translations(books_audio, language, names, english_names):
+    """Audiobook names and lines; a skill the game has no name for in that language keeps its English name."""
+    texts = AUDIOBOOK_TEXTS[language]
     out = {
-        "RM_TotalBlindness_Audiobook_Author": "Read by the Kentucky Library for the Blind",
-        "RM_TotalBlindness_Audiobook_Extra": "Audiobook",
+        "RM_TotalBlindness_Audiobook_Author": texts["author"],
+        "RM_TotalBlindness_Audiobook_Extra": texts["extra"],
     }
-    for skill, _, _, name in books_audio:
-        out[f"RM_TotalBlindness_Audiobook_{skill}"] = f"Audiobook: {name} for Beginners"
-        out[f"RM_TotalBlindness_Audiobook_{skill}_Title"] = f"{name} for Beginners"
-        for i, (text, _) in enumerate(LINES, 1):
+    for skill, perk, _ in books_audio:
+        name = (SKILL_NAME_OVERRIDES.get(language, {}).get(perk) or skill_name(names, perk, skill)
+                or skill_name(english_names, perk, skill) or skill)
+        out[f"RM_TotalBlindness_Audiobook_{skill}"] = texts["name"].format(skill=name)
+        out[f"RM_TotalBlindness_Audiobook_{skill}_Title"] = texts["title"].format(skill=name)
+        for i, text in enumerate(texts["lines"], 1):
             out[f"RM_TotalBlindness_Audiobook_{skill}_{i:02d}"] = text.format(skill=name)
     return out
 
@@ -166,30 +223,37 @@ def learning_data(books, books_audio):
         "    ---Line codes; {code} is the skill's media XP code (vanilla ISRadioInteractions).",
         "    audiobookLines = {",
     ]
-    for _, code in LINES:
+    for code in LINE_CODES:
         lines.append(f"        \"{code}\",")
     lines += [
         "    },",
         "    ---{ skill, perk, media code } per audiobook.",
         "    audiobooks = {",
     ]
-    for skill, perk, code, _ in books_audio:
+    for skill, perk, code in books_audio:
         lines.append(f"        {{ skill = \"{skill}\", perk = \"{perk}\", code = \"{code}\" }},")
     lines += ["    },", "}", ""]
     return "\n".join(lines)
 
 
+def dump(values):
+    return json.dumps(values, indent=4, ensure_ascii=False) + "\n"
+
+
 def outputs(game):
     books = skill_books(game)
     books_audio = audiobooks(game, books)
-    return {
+    files = {
         MEDIA / "scripts" / "TotalBlindness_BrailleBooks.txt": braille_script(books),
-        MEDIA / "lua" / "shared" / "Translate" / "EN" / "ItemName.json":
-            json.dumps(braille_names(game, books), indent=4, ensure_ascii=False) + "\n",
         MEDIA / "lua" / "shared" / "TotalBlindness" / "LearningData.lua": learning_data(books, books_audio),
-        MEDIA / "lua" / "shared" / "Translate" / "EN" / "Recorded_Media.json":
-            json.dumps(audiobook_translations(books_audio), indent=4, ensure_ascii=False) + "\n",
-    }, books, books_audio
+    }
+    english_names = perk_names(game, "EN")
+    for language in LANGUAGES:
+        translate = MEDIA / "lua" / "shared" / "Translate" / language
+        files[translate / "ItemName.json"] = dump(braille_names(game, books, language))
+        files[translate / "Recorded_Media.json"] = dump(
+            audiobook_translations(books_audio, language, perk_names(game, language), english_names))
+    return files, books, books_audio
 
 
 def main(argv=None):
