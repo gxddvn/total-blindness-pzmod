@@ -233,12 +233,79 @@ def serum_icon():
     return c
 
 
+def arc_distance(px, py, cx, cy, radius, start, end):
+    """Distance from a point to an arc (angles in radians, counter-clockwise, 0 = east, screen y down)."""
+    dx, dy = px - cx, py - cy
+    angle = math.atan2(-dy, dx)
+    if start <= angle <= end:
+        return abs(math.hypot(dx, dy) - radius)
+    ends = [(cx + radius * math.cos(a), cy - radius * math.sin(a)) for a in (start, end)]
+    return min(math.hypot(px - ex, py - ey) for ex, ey in ends)
+
+
+def echo_icon(automatic=False):
+    """64x64 D-pad wheel icon (JoypadEcho): a dot sending sonar arcs up and to the right; with `automatic`, a
+    looping arrow in the lower right corner as well."""
+    c = Canvas(64, 64)
+    ox, oy = 17.0, 47.0
+    start, end = math.radians(-30), math.radians(120)
+    arcs = ((13.0, 1.0), (24.0, 0.8), (35.0, 0.6))
+    # The loop: a circular arrow, counter-clockwise from -150 to 150 degrees, with a filled head at its end.
+    lx, ly, lr = 47.0, 47.0, 9.0
+    loop_start, loop_end = math.radians(-150), math.radians(150)
+    end_x, end_y = lx + lr * math.cos(loop_end), ly - lr * math.sin(loop_end)
+    tx, ty = -math.sin(loop_end), -math.cos(loop_end)  # travel direction at the end (screen y down)
+    nx, ny = -ty, tx
+    head = [(end_x + tx * 4.5, end_y + ty * 4.5),
+            (end_x - tx * 2.5 + nx * 4.5, end_y - ty * 2.5 + ny * 4.5),
+            (end_x - tx * 2.5 - nx * 4.5, end_y - ty * 2.5 - ny * 4.5)]
+
+    def triangle_distance(px, py):
+        """Signed distance to the arrow head (negative inside), as the largest distance past any edge."""
+        worst = -1e9
+        for i in range(3):
+            ax, ay = head[i]
+            bx, by = head[(i + 1) % 3]
+            cx, cy = head[(i + 2) % 3]
+            ex, ey = bx - ax, by - ay
+            length = math.hypot(ex, ey)
+            side = ((px - ax) * ey - (py - ay) * ex) / length
+            if ((cx - ax) * ey - (cy - ay) * ex) > 0:  # orient so that the third corner is inside
+                side = -side
+            worst = max(worst, side)
+        return worst
+
+    def cover(distance, half_width):
+        return max(0.0, min(1.0, half_width + 0.5 - distance))
+
+    for y in range(64):
+        for x in range(64):
+            px, py = x + 0.5, y + 0.5
+            dot = math.hypot(px - ox, py - oy)
+            waves = [(arc_distance(px, py, ox, oy, r, start, end), a) for r, a in arcs]
+            layers = [((0, 0, 0), max([cover(dot, 7.0)] + [cover(d, 3.6) * a for d, a in waves]) * 0.85)]
+            for distance, alpha in waves:
+                layers.append((ECHO, cover(distance, 2.0) * alpha))
+            layers.append((BODY, cover(dot, 5.0)))
+            if automatic:
+                ring = arc_distance(px, py, lx, ly, lr, loop_start, loop_end)
+                tip = triangle_distance(px, py)
+                layers.append(((0, 0, 0), max(cover(ring, 3.6), cover(tip, 1.8)) * 0.9))
+                layers.append((BODY, max(cover(ring, 1.8), cover(tip, 0.0))))
+            for colour, coverage in layers:
+                if coverage > 0:
+                    c.plot(x, y, colour, int(255 * coverage))
+    return c
+
+
 def main():
     image = poster()
     image.save(ROOT / "preview.png", with_alpha=False)
     image.save(MOD_VERSION_DIR / "poster.png", with_alpha=False)
     trait_icon().save(MOD_VERSION_DIR / "media" / "ui" / "Traits" / "trait_totalblindness.png")
     serum_icon().save(MOD_VERSION_DIR / "media" / "textures" / "Item_TotalBlindness_OpticNerveSerum.png")
+    echo_icon().save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoClick.png")
+    echo_icon(automatic=True).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoAuto.png")
 
 
 if __name__ == "__main__":

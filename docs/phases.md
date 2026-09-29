@@ -49,6 +49,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V11 | Packaging: a clean Workshop build checked like the game's uploader, copies for multiplayer tests (master spec §33–34, §42) | COMPLETE |
 | V12 | Ukrainian translation of every text, generated book and audiobook names included | IN PROGRESS |
 | V13 | The serum's own inventory icon | IN PROGRESS |
+| V14 | Gamepad echolocation: click and automatic mode on the D-pad right wheel, automatic mode per local player | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -529,3 +530,15 @@ around the player and also darkens the character. See design D4.
   Checked and kept: live-character hiding in `OnTick`, the sweep's edge cases (the previous picture never
   outlives the new one), memory contradiction margins, vanilla-exact patient movement checks, page sharing when a
   reading ends or is force-stopped.
+
+**V14 gamepad echolocation (2026-09-29, the owner's choice), awaiting the final test [TF step 30](testing.md#tf-full-test-spec-v2):**
+- The echolocation key belongs to the keyboard, that is to player 0, so a blind player on a gamepad (a split-screen
+  player, or anyone playing with a controller) could not click. Vanilla gives Lua no gamepad button events in play;
+  its extra actions live on radial wheels ([game-api.md §3](game-api.md)). `JoypadEcho` wraps the D-pad right wheel
+  (map, zones, survival guide) and, for a blind player, adds "Echolocation click" and "Automatic echolocation: turn
+  on/off", with sonar icons drawn by `tools/gen_images.py`.
+- Automatic mode is now per local player: the mod option is everyone's default, the wheel switches it for one
+  player until their character changes. Before, only player 0 could use automatic mode at all. The interval, the
+  server minimum and its notice work per player too (`EcholocationController.autoState`).
+- The click goes through `EcholocationController.manualPulse`, shared with the key: blind, alive, not paused, and
+  the same cooldown.

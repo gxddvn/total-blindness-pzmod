@@ -218,6 +218,13 @@ repair that leaves `%.` broken. Vanilla writes a literal percent as `%%` (`"%1%%
 
 ## 3. Input and key bindings
 
+**Gamepad** `[install]`. Lua gets no event for a gamepad button in play (only connect/activate events). Extra
+actions live on vanilla's radial wheels: D-pad right calls `ISDPadWheels.onDisplayRight(joypadData)` through the
+table on every press (`client/ISUI/Gamepad/JoyPadSetup.lua:820`), which fills `getPlayerRadialMenu(player)` and
+shows it (`client/ISUI/ISDPadWheels.lua:63`); nothing is built while the game is paused. `ISRadialMenu:addSlice(text,
+texture, command, arg…)` also updates a menu already on screen (`javaObject:addSlice`, `ISRadialMenu.lua:44`); the
+chosen slice calls `command(arg…)`. So a mod can wrap `onDisplayRight` and add its own slices after vanilla's.
+
 - `PZAPI.ModOptions:create(modOptionsID, name)` (`client/PZAPI/ModOptions.lua:247`) `[vanilla]`
 - `options:addKeyBind(id, name, key, tooltip)` (`client/PZAPI/ModOptions.lua:182`). The default `key` is a
   `Keyboard.KEY_*` constant. `[vanilla]`

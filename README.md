@@ -13,7 +13,8 @@ The click is a real noise, so zombies hear it.
 
 - Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
   character and the UI are visible. Maps and the minimap are unavailable.
-- Press **K** (rebindable in the mod options) to click your tongue. A ring spreads from you, and inside it the
+- Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
+  wheel, to click your tongue. A ring spreads from you, and inside it the
   world appears as a dark scanned picture for a few seconds. It is a **snapshot**: zombies are shown frozen
   where they were at the click, not where they are now. Zombies can hear the clicks.
 - The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic

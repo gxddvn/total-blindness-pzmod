@@ -1,11 +1,13 @@
 ---Echolocation pulses (spec v2 §6, §14–17, §20–21). A pulse is the character clicking their tongue: it
 ---plays a click, makes a real world noise zombies may hear, captures a snapshot of what the wave reaches,
 ---hands it to the renderer, and awards Echolocation XP.
----  * manual: the echolocation key (mod options, default K), with a short cooldown; full XP.
+---  * manual: the echolocation key (mod options, default K; the keyboard belongs to player 0) or, with a gamepad,
+---    the D-pad wheel (JoypadEcho), with a short cooldown; full XP.
 ---  * automatic: optional, every N seconds as the player sets it in the mod options (0.5-15 s); a server may set
 ---    a longer minimum (EchoAutoMinInterval) against near-live tracking, and the player is told when it does.
----    Tiny XP, and every pulse makes noise. A new pulse sweeps through the previous picture instead of
----    blanking it (Pulse.sweep), so any interval shows a whole picture.
+---    The mod option is every local player's default; the D-pad wheel switches it for one player until their
+---    character changes. Tiny XP, and every pulse makes noise. A new pulse sweeps through the previous picture
+---    instead of blanking it (Pulse.sweep), so any interval shows a whole picture.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
@@ -74,47 +76,81 @@ local function canPulse(player)
     return player ~= nil and not player:isDead() and BlindnessManager.isActive(player)
 end
 
+---A manual pulse, if the player may pulse now: blind, alive, the game not paused, and the cooldown over.
+---@param player IsoPlayer
+---@return boolean whether it pulsed
+function EcholocationController.manualPulse(player)
+    if isGamePaused() or not canPulse(player) then
+        return false
+    end
+    local last = lastPulse[player:getPlayerNum()]
+    if last ~= nil and getTimestampMs() - last < Config.click.cooldownMs then
+        return false
+    end
+    EcholocationController.pulse(player, false)
+    return true
+end
+
 ---OnKeyPressed: the keyboard belongs to player 0. The engine sends no key events while a text field is being
 ---typed in (GameKeyboard.update); a paused game gets no pulses, as in vanilla key handlers.
 ---@param key integer
 function EcholocationController.onKeyPressed(key)
-    if key ~= PlayerOptions.echoKey() or isGamePaused() then
-        return
+    if key == PlayerOptions.echoKey() then
+        EcholocationController.manualPulse(getSpecificPlayer(0))
     end
-    local player = getSpecificPlayer(0)
-    if not canPulse(player) then
-        return
-    end
-    if lastPulse[0] ~= nil and getTimestampMs() - lastPulse[0] < Config.click.cooldownMs then
-        return
-    end
-    EcholocationController.pulse(player, false)
 end
 
----The automatic interval in use, and whether the server's minimum set it (DebugOverlay reads this).
-EcholocationController.autoSeconds = nil
-EcholocationController.autoLimited = false
+local automaticSet = {} -- playerIndex -> true/false chosen on the D-pad wheel; nil follows the mod option
+local auto = {}         -- playerIndex -> { seconds, limited, told }: the interval in use (DebugOverlay reads it)
 
-local limitToldFor = nil -- "player/server" values the player was last told about
+---@return boolean whether automatic pulses are on for this local player
+function EcholocationController.isAutomatic(playerIndex)
+    local chosen = automaticSet[playerIndex]
+    if chosen ~= nil then
+        return chosen
+    end
+    return PlayerOptions.autoEcho()
+end
 
----OnPlayerUpdate: automatic pulses for player 0 when enabled in the mod options, at the player's interval unless
----the server's minimum is longer; the player is told once when that happens.
+---Switches automatic pulses for one local player (the D-pad wheel), until their character changes.
+function EcholocationController.setAutomatic(playerIndex, on)
+    automaticSet[playerIndex] = on == true
+end
+
+---@return number|nil seconds between automatic pulses for the player, nil when they are off;
+---  boolean whether the server's minimum set it
+function EcholocationController.autoState(playerIndex)
+    local state = auto[playerIndex]
+    if state == nil or state.seconds == nil then
+        return nil, false
+    end
+    return state.seconds, state.limited
+end
+
+---OnPlayerUpdate: automatic pulses for each local player who has them on, at the chosen interval unless the
+---server's minimum is longer; the player is told once when that happens.
 ---@param player IsoPlayer
 function EcholocationController.update(player)
-    if player:getPlayerNum() ~= 0 or not PlayerOptions.autoEcho() or not canPulse(player) then
-        EcholocationController.autoSeconds = nil
+    local playerIndex = player:getPlayerNum()
+    local state = auto[playerIndex]
+    if state == nil then
+        state = {}
+        auto[playerIndex] = state
+    end
+    if not EcholocationController.isAutomatic(playerIndex) or not canPulse(player) then
+        state.seconds = nil
         return
     end
     local wanted, minimum = PlayerOptions.autoIntervalSeconds(), Settings.get("EchoAutoMinInterval")
     local seconds, limited = Pulse.autoInterval(wanted, minimum)
-    EcholocationController.autoSeconds, EcholocationController.autoLimited = seconds, limited
+    state.seconds, state.limited = seconds, limited
     local told = tostring(wanted) .. "/" .. tostring(minimum)
-    if limited and limitToldFor ~= told then
-        limitToldFor = told
+    if limited and state.told ~= told then
+        state.told = told
         HaloTextHelper.addText(player, getText("IGUI_TotalBlindness_AutoLimited", string.format("%.1f", seconds)))
     end
-    local now = getTimestampMs()
-    if lastPulse[0] ~= nil and now - lastPulse[0] < seconds * 1000 then
+    local last = lastPulse[playerIndex]
+    if last ~= nil and getTimestampMs() - last < seconds * 1000 then
         return
     end
     EcholocationController.pulse(player, true)
@@ -123,6 +159,8 @@ end
 ---@param playerIndex integer
 function EcholocationController.reset(playerIndex)
     lastPulse[playerIndex] = nil
+    automaticSet[playerIndex] = nil
+    auto[playerIndex] = nil
 end
 
 return EcholocationController

@@ -222,6 +222,14 @@ machine ([development.md → Packaging](development.md#packaging)):
     texts («Я не бачу карти.») are Ukrainian. A braille book is «… (шрифт Брайля)», an audiobook «Аудіокнига: … для
     початківців», and its chapters play in Ukrainian. Nothing shows a raw key such as `UI_TotalBlindness_…`.
 
+**L. Gamepad (optional, a few minutes; any controller, or a second split-screen player)**
+
+30. As a blind character with a gamepad, hold D-pad right: next to vanilla's entries the wheel shows "Echolocation
+    click" and "Automatic echolocation: turn on", each with a sonar icon. Point at the click and release: one pulse,
+    as with K (again only after about a second). Turn automatic echolocation on: pulses start for that player only;
+    the wheel now says "turn off". In split-screen, a blind player 2 can do all of this while player 1 keeps the
+    keyboard's K. A sighted character's wheel stays vanilla.
+
 **Send:**
 - the screenshots from steps 1, 6, 8, 11, 12 and 13;
 - the step number of anything that looked wrong;

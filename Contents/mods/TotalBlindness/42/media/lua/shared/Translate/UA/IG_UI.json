@@ -9,5 +9,7 @@
     "IGUI_TotalBlindness_SurgeryWorked": "Я бачу! Усе таке яскраве...",
     "IGUI_TotalBlindness_SurgeryWorkedSurgeon": "Вийшло.",
     "IGUI_TotalBlindness_SurgeryFailed": "Операція не вдалася.",
-    "IGUI_TotalBlindness_AutoLimited": "Автоматичні клацання: кожні %1 с (мінімум сервера)"
+    "IGUI_TotalBlindness_AutoLimited": "Автоматичні клацання: кожні %1 с (мінімум сервера)",
+    "IGUI_TotalBlindness_AutoEchoTurnOn": "Автоматична ехолокація: увімкнути",
+    "IGUI_TotalBlindness_AutoEchoTurnOff": "Автоматична ехолокація: вимкнути"
 }

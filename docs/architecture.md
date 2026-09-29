@@ -54,7 +54,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval, picture technique | ✅ v2 |
 | `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
-| `EcholocationController` | client | Manual (key) and automatic pulses: click sound, zombie-audible noise, snapshot, XP. Automatic pulses wait until the previous picture is complete | ✅ v2 |
+| `EcholocationController` | client | Manual (key, or the gamepad wheel) and automatic pulses: click sound, zombie-audible noise, snapshot, XP. Automatic mode per local player: the mod option by default, switchable per player on the wheel | ✅ v2 |
+| `JoypadEcho` | client | Gamepad echolocation: "Echolocation click" and "Automatic echolocation: turn on/off" on vanilla's D-pad right wheel (`ISDPadWheels.onDisplayRight`) for blind players | ✅ V14 |
 | `EcholocationScan` | client | Captures a snapshot: structure (`GeometryScanner`), up to 12 characters (zombies, animals, other players), optional tile sprites nearest first | ✅ v2 |
 | `Pulse` | shared | Pure pulse timeline: front, hold, fade, ring strength (rings dissipate before the front stops); the sweep of a new pulse through the previous picture | ✅ v2 |
 | `EcholocationRenderer` | client | Shows a player's latest snapshot with the chosen technique; drives `ScanShader`, tile redraws, `FrozenEntities`; hides live characters from the shader picture in `OnTick`; clears frozen models when a player stops being drawn | ✅ v2 |
