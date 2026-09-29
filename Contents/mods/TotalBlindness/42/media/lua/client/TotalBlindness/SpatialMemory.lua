@@ -105,12 +105,16 @@ end
 local function learnPulse(map, snapshot, reached, automatic)
     local settings = Config.memory
     local radius = math.max(1, snapshot.radius)
+    local learnRadius = settings.learnRadius
     local gainScale = automatic and settings.automaticFactor or 1
     local z = math.floor(snapshot.z)
     local seenEdges, seenObjects = {}, {}
     local shapes = snapshot.shapes
     for i = 1, #shapes do
         local shape = shapes[i]
+        if shape.dist > learnRadius then
+            break -- shapes are nearest first
+        end
         local gain = settings.scanGain * gainScale * (1 - settings.distanceWeight * math.min(1, shape.dist / radius))
         local edgeKind = EDGE_KINDS[shape.kind]
         if edgeKind ~= nil then
@@ -126,47 +130,56 @@ local function learnPulse(map, snapshot, reached, automatic)
     end
     -- The wave went through these squares: remembered structure it did not meet there is gone or moved.
     local roadRadius = settings.roadScanRadius
+    -- Squares come in flood order, not strictly by distance, so far ones are skipped rather than ending the
+    -- loop. Beyond learnRadius - 1 this pulse taught nothing (its shapes stop at learnRadius): no verdict there.
+    local contradiction = settings.contradiction
+    local snapX, snapY = math.floor(snapshot.x), math.floor(snapshot.y)
     for i = 1, #reached do
         local square = reached[i]
-        local x, y = square.x, square.y
-        -- Each square owns its north and west edges; the wave also passed its east and south sides.
-        if not seenEdges[edgeKey(x, y, false)] then
-            map:contradictEdge(x, y, z, false, settings.contradiction)
+        if square.dist <= learnRadius - 1 then
+            local x, y = square.x, square.y
+            -- Each square owns its north and west edges; the wave also passed its east and south sides.
+            if not seenEdges[edgeKey(x, y, false)] then
+                map:contradictEdge(x, y, z, false, contradiction)
+            end
+            if not seenEdges[edgeKey(x, y, true)] then
+                map:contradictEdge(x, y, z, true, contradiction)
+            end
+            if not seenEdges[edgeKey(x, y + 1, false)] then
+                map:contradictEdge(x, y + 1, z, false, contradiction)
+            end
+            if not seenEdges[edgeKey(x + 1, y, true)] then
+                map:contradictEdge(x + 1, y, z, true, contradiction)
+            end
+            if not seenObjects[squareKey(x, y)] and (x ~= snapX or y ~= snapY) then
+                map:contradictObject(x, y, z, contradiction)
+            end
+            if square.dist <= roadRadius and isRoad(square.square) then
+                map:observeSquare(MemoryMap.ROADS, x, y, z, settings.scanGain * gainScale * 0.5)
+            end
         end
-        if not seenEdges[edgeKey(x, y, true)] then
-            map:contradictEdge(x, y, z, true, settings.contradiction)
-        end
-        if not seenEdges[edgeKey(x, y + 1, false)] then
-            map:contradictEdge(x, y + 1, z, false, settings.contradiction)
-        end
-        if not seenEdges[edgeKey(x + 1, y, true)] then
-            map:contradictEdge(x + 1, y, z, true, settings.contradiction)
-        end
-        if not seenObjects[squareKey(x, y)] and (x ~= math.floor(snapshot.x) or y ~= math.floor(snapshot.y)) then
-            map:contradictObject(x, y, z, settings.contradiction)
-        end
-        if square.dist <= roadRadius and isRoad(square.square) then
-            map:observeSquare(MemoryMap.ROADS, x, y, z, settings.scanGain * gainScale * 0.5)
-        end
-    end
-    local forgotten = map:prune(settings.maxEntries)
-    if forgotten > 0 then
-        Log.debug("spatial memory full: forgot the " .. tostring(forgotten) .. " least familiar entries")
     end
 end
 
----Multiplayer: the character's modData lives on the server, so a client sends its memory there now and then
----(IsoObject.transmitModData, as vanilla does for players in ISWidgetTitleHeader.lua:519). Single player saves
----it with the character anyway. Events.EveryTenMinutes (game time).
-function SpatialMemory.transmit()
-    if not isClient() then
-        return
-    end
+---Events.EveryTenMinutes (game time), away from pulses so it never causes a hitch:
+---  * keeps each memory within Config.memory.maxEntries (pruning sorts the whole memory);
+---  * multiplayer: the character's modData lives on the server, so a client sends its memory there when it
+---    changed (IsoObject.transmitModData, as vanilla does for players in ISWidgetTitleHeader.lua:519).
+---    Single player saves it with the character anyway.
+function SpatialMemory.everyTenMinutes()
     for playerIndex = 0, 3 do
+        local map = maps[playerIndex]
         local player = getSpecificPlayer(playerIndex)
-        if changed[playerIndex] and player ~= nil and maps[playerIndex] ~= nil then
-            changed[playerIndex] = nil
-            player:transmitModData()
+        if map ~= nil and player ~= nil then
+            local forgotten = map:prune(Config.memory.maxEntries)
+            if forgotten > 0 then
+                changed[playerIndex] = true
+                Log.debug("spatial memory full: forgot the " .. tostring(forgotten) .. " least familiar entries")
+            end
+            if isClient() and changed[playerIndex] then
+                changed[playerIndex] = nil
+                player:transmitModData()
+            end
         end
     end
 end

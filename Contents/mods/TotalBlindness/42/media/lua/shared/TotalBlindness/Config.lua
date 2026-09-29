@@ -65,6 +65,7 @@ local Config = {
         distanceWeight = 0.5,  -- what the pulse reached at its edge is learned this much less
         walkGain = 0.05,       -- each step onto a square: its route, and its road if it is one
         roadScanRadius = 8,    -- tiles: roads a pulse teaches (a floor lookup per square)
+        learnRadius = 24,      -- tiles: a pulse teaches memory only this far (the draw radius); keeps big pulses cheap
         contradiction = 0.6,   -- remembered structure a pulse passed through keeps this share
         maxEntries = 40000,    -- beyond this the least familiar entries are forgotten
         showFrom = 0.18,       -- nothing fainter is drawn: one pulse or a few steps are not enough
