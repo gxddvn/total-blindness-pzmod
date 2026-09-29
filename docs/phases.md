@@ -518,3 +518,14 @@ around the player and also darkens the character. See design D4.
     now names it ("First Aid at level %1 or higher.").
   - Smaller: `--replace-link` without `--install`, and `--relink` with `--install` or `--zip`, are refused; `--out`
     must be `build/` or outside the repository; `workshop.txt` with a BOM reads correctly. 55 Python tests pass.
+- **Re-read of V1–V10 (2026-09-29), phase by phase, before the final test.** All 49 Lua modules were read again
+  against the game's files and bytecode (event order, `ModOptions` signatures, vanilla reading validity, the
+  reading completion step, vehicle world positions, patient-moved checks, trait ids). Found and fixed:
+  - the trait still had `DisabledInMultiplayer = true` from Phase 3 ("until the click is relayed"). V9 lifted
+    that reason, and eye surgery needs a second player; 42.21 ignores the flag, but a game update enforcing it would
+    have locked the trait out of multiplayer. It is now `false`;
+  - a stale comment on the avatar calibration keys.
+
+  Checked and kept: live-character hiding in `OnTick`, the sweep's edge cases (the previous picture never
+  outlives the new one), memory contradiction margins, vanilla-exact patient movement checks, page sharing when a
+  reading ends or is force-stopped.

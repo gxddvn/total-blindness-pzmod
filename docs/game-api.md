@@ -126,7 +126,7 @@ module TotalBlindness
         UIDescription = UI_trait_totalblindnessDesc,
         Cost = -12,
         IsProfessionTrait = false,
-        DisabledInMultiplayer = true,
+        DisabledInMultiplayer = false,
         MutuallyExclusiveTraits = base:deaf,
     }
 }

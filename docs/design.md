@@ -87,8 +87,9 @@ built as they stand:
 - **Mutually exclusive with Deaf.** Echolocation depends on hearing, so Blind + Deaf would be unplayable.
   Hard of Hearing is left open for now (its id is unverified). It could later weaken echolocation instead.
 - **Disabled in multiplayer** until the click noise is relayed to the server (technical-research.md →
-  Multiplayer). The script flag is set, but 42.21 character creation ignores it, so for now this is a
-  convention rather than enforcement.
+  Multiplayer). The script flag was set, but 42.21 character creation ignores it, so it was a convention rather
+  than enforcement. **Lifted (2026-09-29):** V9 showed the click reaches the server by itself and moved XP and
+  memory there, and eye surgery needs a second player, so the flag is now `false`.
 - The description admits it is a prototype, so it does not promise effects that are not implemented (spec §7).
 
 ## Design choices taken by default

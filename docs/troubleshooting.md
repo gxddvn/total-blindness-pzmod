@@ -55,8 +55,8 @@ With `-debug`, Lua errors also show an on-screen error counter.
   Test in **Solo**. For multiplayer tests, swap the symlink for a copy:
   `python3 tools/package.py --install ~/Zomboid/Workshop/TotalBlindness --replace-link`, and put it back with
   `--relink` ([development.md → Packaging](development.md#packaging)).
-- **`DisabledInMultiplayer = true` does not hide the trait** in 42.21 character creation
-  (`CharacterCreationProfession:isTraitEnabled` ignores it), so it can be picked in a hosted game.
+- **The trait can be picked in a hosted game**, as intended since V9 (`DisabledInMultiplayer = false`). Even `true`
+  would not hide it in 42.21 character creation: `CharacterCreationProfession:isTraitEnabled` ignores the flag.
 - **A hosted server logs `Missing translation "UI_trait_totalblindness"`.** The server process does not load
   translations; about 200 vanilla keys are missing there too. Harmless.
 

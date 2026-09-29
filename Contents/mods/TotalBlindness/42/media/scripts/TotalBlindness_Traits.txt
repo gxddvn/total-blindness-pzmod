@@ -12,8 +12,9 @@ module TotalBlindness
         Cost = -12,
 
         IsProfessionTrait = false,
-        /* Singleplayer only until the click noise is relayed to the server. */
-        DisabledInMultiplayer = true,
+        /* Allowed in multiplayer: the click noise reaches the server (addSound), and XP and memory are kept there
+           (docs/phases.md, V9); eye surgery needs a second player. */
+        DisabledInMultiplayer = false,
         /* Echolocation needs hearing. */
         MutuallyExclusiveTraits = base:deaf,
     }
