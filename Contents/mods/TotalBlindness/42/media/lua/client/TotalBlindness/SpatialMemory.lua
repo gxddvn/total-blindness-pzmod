@@ -29,6 +29,7 @@ local OBJECT_KINDS = {
 
 local maps = {}       -- playerIndex -> MemoryMap
 local lastSquare = {} -- playerIndex -> { x, y, z } of the last square learned from walking
+local changed = {}    -- playerIndex -> true when memory changed since it was last sent to the server
 local failed = false
 
 ---Guards one learning step; the first failure is logged and switches learning off, memory stays drawn.
@@ -154,13 +155,31 @@ local function learnPulse(map, snapshot, reached, automatic)
     end
 end
 
+---Multiplayer: the character's modData lives on the server, so a client sends its memory there now and then
+---(IsoObject.transmitModData, as vanilla does for players in ISWidgetTitleHeader.lua:519). Single player saves
+---it with the character anyway. Events.EveryTenMinutes (game time).
+function SpatialMemory.transmit()
+    if not isClient() then
+        return
+    end
+    for playerIndex = 0, 3 do
+        local player = getSpecificPlayer(playerIndex)
+        if changed[playerIndex] and player ~= nil and maps[playerIndex] ~= nil then
+            changed[playerIndex] = nil
+            player:transmitModData()
+        end
+    end
+end
+
 ---After a pulse (EcholocationController): learns what the wave reached.
 ---@param snapshot table from EcholocationScan.capture
 ---@param reached table the squares the wave reached ({ x, y, z, square, dist })
 function SpatialMemory.learnFromPulse(player, snapshot, reached, automatic)
-    local map = maps[player:getPlayerNum()]
+    local playerIndex = player:getPlayerNum()
+    local map = maps[playerIndex]
     if map ~= nil then
         guarded("pulse", learnPulse, map, snapshot, reached or {}, automatic)
+        changed[playerIndex] = true
     end
 end
 
@@ -171,6 +190,7 @@ local function learnStep(map, player, playerIndex)
         return
     end
     lastSquare[playerIndex] = { x, y, z }
+    changed[playerIndex] = true
     local settings = Config.memory
     map:observeSquare(MemoryMap.ROUTES, x, y, z, settings.walkGain)
     local square = player:getCurrentSquare()

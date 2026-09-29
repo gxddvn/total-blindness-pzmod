@@ -514,6 +514,15 @@ unless tagged otherwise.
   `square:getFloor()` (86 uses), a sprite's `getName()` with street tiles named `blends_street_01_*`
   (`server/BuildingObjects/ISShovelGroundCursor.lua:109`), and `square:getZone():getType()`
   (`server/Map/MapObjects/MOTrap.lua:93`); roads are the map's `Nav` zone type (`shared/Foraging/forageZones.lua:41`).
+- **Multiplayer authority** `[bytecode]`:
+  - `addSound(...)` on a client sends the world sound to the server (`WorldSoundManager.addSound` →
+    `GameClient.sendWorldSound`), so zombies on the server hear a client's click.
+  - XP: the global `addXp(player, perk, amount)` adds it in single player, sends it from a server
+    (`GameServer.addXp`) and does nothing on a client; `getXp():AddXP` on a client changes only the client's
+    copy. A client asks the server with `sendClientCommand(player, module, command, args)`, handled by
+    `Events.OnClientCommand(module, command, player, args)` (`server/ClientCommands.lua:1296`) `[install]`.
+  - A player's modData reaches the server with `player:transmitModData()` (an `ObjectModData` packet;
+    vanilla `client/Entity/ISUI/Controls/ISWidgetTitleHeader.lua:519`) `[install]`.
 - **Skill books and reading** `[install]`: 120 skill books in `scripts/generated/items/literature.txt`
   (`SkillTrained`, `LvlSkillTrained`, `NumLevelsTrained`, `NumberOfPages`); names in `Translate/EN/ItemName.json`
   as `"Base.BookCarpentry1"`. `ISReadABook` (`shared/TimedActions/ISReadABook.lua`) checks `tooDarkToRead()` in

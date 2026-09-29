@@ -52,16 +52,33 @@ function EcholocationSkill.xpForPulse(automatic, manualXP, autoMultiplier)
     return manualXP
 end
 
+EcholocationSkill.COMMAND_MODULE = "TotalBlindness"
+EcholocationSkill.COMMAND_XP = "echoXP"
+
+---Grants a pulse's XP where XP is authoritative. In single player that is here (the global addXp adds it
+---directly). A multiplayer client asks the server (server/TotalBlindness/EchoServer.lua), which grants it with
+---the same global and sends it back: on a client addXp does nothing and getXp():AddXP would change only the
+---client's copy (docs/game-api.md §8).
 ---@param player IsoPlayer
 ---@param automatic boolean
 function EcholocationSkill.award(player, automatic)
+    if isClient() then
+        sendClientCommand(player, EcholocationSkill.COMMAND_MODULE, EcholocationSkill.COMMAND_XP,
+            { automatic = automatic == true })
+        return
+    end
+    EcholocationSkill.grant(player, automatic)
+end
+
+---Adds a pulse's XP (single player, or the server answering a client).
+function EcholocationSkill.grant(player, automatic)
     local perk = EcholocationSkill.perk()
     if perk == nil then
         return
     end
     local xp = EcholocationSkill.xpForPulse(automatic, Settings.get("EchoXPManual"), Settings.get("EchoXPAutoMultiplier"))
     if xp > 0 then
-        player:getXp():AddXP(perk, xp)
+        addXp(player, perk, xp)
     end
 end
 

@@ -89,7 +89,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `DebugOverlay` | client | In `-debug`: technique, Echolocation level and range, last pulse, sound markers | ✅ v2 |
 | `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch: scanned monochrome view with pulse rings | ✅ v2 |
 | `media/perks.txt`, `media/sandbox-options.txt` | game-loaded | The Echolocation perk; server settings | ✅ v2 |
-| `ClickNoiseServer` | server | Multiplayer relay of the click noise | ⏳ MP, later |
+| `EchoServer` | server | Multiplayer: grants echolocation XP for a client's pulses (one command per pulse, at most one grant per second, blind players only) | ✅ v2 |
+| (no click relay) | — | Not needed: `addSound` on a client already sends the noise to the server (`WorldSoundManager.addSound` → `GameClient.sendWorldSound`) | ✅ v2 |
 
 ## Data flow
 

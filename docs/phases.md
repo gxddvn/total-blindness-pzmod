@@ -44,7 +44,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V6 | Blind books, audiobooks, shared learning | IN PROGRESS |
 | V7 | Serum: item, two global spawns, treatment to Short Sighted | IN PROGRESS |
 | V8 | Multiplayer surgery | IN PROGRESS |
-| V9 | Balance, multiplayer, save/load, performance | TODO |
+| V9 | Balance, multiplayer, save/load, performance | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -386,4 +386,15 @@ around the player and also darkens the character. See design D4.
 - **Outcome** (§56, §58): the suture needle and a wipe are used up either way. With `SurgerySuccessChance`
   (25 %) Total Blindness is removed entirely: normal sight, unlike the serum's Short Sighted. Otherwise nothing
   else happens. Applied in `complete()` (the server in multiplayer), which syncs the patient's traits.
+
+**V9 multiplayer pass (2026-09-29), from the engine's bytecode:**
+- **Click noise**: no relay needed; `addSound` on a client is sent to the server, whose zombies react.
+- **Echolocation XP**: a multiplayer client sends one `echoXP` command per pulse; the server grants it
+  (`EchoServer`) with at most one grant per second per player and only while blind, so a modified client
+  cannot farm it. Single player grants it directly. (The first review's open item.)
+- **Spatial memory**: a client sends its character's modData to the server every 10 game minutes when memory
+  changed; single player saves it with the character.
+- **Reading aloud**: the server also syncs a listener's read pages (`sendSyncPlayerFields`, PF_AlreadyReadBook).
+- Serum, surgery and read progress already apply their results where the game does (action `complete()`,
+  server-side events).
 
