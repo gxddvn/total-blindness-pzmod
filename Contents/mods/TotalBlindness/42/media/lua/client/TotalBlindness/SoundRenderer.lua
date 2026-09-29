@@ -178,6 +178,7 @@ local function renderAll()
             end
             proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
             LinePainter.begin(Config.render.maxDashesPerFrame)
+            LinePainter.clipTo(playerIndex)
             LinePainter.style(1, 1, 1, 1, Config.render.thickness)
             EchoStore.forEach(playerIndex, drawSound)
             stats.dashes = stats.dashes + (Config.render.maxDashesPerFrame - LinePainter.remaining())

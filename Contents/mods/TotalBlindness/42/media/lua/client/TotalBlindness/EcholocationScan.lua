@@ -43,7 +43,7 @@ local function characterOf(shape)
     local object = shape.object
     local dir = object:getDir()
     local entity = { kind = shape.kind, object = object, x = shape.x, y = shape.y, z = shape.z, dist = shape.dist,
-        dir = dir, fx = dir and dir:dx() or 0, fy = dir and dir:dy() or 1, pose = EchoShapes.STAND, height = nil }
+        fx = dir and dir:dx() or 0, fy = dir and dir:dy() or 1, pose = EchoShapes.STAND, height = nil }
     if not poseFailed then
         local ok, err = pcall(function()
             entity.pose = poseOf(object, shape.kind)

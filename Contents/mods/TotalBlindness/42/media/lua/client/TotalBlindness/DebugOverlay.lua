@@ -1,10 +1,11 @@
----On-screen numbers for testing (spec §15): the darkness technique, Echolocation level and range, the last
----pulse, and sound markers. Shown when Config.debugOverlay is true, or when it is nil and the game runs
+---On-screen numbers for testing (spec §15): Echolocation level and range, sound markers, memory, what the echo
+---draws each frame, and the last pulse. Shown when Config.debugOverlay is true, or when it is nil and the game runs
 ---with -debug.
 local Config = require("TotalBlindness/Config")
 local Darkness = require("TotalBlindness/Darkness")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
 local EcholocationController = require("TotalBlindness/EcholocationController")
+local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local EcholocationSkill = require("TotalBlindness/EcholocationSkill")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
@@ -26,8 +27,7 @@ function DebugOverlay.render()
     for playerIndex = 0, 3 do
         local player = Darkness.isActive(playerIndex) and getSpecificPlayer(playerIndex) or nil
         if player ~= nil then
-            local text = "Total Blindness  " .. tostring(Darkness.mode(playerIndex))
-                .. "  Echolocation " .. tostring(EcholocationSkill.level(player))
+            local text = "Total Blindness  Echolocation " .. tostring(EcholocationSkill.level(player))
                 .. " (range " .. string.format("%.1f", EcholocationSkill.range(player)) .. ")"
                 .. "  sounds " .. tostring(SoundRenderer.stats.markers) .. " (recognized "
                 .. tostring(SoundRenderer.stats.recognized) .. ", partial " .. tostring(SoundRenderer.stats.partial)
@@ -37,6 +37,9 @@ function DebugOverlay.render()
                 text = text .. "  memory " .. tostring(memory:count()) .. " (" .. tostring(MemoryRenderer.stats.lines)
                     .. " lines)"
             end
+            local echo = EcholocationRenderer.stats
+            text = text .. "  echo " .. tostring(echo.shapes) .. " shapes, " .. tostring(echo.lines) .. " lines, "
+                .. tostring(echo.ms) .. " ms"
             local autoSeconds, autoLimited = EcholocationController.autoState(playerIndex)
             if autoSeconds ~= nil then
                 text = text .. "  auto every " .. string.format("%.1f", autoSeconds) .. " s"

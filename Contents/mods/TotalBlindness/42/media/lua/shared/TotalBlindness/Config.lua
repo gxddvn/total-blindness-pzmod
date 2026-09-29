@@ -25,10 +25,13 @@ local Config = {
         cooldownMs = 1200,              -- between manual pulses; the noise itself is a sandbox option
     },
 
-    ---The pulse picture (EcholocationRenderer). Its range comes from the Echolocation skill, its timing from the
-    ---sandbox options EchoWaveSpeed, EchoHoldSeconds and EchoFadeSeconds (Settings).
+    ---The pulse picture (EcholocationRenderer, EchoPainter). Its range comes from the Echolocation skill, its timing
+    ---from the sandbox options EchoWaveSpeed, EchoHoldSeconds and EchoFadeSeconds (Settings).
     echo = {
-        ringFadeFrom = 0.6, -- share of the way after which the rings dissipate; gone when the front stops
+        ringFadeFrom = 0.6,              -- share of the way after which the front's rings dissipate; gone when it stops
+        color = { 0.93, 0.95, 0.97 },    -- the shapes
+        ringColor = { 0.47, 0.9, 0.86 }, -- the pulse front
+        maxLinesPerFrame = 2500,         -- per player; the farthest shapes are dropped first
     },
 
     ---Passive hearing: world sounds and nearby zombies (client/TotalBlindness/Hearing.lua, SoundClassifier).

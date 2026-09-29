@@ -54,8 +54,9 @@ end
 ---Scans from (ox, oy, oz) and returns shapes sorted by distance, the farthest distance reached, and (with
 ---options.squares) the reached squares in the order the wave reached them.
 ---Edge shapes: { kind, dist, x1, y1, x2, y2, z, open }; `open` is true for a door the wave passed through.
----Square shapes (objects): { kind, dist, x, y, z, category, stairs, piece } (the last three from the grid's
----object info: a furniture category from ObjectKinds; stairs "north" or "west" and piece 0 bottom .. 2 top).
+---Square shapes (objects): { kind, dist, x, y, z, category, facing, stairs, piece } (the last four from the grid's
+---object info: a furniture category from ObjectKinds and the tile's facing N, S, E or W; stairs "north" or "west"
+---and piece 0 bottom .. 2 top).
 ---Character shapes (ZOMBIE, ANIMAL, PERSON): { kind, dist, x, y, z, object } at the character's exact position.
 ---Reached squares: { x, y, z, square, dist }.
 ---@param grid table adapter: square(x, y, z), edge(square, neighbor, side), object(square) returning a kind and
@@ -135,7 +136,8 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
             if objectKind ~= nil then
                 local dist = distance(ox, oy, x + 0.5, y + 0.5)
                 shapes[#shapes + 1] = { kind = objectKind, dist = dist, x = x, y = y, z = z,
-                    category = info and info.category, stairs = info and info.stairs, piece = info and info.piece }
+                    category = info and info.category, facing = info and info.facing, stairs = info and info.stairs,
+                    piece = info and info.piece }
                 if dist > farthest then farthest = dist end
             end
         end
@@ -192,11 +194,11 @@ local function classifyEdge(square, neighbor, side)
     return nil, true
 end
 
----The furniture category of anything on a blocked square, from its tile properties (ObjectKinds), or nil. Items
----lying on the floor (IsoWorldInventoryObject) are small and never count (spec v3). CustomName names most
----furniture, so the other properties are read only when it tells nothing. 42.21's PropertyContainer reads a
----property with get(name), nil when the tile lacks it; it has no Val (docs/game-api.md §8).
-local function furnitureCategory(square)
+---The furniture category of anything on a blocked square, from its tile properties (ObjectKinds), and which way it
+---faces (N, S, E, W or nil), or nil. Items lying on the floor (IsoWorldInventoryObject) are small and never count
+---(spec v3). CustomName names most furniture, so the other properties are read only when it tells nothing. 42.21's
+---PropertyContainer reads a property with get(name), nil when the tile lacks it; it has no Val (docs/game-api.md §8).
+local function furnitureOf(square)
     local objects = square:getObjects()
     local floor = square:getFloor()
     for i = 0, objects:size() - 1 do
@@ -208,7 +210,7 @@ local function furnitureCategory(square)
                 local category = ObjectKinds.categoryOf(props:get("CustomName"))
                     or ObjectKinds.categoryOf(nil, props:get("GroupName"), props:get("container"))
                 if category ~= nil then
-                    return category
+                    return category, props:get("Facing")
                 end
             end
         end
@@ -234,7 +236,7 @@ end
 
 local kindsFailed = false -- furniture kinds are a detail: when their properties fail, a pulse still shows blocks
 
----@return string|nil kind, table|nil info { category } for furniture, { stairs, piece } for stairs
+---@return string|nil kind, table|nil info { category, facing } for furniture, { stairs, piece } for stairs
 local function classifyObject(square)
     if square:getVehicleContainer() ~= nil then
         return GeometryScanner.VEHICLE
@@ -247,17 +249,16 @@ local function classifyObject(square)
         return GeometryScanner.STAIRS, { stairs = north and "north" or "west", piece = stairPiece(square, north) }
     end
     if square:isSolid() or square:isSolidTrans() then
-        local category = nil
         if not kindsFailed then
-            local ok, result = pcall(furnitureCategory, square)
-            if ok then
-                category = result
-            else
+            local ok, category, facing = pcall(furnitureOf, square)
+            if not ok then
                 kindsFailed = true
-                Log.warn("reading furniture kinds failed; objects are plain blocks from now on: " .. tostring(result))
+                Log.warn("reading furniture kinds failed; objects are plain blocks from now on: " .. tostring(category))
+            elseif category ~= nil then
+                return GeometryScanner.OBJECT, { category = category, facing = facing }
             end
         end
-        return GeometryScanner.OBJECT, category and { category = category } or nil
+        return GeometryScanner.OBJECT
     end
     return nil
 end

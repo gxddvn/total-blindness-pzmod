@@ -1,7 +1,7 @@
 ---Frozen character figures for one player: UI models (ISUI3DModel, like PlayerAvatar) standing at world
 ---positions over the darkness, facing where the character faced, holding one pose, with dark scan lines over
----them. This is the scan language for characters (spec v2 §27), shared by pulse snapshots (FrozenEntities)
----and recognized sounds (SoundFigures). A figure never follows the real character.
+---them, for recognized sounds (SoundFigures; spec v2 §27). A figure never follows the real character. Pulses draw
+---characters as skeletal silhouettes instead (EchoPainter, spec v3).
 local ModelLayout = require("TotalBlindness/ModelLayout")
 
 local FigurePool = {}

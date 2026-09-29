@@ -18,7 +18,7 @@ ObjectKinds.CRATE = "crate"         -- a knee-high block: crate, barrel, bin
 
 ---How each category is drawn: height (floor levels), inset from the tile edge, and extras.
 ObjectKinds.SHAPES = {
-    table = { height = 0.42, inset = 0.08, legs = true },
+    table = { height = 0.42, inset = 0.08, legs = true, topStripes = 2 },
     seat = { height = 0.25, inset = 0.22, legs = true, back = 0.62 },
     couch = { height = 0.28, inset = 0.08, back = 0.55 },
     bed = { height = 0.3, inset = 0.04 },

@@ -6,6 +6,8 @@
 ---  * vehicles: their footprints, drawn as wireframes;
 ---  * characters: skeletal silhouettes where and as they were at the pulse.
 ---A shape appears when the wave front reaches it: a run only up to where the front has come (visibleParts).
+---Walls, doors and windows on the camera's side of the pulse (south or east of where it was sent) are marked `cut`:
+---they are drawn low, as the game itself cuts away the walls in front of the player, so they never hide the view.
 ---Pure Lua: no game calls.
 local ObjectKinds = require("TotalBlindness/ObjectKinds")
 
@@ -28,6 +30,11 @@ EchoShapes.TREE = "tree"
 EchoShapes.STAIRS = "stairs"
 EchoShapes.VEHICLE = "vehicle"
 EchoShapes.FIGURE = "figure"
+
+-- Characters a figure can be (GeometryScanner's kinds).
+EchoShapes.ZOMBIE = "zombie"
+EchoShapes.ANIMAL = "animal"
+EchoShapes.PERSON = "person"
 
 -- Scanner kinds that become runs, and the rest.
 local RUN_KINDS = { wall = EchoShapes.WALL, fence = EchoShapes.FENCE }
@@ -59,6 +66,15 @@ function EchoShapes.animalHeight(animalType, baby)
         end
     end
     return baby and height * BABY_SCALE or height
+end
+
+---Pure: whether a plane on the line x = line (vertical) or y = line lies on the camera's side of (ox, oy). The
+---camera looks from the south-east, so that is east or south of it.
+function EchoShapes.facesCamera(vertical, line, ox, oy)
+    if vertical then
+        return line > ox
+    end
+    return line > oy
 end
 
 local function distanceTo(ox, oy, x, y)
@@ -115,11 +131,13 @@ function EchoShapes.build(snapshot)
                 from = vertical and math.min(s.y1, s.y2) or math.min(s.x1, s.x2),
                 to = vertical and math.max(s.y1, s.y2) or math.max(s.x1, s.x2), z = s.z }
         elseif EDGE_KINDS[s.kind] then
+            local vertical = s.x1 == s.x2
             out[#out + 1] = { kind = EDGE_KINDS[s.kind], dist = s.dist, x1 = s.x1, y1 = s.y1, x2 = s.x2, y2 = s.y2,
-                z = s.z, open = s.open == true }
+                z = s.z, open = s.open == true,
+                cut = EchoShapes.facesCamera(vertical, vertical and s.x1 or s.y1, ox, oy) }
         elseif SQUARE_KINDS[s.kind] then
             out[#out + 1] = { kind = SQUARE_KINDS[s.kind], dist = s.dist, x = s.x, y = s.y, z = s.z,
-                category = s.category, stairs = s.stairs, piece = s.piece }
+                category = s.category, facing = s.facing, stairs = s.stairs, piece = s.piece }
         end
     end
     for kind, edges in pairs(runEdges) do
@@ -129,7 +147,7 @@ function EchoShapes.build(snapshot)
             -- A run appears from its nearest point: the distance to the closest point of its segment.
             local dist = EchoShapes.nearestDistance(r.x1, r.y1, r.x2, r.y2, ox, oy)
             out[#out + 1] = { kind = RUN_KINDS[kind], dist = dist, x1 = r.x1, y1 = r.y1, x2 = r.x2, y2 = r.y2,
-                z = r.z }
+                z = r.z, cut = EchoShapes.facesCamera(r.vertical, r.line, ox, oy) }
         end
     end
     local vehicles = snapshot.vehicles or {}
@@ -203,11 +221,13 @@ function EchoShapes.visibleParts(x1, y1, x2, y2, ox, oy, front, swept, out)
         out[1], out[2] = a, b
         return out
     end
+    local n = 0
     if c > a then
-        out[#out + 1], out[#out + 2] = a, c
+        out[n + 1], out[n + 2] = a, c
+        n = n + 2
     end
     if d < b then
-        out[#out + 1], out[#out + 2] = d, b
+        out[n + 1], out[n + 2] = d, b
     end
     return out
 end

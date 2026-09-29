@@ -95,9 +95,6 @@ Events.OnGameBoot.Add(onGameBoot)
 Events.OnCreatePlayer.Add(onCreatePlayer)
 Events.OnNewGame.Add(onNewGame)
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
--- OnTick fires after the world update and before rendering: the only place alpha set by Lua outlasts the
--- engine's line-of-sight pass (EcholocationRenderer.onTick).
-Events.OnTick.Add(EcholocationRenderer.onTick)
 Events.OnPlayerDeath.Add(onPlayerDeath)
 Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnFillInventoryObjectContextMenu.Add(SerumMenu.onFillInventoryContextMenu)
@@ -106,8 +103,9 @@ Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
 Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
--- Draw order before the UI: black canvas (tile technique), remembered structure, pulse picture, sounds, debug
--- numbers. Frozen characters (pulses and recognized sounds) and the player's own body are UI models and come after.
+-- Draw order before the UI, over the world the shader painted black: holding the black, remembered structure, pulse
+-- shapes, sounds, debug numbers. Recognized characters' sound figures and the player's own body are UI models and
+-- come after.
 Events.OnPreUIDraw.Add(Darkness.render)
 Events.OnPreUIDraw.Add(MemoryRenderer.render)
 Events.OnPreUIDraw.Add(EcholocationRenderer.render)

@@ -53,8 +53,8 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V15 | CI on GitHub: validator, Python and Lua tests, packaging on every push, the zip as an artifact (master spec §33) | IN PROGRESS |
 | V16 | The Workshop page: text in English and Ukrainian, tags, and a preview in the scanned look | IN PROGRESS |
 | V17 | Spec v3 detection model: furniture categories, door states, stair parts, character poses; snapshots as data | IN PROGRESS |
-| V18 | Spec v3 picture: abstract shapes drawn per player over a black world; no circular reveal, no tile snapshot | TODO |
-| V19 | Characters as skeletal striped silhouettes, in pulses and recognized sounds; objects in sounds as shapes | TODO |
+| V18 | Spec v3 picture: abstract shapes drawn per player over a black world; no circular reveal, no tile snapshot | IN PROGRESS |
+| V19 | Recognized sounds in the same language: characters as skeletal silhouettes, objects as shapes, vehicles as wireframes | TODO |
 | V20 | Memory in the same visual language, furniture remembered by kind | TODO |
 | V21 | Spec v3 cleanup: docs, tests, final test plan, review | TODO |
 
@@ -571,3 +571,36 @@ around the player and also darkens the character. See design D4.
   frozen mid-step, the player the only thing seen live. (Its thick lines also lost the gaps Python's
   round-half-to-even left in them.)
 - `tools/package.py` checks the page like the game's uploader: known tags, visibility, the preview's size.
+
+**V17 detection model (2026-09-29, spec v3), awaiting the final test:**
+- A pulse's snapshot is data, never a picture. `GeometryScanner` adds each blocking object's furniture kind
+  (`ObjectKinds`, from the tile's CustomName, GroupName or container type) and facing, whether a door is open, and
+  which part of its flight a stair square is. `EcholocationScan` keeps characters with their pose (walking,
+  attacking, crawling, sitting), facing and, for animals, size.
+- `EchoShapes` turns a snapshot into what is drawn (V18): neighbouring wall and fence edges merge into runs, doors and
+  windows stay single edges, squares become boxes, trees and stairs, vehicles footprints, characters figures.
+- Fixed after the commit: 42.21's `PropertyContainer` has no `Val`, so every pulse that reached furniture would have
+  failed. Properties are read with `get` ([game-api.md §8](game-api.md)), and a failure there now costs only the
+  furniture kinds, not the pulse.
+
+**V18 picture (2026-09-29, spec v3), awaiting the final test:**
+- The screen shader only paints a blind player's world black (`tbBlind` in `screen.frag`; `ScanShader.hold` sets its
+  signature every frame). No circle of the real image, no filter over it, no redrawn tiles: the render-mode option and
+  the tile snapshot are gone, and live characters are no longer hidden in `OnTick`, since nothing live is shown.
+- `EcholocationRenderer` draws each player's pulses in their own viewport with `EchoPainter`:
+  - walls as striped planes, with 5, 3 or 1 stripes by distance;
+  - doorways with the leaf closed or swung open, windows with a cross, fences as posts and rails;
+  - furniture by kind: tables and seats on legs, backs on the side away from the tile's facing;
+  - trees, stairs, and vehicles as wireframes with a cabin;
+  - characters as skeletal striped silhouettes in their pose: zombies reach forward, crawlers stay low, animals
+    stand on four legs.
+
+  A dashed cyan ring marks the front and fades before it stops.
+- Walls, doors and windows on the camera's side of the pulse are cut down to a low band, as the game cuts away walls
+  in front of the player (`EchoShapes` marks them `cut`).
+- Lines are clipped to each player's viewport (`LinePainter.clipTo`). In split-screen, one player's echo, sounds and
+  memory no longer spill into another's view, and lines off screen cost nothing.
+- Lines are drawn with `renderlinef`: float coordinates and a width in pixels. `renderline`, which rounds to whole
+  pixels, and `renderPoly` remain the fallbacks.
+- A kind of shape that fails to draw is switched off alone and logged once. The debug overlay shows the shapes,
+  lines and milliseconds the echo takes per frame.

@@ -139,6 +139,7 @@ local function renderPlayer(playerIndex, player, map)
     table.sort(order, nearer)
     -- Structure first, with the main budget, so paths can never crowd out walls.
     LinePainter.begin(settings.maxLinesPerFrame)
+    LinePainter.clipTo(playerIndex)
     LinePainter.style(1, 1, 1, 1, 1)
     for i = 1, count do
         if LinePainter.remaining() <= 0 then
@@ -154,6 +155,7 @@ local function renderPlayer(playerIndex, player, map)
     local structureLines = settings.maxLinesPerFrame - LinePainter.remaining()
     -- Then roads (one solid line per link) and walked routes (dotted), with their own smaller budget.
     LinePainter.begin(settings.maxPathLinesPerFrame)
+    LinePainter.clipTo(playerIndex)
     for i = 1, count do
         if LinePainter.remaining() <= 0 then
             break

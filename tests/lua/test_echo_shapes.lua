@@ -36,7 +36,7 @@ function tests.neighbouring_wall_edges_merge_into_runs_and_the_rest_stays_whole(
         edge("wall", 4, 0, 5, 0),                                                    -- a gap: its own run
         edge("wall", 0, 0, 0, 1), edge("wall", 0, 1, 0, 2),                          -- one run along x = 0
         edge("door", 0, 2, 0, 3, 1, true), edge("window", 3, 0, 4, 0),
-        { kind = "object", x = 2, y = 2, z = 0, dist = 2.1, category = "table" },
+        { kind = "object", x = 2, y = 2, z = 0, dist = 2.1, category = "table", facing = "S" },
         { kind = "stairs", x = 5, y = 1, z = 0, dist = 5, stairs = "north", piece = 0 },
     }, entities = { { kind = "zombie", x = 3.2, y = 3.1, z = 0, dist = 2.7, fx = -1, fy = 0, pose = "walk" } },
         vehicles = {} }
@@ -62,8 +62,28 @@ function tests.neighbouring_wall_edges_merge_into_runs_and_the_rest_stays_whole(
             T.truthy(s.open, "the open door stays open")
         elseif s.kind == "box" then
             T.eq(s.category, "table", "category kept")
+            T.eq(s.facing, "S", "and which way it faces")
         end
     end
+end
+
+function tests.planes_on_the_cameras_side_of_the_pulse_are_cut_down()
+    -- The pulse is sent from the middle of a room from (0, 0) to (4, 4): its south and east walls face the camera.
+    local snapshot = { x = 2, y = 2, shapes = {
+        edge("wall", 0, 0, 4, 0), edge("wall", 0, 0, 0, 4),   -- north and west: behind the player
+        edge("wall", 0, 4, 4, 4), edge("wall", 4, 0, 4, 3),   -- south and east: in front
+        edge("door", 4, 3, 4, 4), edge("window", 1, 0, 2, 0),
+    }, entities = {}, vehicles = {} }
+    local cut = {}
+    for _, s in ipairs(EchoShapes.build(snapshot)) do
+        cut[s.kind .. " " .. s.x1 .. "," .. s.y1 .. "-" .. s.x2 .. "," .. s.y2] = s.cut
+    end
+    T.eq(cut["wall 0,0-4,0"], false, "north wall at full height")
+    T.eq(cut["wall 0,0-0,4"], false, "west wall at full height")
+    T.eq(cut["wall 0,4-4,4"], true, "south wall cut")
+    T.eq(cut["wall 4,0-4,3"], true, "east wall cut")
+    T.eq(cut["door 4,3-4,4"], true, "a door in the east wall too")
+    T.eq(cut["window 1,0-2,0"], false, "a window in the north wall stays whole")
 end
 
 function tests.a_segment_is_cut_to_the_circle()

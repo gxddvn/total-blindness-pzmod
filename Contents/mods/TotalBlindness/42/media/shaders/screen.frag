@@ -236,67 +236,22 @@ float searchCircle(in float rad, in vec2 coord, in float zoom) {
 }
 
 //--- Total Blindness begin ---------------------------------------------------------------------------
-// Echolocation scan view for blind players (mod "Total Blindness", docs/v2-assessment.md, R1).
-// This file is the vanilla 42.21 screen.frag plus this block and one marked hook line in screenWorld().
-// tools/check_shaders.py compares the rest with the installed game's file and warns when vanilla changes.
-// The branch runs only when the SearchMode uniforms carry the mod's signature: overlay enabled with
-// desaturation 1 and darkness 1, a pair vanilla foraging never sets. Lua drives, per player (the engine
-// passes override values unscaled; the gradient arrives as gradient x tile width / 2 pixels):
-//   SearchMode.y  wave front radius (tiles)       SearchMode.x  picture visibility 0..1
-//   ParamInfo.z   ring strength x tile width (pixels): Lua's gradient 2 = full rings, 0 = none
-bool tbScanMode()
+// Darkness for blind players (mod "Total Blindness", docs/design.md D7). This file is the vanilla 42.21 screen.frag
+// plus this block and one marked hook line in screenWorld(); tools/check_shaders.py compares the rest with the
+// installed game's file and warns when vanilla changes.
+// A player's world is painted black when their SearchMode uniforms carry the mod's signature: overlay enabled with
+// desaturation 1 and darkness 1, a pair vanilla foraging never sets (Lua sets it: ScanShader.lua). Nothing of the
+// game's own picture is shown: what the blind player perceives is drawn by the mod's Lua over the black, per player.
+bool tbBlind()
 {
 	return VarInfo.x != 0.0 && VarInfo.y > 0.999 && ParamInfo.w > 0.999;
-}
-
-float tbLuma(vec3 c)
-{
-	return dot(c, vec3(0.299, 0.587, 0.114));
-}
-
-vec3 tbScan(vec3 pixel)
-{
-	// Distance from the player in screen pixels, measured like searchCircle().
-	vec2 coord = (vec2(gl_FragCoord.x-SearchMode.z, gl_FragCoord.y-SearchMode.w+(56.0/ParamInfo.x)) * ParamInfo.x) / ScreenInfo.xy;
-	vec2 center = vec2(0.5, 0.5);
-	center.x -= (ScreenInfo.z)/ScreenInfo.x;
-	center.y += (ScreenInfo.w)/ScreenInfo.y;
-	float dist = distance(coord.xy, center) * ScreenInfo.x;
-
-	float front = SearchMode.y * ParamInfo.y;
-	float tbWidth = ParamInfo.y * 0.3; // ring width: 0.3 tile
-	float tbFade = clamp(SearchMode.x, 0.0, 1.0);
-	float tbRing = clamp(ParamInfo.z / ParamInfo.y, 0.0, 1.0);
-
-	// Inside the front: the world as brightness plus edges, cut into horizontal scan lines. The echo weakens
-	// with distance, so the picture thins out towards the front instead of ending in a sharp circle.
-	float inside = 1.0 - smoothstep(front - max(front * 0.35, tbWidth), front, dist);
-	vec2 texel = vec2(1.0, 1.0) / TextureSize;
-	float lumLeft = tbLuma(texture2D(DIFFUSE, vUV.st - vec2(texel.x, 0.0)).rgb);
-	float lumRight = tbLuma(texture2D(DIFFUSE, vUV.st + vec2(texel.x, 0.0)).rgb);
-	float lumUp = tbLuma(texture2D(DIFFUSE, vUV.st + vec2(0.0, texel.y)).rgb);
-	float lumDown = tbLuma(texture2D(DIFFUSE, vUV.st - vec2(0.0, texel.y)).rgb);
-	float edge = clamp((abs(lumRight - lumLeft) + abs(lumUp - lumDown)) * 3.0, 0.0, 1.0);
-	float scanLine = step(0.5, fract(gl_FragCoord.y / 3.0));
-	float body = clamp(tbLuma(pixel) * 0.55 + edge * 1.1, 0.0, 1.0) * scanLine;
-
-	// The pulse: a bright band at the front and fainter echoes behind it. They dissipate before the front
-	// stops (tbRing), so no ring ever marks the range.
-	float rings = 0.0;
-	for (int i = 0; i < 3; i++)
-	{
-		float ringRadius = front - float(i) * tbWidth * 3.0;
-		float band = 1.0 - smoothstep(0.0, tbWidth * 0.5, abs(dist - ringRadius));
-		rings += band * (0.7 / (1.0 + float(i) * 1.5));
-	}
-	return vec3((body * inside + rings * tbRing) * tbFade);
 }
 //--- Total Blindness end -----------------------------------------------------------------------------
 
 //SearchMode.xy = alpha, radius, SearchMode.zw = OffscreenLeft and Top, ParamInfo.x = zoom value
 //ScreenInfo.xy = screenwidth & height, ScreenInfo.zw = Rightclickoff X & Y
 vec3 screenWorld(in vec3 pixel, in vec3 noise) {
-	if (tbScanMode()) { return tbScan(pixel); } //--- Total Blindness hook
+	if (tbBlind()) { return vec3(0.0); } //--- Total Blindness hook
 	float circleAlpha = 0.0;
 	vec3 Diffuse = vec3(1,1,1);
 	if(VarInfo.x==0.0) {

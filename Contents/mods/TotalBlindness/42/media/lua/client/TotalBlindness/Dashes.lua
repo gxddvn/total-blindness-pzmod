@@ -2,9 +2,9 @@
 local Dashes = {}
 
 ---Hands each dash of the line (x1, y1)-(x2, y2) to draw(ax, ay, bx, by). The pattern restarts at every
----line, so corners always start with a dash.
----@param budget integer maximum dashes to emit
----@return integer dashes emitted
+---line, so corners always start with a dash. A dash for which draw returns false (clipped away) is not counted.
+---@param budget integer maximum dashes to draw
+---@return integer dashes drawn
 function Dashes.line(x1, y1, x2, y2, dash, gap, budget, draw)
     if budget <= 0 then
         return 0
@@ -22,8 +22,9 @@ function Dashes.line(x1, y1, x2, y2, dash, gap, budget, draw)
         if e > length then
             e = length
         end
-        draw(x1 + ux * t, y1 + uy * t, x1 + ux * e, y1 + uy * e)
-        count = count + 1
+        if draw(x1 + ux * t, y1 + uy * t, x1 + ux * e, y1 + uy * e) ~= false then
+            count = count + 1
+        end
         t = t + period
     end
     return count

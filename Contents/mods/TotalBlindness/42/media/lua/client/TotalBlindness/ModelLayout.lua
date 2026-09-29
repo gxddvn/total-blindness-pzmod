@@ -1,6 +1,6 @@
 ---Places a character model panel (ISUI3DModel) so its feet stand on a world position on screen, sized
 ---from the on-screen height of one floor level so it follows the game zoom. Shared by PlayerAvatar and
----FrozenEntities; the sizes are Config.avatar (tunable in -debug, see PlayerAvatar).
+---FigurePool; the sizes are Config.avatar (tunable in -debug, see PlayerAvatar).
 local Config = require("TotalBlindness/Config")
 
 local ModelLayout = {}

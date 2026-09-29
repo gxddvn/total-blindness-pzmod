@@ -1,16 +1,13 @@
----Drives the mod's scan branch in media/shaders/screen.frag through a player's SearchMode override values
----(docs/v2-assessment.md, R1). The pair desaturation 1 + darkness 1 is the signature that switches the
----branch on. radius carries the pulse front (tiles), blur the picture's visibility (0..1), gradient the
----rings' strength. With visibility 0 the branch draws black: that is a blind player's baseline.
----Under override the engine passes these values to the shader unscaled, with no fading, and gradient as
----gradient × tile width / 2 pixels (WeatherShader; docs/game-api.md §8).
----Without the mod's shader, vanilla draws the same values as a dark vignette with a clear circle.
+---Switches a player's world to black through the mod's branch in media/shaders/screen.frag (design D7), using that
+---player's SearchMode override values: the pair desaturation 1 + darkness 1 is the signature the branch looks for,
+---and the other values are held at 0. The branch never shows any of the game's own picture; everything the blind
+---player perceives is drawn by the mod's Lua on top.
+---Under override the engine passes these values to the shader exactly as set, with no fading (WeatherShader,
+---SearchMode; docs/game-api.md §8). Without the mod's shader, vanilla draws them as a dark vignette whose clear circle
+---has radius 0, so the world is mostly dark but not guaranteed black (docs/troubleshooting.md).
 local Log = require("TotalBlindness/Log")
 
 local ScanShader = {}
-
----Gradient width that means full-strength rings: the shader reads ParamInfo.z / tile width = 2 / 2 = 1.
-local RING_FULL = 2
 
 ---playerIndex -> true while the override is ours
 local active = {}
@@ -30,32 +27,24 @@ local function setParam(param, value, name)
     param:setInterior(clamped)
 end
 
----@param frontTiles number pulse front radius
----@param visibility number picture visibility 0..1
----@param ring number|nil ring strength 0..1
-function ScanShader.set(playerIndex, frontTiles, visibility, ring)
+---Sets the black signature. Darkness calls it every frame as well, so nothing that touches the player's search mode
+---(another mod, a vanilla key) can bring the picture back for long.
+function ScanShader.hold(playerIndex)
     local overlay = getSearchMode():getSearchModeForPlayer(playerIndex)
     setParam(overlay:getDesat(), 1, "desaturation")
     setParam(overlay:getDarkness(), 1, "darkness")
-    setParam(overlay:getRadius(), frontTiles, "radius")
-    setParam(overlay:getBlur(), visibility, "visibility")
-    setParam(overlay:getGradientWidth(), (ring or 0) * RING_FULL, "ring")
-end
-
-local function range(param)
-    return tostring(param:getMin()) .. ".." .. tostring(param:getMax())
+    setParam(overlay:getRadius(), 0, "radius")
+    setParam(overlay:getBlur(), 0, "blur")
+    setParam(overlay:getGradientWidth(), 0, "gradient")
 end
 
 function ScanShader.enable(playerIndex)
     local searchMode = getSearchMode()
     searchMode:setOverride(playerIndex, true)
     searchMode:setEnabled(playerIndex, true)
-    ScanShader.set(playerIndex, 0, 0, 0)
+    ScanShader.hold(playerIndex)
     if not active[playerIndex] then
-        local overlay = searchMode:getSearchModeForPlayer(playerIndex)
-        Log.debug("scan shader on for player " .. tostring(playerIndex) .. "; engine ranges: radius "
-            .. range(overlay:getRadius()) .. " tiles, desaturation " .. range(overlay:getDesat()) .. ", darkness "
-            .. range(overlay:getDarkness()) .. ", gradient " .. range(overlay:getGradientWidth()))
+        Log.debug("black world on for player " .. tostring(playerIndex))
     end
     active[playerIndex] = true
 end

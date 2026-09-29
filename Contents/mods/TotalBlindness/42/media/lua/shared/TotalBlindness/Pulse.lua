@@ -41,22 +41,21 @@ function Pulse.timeline(snapshot, now, waveSpeed, holdMs, fadeMs, ringFadeFrom)
     return front, visibility, ring
 end
 
----Pure: what the picture shows while a new pulse sweeps through the previous one (spec v2 §16, §66: a
----sequence of scans, like a beacon; a new ping never blanks the picture). Inside the new front the new
----snapshot shows; beyond it the previous one, held as bright as it was when the new pulse began (it neither
----flashes back to full nor fades out from under the sweep), and never brighter than the new picture, so both
----fade out together. The shader has one front and one visibility: while the sweep lasts its edge is the
----previous picture's and its brightness blends from the held one to the new one as the new front travels.
+---Pure: what shows while a new pulse sweeps through the previous one (spec v2 §16, §66: a sequence of scans, like
+---a beacon; a new ping never blanks the picture). Inside the new front the new snapshot shows; beyond it, measured
+---from the new pulse's origin, the previous one, held as bright as it was when the new pulse began (it neither flashes
+---back to full nor fades out from under the sweep), and never brighter than the new picture, so both fade out
+---together. The previous picture is gone once the new front has covered all of it, even if the player moved.
 ---@param current table|nil the latest snapshot { time, radius, x, y }
 ---@param previous table|nil the one before it
 ---@param out table|nil filled and returned instead of a new table (the renderer reuses one per player)
----@return table view: front, visibility and ring for the picture as a whole; the parts currentFront,
----  currentVisibility, previousFront, previousVisibility; and the new snapshot's origin originX, originY
----  (the previous snapshot's things show beyond currentFront from there)
+---@return table view: currentFront, currentVisibility and currentRing of the latest pulse; previousFront and
+---  previousVisibility of what still shows of the previous one (visibility 0 when nothing does); the latest pulse's
+---  origin originX, originY
 function Pulse.sweep(current, previous, now, waveSpeed, holdMs, fadeMs, ringFadeFrom, out)
     local view = out or {}
-    view.front, view.visibility, view.ring = 0, 0, 0
-    view.currentFront, view.currentVisibility, view.previousFront, view.previousVisibility = 0, 0, 0, 0
+    view.currentFront, view.currentVisibility, view.currentRing = 0, 0, 0
+    view.previousFront, view.previousVisibility = 0, 0
     if current == nil then
         current, previous = previous, nil
     end
@@ -64,24 +63,19 @@ function Pulse.sweep(current, previous, now, waveSpeed, holdMs, fadeMs, ringFade
         return view
     end
     view.originX, view.originY = current.x, current.y
-    local currentRing
-    view.currentFront, view.currentVisibility, currentRing = Pulse.timeline(current, now, waveSpeed, holdMs, fadeMs,
-        ringFadeFrom)
-    view.front, view.visibility, view.ring = view.currentFront, view.currentVisibility, currentRing
+    view.currentFront, view.currentVisibility, view.currentRing = Pulse.timeline(current, now, waveSpeed, holdMs,
+        fadeMs, ringFadeFrom)
     if previous == nil then
         return view
     end
     local _, heldVisibility = Pulse.timeline(previous, current.time, waveSpeed, holdMs, fadeMs, ringFadeFrom)
-    local previousFront, _, previousRing = Pulse.timeline(previous, now, waveSpeed, holdMs, fadeMs, ringFadeFrom)
-    if heldVisibility <= 0 or view.currentFront >= previousFront then
-        return view -- the previous picture was gone already, or the new front has passed it
+    local previousFront = Pulse.timeline(previous, now, waveSpeed, holdMs, fadeMs, ringFadeFrom)
+    local dx, dy = (previous.x or current.x) - current.x, (previous.y or current.y) - current.y
+    if heldVisibility <= 0 or view.currentFront >= previousFront + math.sqrt(dx * dx + dy * dy) then
+        return view -- the previous picture was gone already, or the new front has covered it
     end
     view.previousFront = previousFront
     view.previousVisibility = math.min(heldVisibility, view.currentVisibility)
-    local progress = previousFront > 0 and view.currentFront / previousFront or 1
-    view.front = previousFront
-    view.visibility = view.previousVisibility + (view.currentVisibility - view.previousVisibility) * progress
-    view.ring = previousRing -- the shader draws rings at its one front: the previous one's, if any is left
     return view
 end
 
