@@ -2,6 +2,7 @@
 ---The world keeps running; a snapshot is never updated afterwards (§10, §65). Structure comes from
 ---GeometryScanner, so walls and closed doors hide what is behind them.
 local GeometryScanner = require("TotalBlindness/GeometryScanner")
+local VehicleShape = require("TotalBlindness/VehicleShape")
 
 local EcholocationScan = {}
 
@@ -40,12 +41,31 @@ local function collectTiles(squares)
     return tiles
 end
 
+---Vehicles standing on the reached squares, as footprints taken now (a tile snapshot shows only sprites, and
+---vehicles are 3D models). Each once, however many squares it covers.
+local function collectVehicles(squares, px, py)
+    local seen, vehicles = {}, {}
+    for i = 1, #squares do
+        local vehicle = squares[i].square:getVehicleContainer()
+        if vehicle ~= nil and not seen[vehicle] then
+            seen[vehicle] = true
+            local ok, shape = pcall(VehicleShape.footprint, vehicle)
+            if ok then
+                local dx, dy = vehicle:getX() - px, vehicle:getY() - py
+                shape.dist = math.sqrt(dx * dx + dy * dy)
+                vehicles[#vehicles + 1] = shape
+            end
+        end
+    end
+    return vehicles
+end
+
 ---@param player IsoPlayer
 ---@param radius number tiles the pulse reaches
 ---@param withTiles boolean also capture tile sprites (tile-snapshot picture)
 ---@param now number ms timestamp
 ---@param automatic boolean
----@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, tiles, automatic },
+---@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, tiles, vehicles, automatic },
 ---  table the squares the wave reached ({ x, y, z, square, dist }; for SpatialMemory, not kept)
 function EcholocationScan.capture(player, radius, withTiles, now, automatic)
     local x, y, z = player:getX(), player:getY(), player:getZ()
@@ -80,6 +100,7 @@ function EcholocationScan.capture(player, radius, withTiles, now, automatic)
         shapes = shapes,
         entities = entities,
         tiles = withTiles and collectTiles(squares) or nil,
+        vehicles = withTiles and collectVehicles(squares, x, y) or nil,
         automatic = automatic,
     }
     return snapshot, squares

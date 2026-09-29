@@ -157,4 +157,16 @@ function tests.walked_squares_become_paths_across_chunks()
     T.eq(#lone, 1, "a lone square still shows")
 end
 
+function tests.forgetting_fades_everything_and_drops_what_is_left_faint()
+    local data = {}
+    local map = MemoryMap.new(data)
+    map:observeEdge(10, 10, 0, false, "wall", 0.8)
+    map:observeSquare(MemoryMap.ROUTES, 50, 50, 0, 0.03)
+    T.eq(map:decay(0.5), 1, "the faint route is forgotten")
+    local _, wall = map:edge(10, 10, 0, false)
+    T.near(wall, 0.4, 1e-9, "the wall keeps half")
+    T.eq(map:count(), 1, "count follows")
+    T.eq(data.chunks["5,5,0"], nil, "the emptied chunk is dropped")
+end
+
 return tests

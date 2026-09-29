@@ -25,11 +25,9 @@ local Config = {
         cooldownMs = 1200,              -- between manual pulses; the noise itself is a sandbox option
     },
 
-    ---The pulse picture (EcholocationRenderer). Its range comes from the Echolocation skill (Settings).
+    ---The pulse picture (EcholocationRenderer). Its range comes from the Echolocation skill, its timing from the
+    ---sandbox options EchoWaveSpeed, EchoHoldSeconds and EchoFadeSeconds (Settings).
     echo = {
-        waveSpeed = 18,     -- tiles per second: the front's speed
-        holdMs = 1500,      -- the picture stays fully visible this long after the front stops
-        fadeMs = 1500,      -- then fades out over this long
         ringFadeFrom = 0.6, -- share of the way after which the rings dissipate; gone when the front stops
     },
 

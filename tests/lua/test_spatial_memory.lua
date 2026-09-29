@@ -119,6 +119,16 @@ function tests.a_real_scan_of_a_room_never_weakens_the_walls_it_saw()
     T.eq(map:edge(1, 1, 0, true), nil, "nothing remembered inside the room")
 end
 
+function tests.learning_rate_zero_means_no_memory()
+    SandboxVars = { TotalBlindness = { MemoryLearningRate = 0 } }
+    local player = fakePlayer(5, {})
+    SpatialMemory.load(5, player)
+    local wall = { kind = GeometryScanner.WALL, dist = 0, x1 = 3, y1 = 3, x2 = 4, y2 = 3, z = 0 }
+    SpatialMemory.learnFromPulse(player, pulse({ wall }, {}))
+    T.eq(SpatialMemory.map(5):edge(3, 3, 0, false), nil, "nothing learned")
+    SandboxVars = nil
+end
+
 function tests.an_unknown_saved_format_starts_empty()
     local modData = { TotalBlindnessMemory = { version = 99, chunks = { x = {} }, count = 5 } }
     local map = SpatialMemory.load(3, fakePlayer(3, modData))

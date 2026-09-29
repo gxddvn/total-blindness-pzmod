@@ -14,6 +14,7 @@ local EchoStore = require("TotalBlindness/EchoStore")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
 local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
+local VehicleShape = require("TotalBlindness/VehicleShape")
 local Darkness = require("TotalBlindness/Darkness")
 
 local SoundRenderer = {}
@@ -23,15 +24,14 @@ SoundRenderer.stats = { markers = 0, dashes = 0, recognized = 0, partial = 0, un
 
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
-local partFailed = {}  -- "sprite" / "fill" -> true after its first error; those sounds fall back to signs
+local partFailed = {}  -- "sprite" -> true after its first error; those sounds fall back to signs
 
 local TWO_PI = 2 * math.pi
 local RING_POINTS = 12
-local SCAN_SPACING = 4 -- screen pixels between the scan lines of a vehicle footprint
 local SCAN_TINT = { 0.82, 0.82, 0.88 } -- scanned sprites, as in the tile snapshot
 
 -- Per-frame drawing state.
-local renderer, proj, now
+local proj, now
 
 local function dashedLine(ax, ay, bx, by)
     local style = Config.render
@@ -103,46 +103,9 @@ local function sign(event, strength)
     end
 end
 
-local function lerp(a, b, t)
-    return a + (b - a) * t
-end
-
--- Game calls that may fail on their own, wrapped so pcall gets a Lua function (no closure per frame).
-local function darkQuad(x1, y1, x2, y2, x3, y3, x4, y4, a)
-    renderer:renderPoly(x1, y1, x2, y2, x3, y3, x4, y4, 0, 0, 0, a)
-end
-
+-- A game call that may fail on its own, wrapped so pcall gets a Lua function (no closure per frame).
 local function scannedSprite(reveal, a)
     reveal.sprite:RenderGhostTileColor(reveal.x, reveal.y, reveal.z, SCAN_TINT[1], SCAN_TINT[2], SCAN_TINT[3], a)
-end
-
----A recognized vehicle: its footprint as when heard, dark, with white scan lines across its length.
-local function footprint(reveal, strength)
-    local c, z = reveal.corners, reveal.z
-    local x1, y1 = Projection.toScreen(proj, c[1][1], c[1][2], z)
-    local x2, y2 = Projection.toScreen(proj, c[2][1], c[2][2], z)
-    local x3, y3 = Projection.toScreen(proj, c[3][1], c[3][2], z)
-    local x4, y4 = Projection.toScreen(proj, c[4][1], c[4][2], z)
-    if not partFailed.fill then
-        local ok, err = pcall(darkQuad, x1, y1, x2, y2, x3, y3, x4, y4, 0.85 * strength)
-        if not ok then
-            partFailed.fill = true
-            Log.warn("dark vehicle bodies failed and are switched off (" .. tostring(err) .. "); outlines stay")
-        end
-    end
-    -- Corners 1-2 and 4-3 are the two ends; lines run between the sides, spaced along the length.
-    local lengthPx = math.sqrt(((x4 + x3) - (x1 + x2)) ^ 2 + ((y4 + y3) - (y1 + y2)) ^ 2) / 2
-    local lines = math.max(2, math.min(60, math.floor(lengthPx / SCAN_SPACING)))
-    setAlpha(strength * 0.75)
-    for i = 1, lines - 1 do
-        local t = i / lines
-        solidLine(lerp(x1, x4, t), lerp(y1, y4, t), lerp(x2, x3, t), lerp(y2, y3, t))
-    end
-    setAlpha(strength)
-    solidLine(x1, y1, x2, y2)
-    solidLine(x2, y2, x3, y3)
-    solidLine(x3, y3, x4, y4)
-    solidLine(x4, y4, x1, y1)
 end
 
 ---A recognized object: its own sprite, redrawn where it stands in scan colours.
@@ -180,7 +143,7 @@ local function drawSound(event)
             indicator(reveal.x, reveal.y, reveal.z, event, 1, age, strength * 0.4)
             return
         elseif shownAs == SoundClassifier.OUTLINE then
-            footprint(reveal, fade)
+            VehicleShape.draw(proj, reveal, fade)
             return
         elseif sprite(reveal, fade) then
             -- Also one faint ring: if the sprite draws nothing without failing, the sound is still seen.
@@ -201,7 +164,6 @@ local function drawSound(event)
 end
 
 local function renderAll()
-    renderer = getRenderer()
     now = getTimestampMs()
     local stats = SoundRenderer.stats
     stats.markers, stats.dashes, stats.recognized, stats.partial, stats.unknown = 0, 0, 0, 0, 0

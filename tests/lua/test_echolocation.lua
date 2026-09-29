@@ -61,9 +61,27 @@ function tests.rings_dissipate_before_the_front_stops()
     T.eq(none, 0, "and is gone when it stops")
 end
 
-function tests.a_pulse_settles_after_growing_and_holding()
-    T.near(Pulse.settleMs(16, 18, 1500), 16 / 18 * 1000 + 1500, 1e-9, "grow + hold")
-    T.truthy(Pulse.settleMs(16, 18, 1500) > 2000, "an automatic pulse every 0.5 s could never finish a picture")
+function tests.a_new_pulse_sweeps_through_the_previous_picture()
+    local previous = { time = 0, radius = 16 }   -- full at 889 ms
+    local current = { time = 1000, radius = 16 } -- starts a second later
+    local view = Pulse.sweep(current, previous, 1250, 18, 1500, 1500, 0.6)
+    T.near(view.currentFront, 4.5, 1e-9, "the new front is out 4.5 tiles")
+    T.near(view.front, 16, 1e-9, "the picture keeps the previous pulse's range: no blank restart")
+    T.eq(view.visibility, 1, "fully visible")
+    T.eq(view.previousVisibility, 1, "the previous picture still holds")
+    view = Pulse.sweep(current, previous, 2000, 18, 1500, 1500, 0.6)
+    T.near(view.front, 16, 1e-9, "the new front has caught up")
+    T.near(view.currentFront, 16, 1e-9, "and is the picture's edge now")
+end
+
+function tests.a_faded_previous_picture_leaves_only_the_new_one()
+    local previous = { time = 0, radius = 16 }
+    local current = { time = 5000, radius = 16 }  -- the previous one faded out at about 3.9 s
+    local view = Pulse.sweep(current, previous, 5250, 18, 1500, 1500, 0.6)
+    T.eq(view.previousVisibility, 0, "gone")
+    T.near(view.front, 4.5, 1e-9, "only the new front")
+    local nothing = Pulse.sweep(nil, nil, 100, 18, 1500, 1500, 0.6)
+    T.eq(nothing.visibility, 0, "no pulse: black")
 end
 
 return tests

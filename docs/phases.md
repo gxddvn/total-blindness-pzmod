@@ -45,6 +45,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V7 | Serum: item, two global spawns, treatment to Short Sighted | IN PROGRESS |
 | V8 | Multiplayer surgery | IN PROGRESS |
 | V9 | Balance, multiplayer, save/load, performance | IN PROGRESS |
+| V10 | Spec completeness: pulse sweep (§16, §66), missing settings (§69), memory forgetting (§70), vehicles in tile snapshots (§85) | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -410,4 +411,24 @@ around the player and also darkens the character. See design D4.
   (radius 50, about 7 800 squares) takes 27 ms; memory learning is limited to the 24-tile draw radius (6 ms);
   pruning a full memory (36 ms) runs every 10 game minutes, never during a pulse; a frame of memory drawing
   uses cached data. At the default ranges (4–16 tiles) a pulse touches at most about 800 squares.
+
+**V10 spec completeness (2026-09-29), awaiting the final test [TF](testing.md#tf-full-test-spec-v2):**
+- **Sweep** (spec §16, §66): a new pulse no longer blanks the picture. Inside the new front the new snapshot
+  shows, beyond it the previous one, until the new front passes or the old picture fades (`Pulse.sweep`; two
+  figure pools per player). The picture therefore stays whole at any interval, which removed the need to hold
+  automatic pulses back until a picture was complete. Automatic mode is again configurable down to the spec's
+  0.5 s (player option 0.5–15 s); the server minimum `EchoAutoMinInterval` (default 3 s, now 0.5–30) is what
+  keeps it from becoming live tracking (§76). **Owner's call:** the spec's example is 0.5 s; the default stays
+  3 s until the owner decides.
+- **Settings** (§69) now also cover: wave speed (`EchoWaveSpeed`, pulse duration), how long a picture holds and
+  fades (`EchoHoldSeconds`, `EchoFadeSeconds`, snapshot visibility), memory learning speed
+  (`MemoryLearningRate`), forgetting (`MemoryDecayPerDay`) and the listeners' share of pages read aloud
+  (`ReadAloudPageShare`). Audiobook XP follows vanilla's own media setting (`LevelForMediaXPCutoff`); the
+  zombie hearing modifier is `EchoNoiseRadius` / `EchoNoiseSpread`. 25 sandbox options in all.
+- **Forgetting** (§70): off by default (the spec prefers long-term learning). With `MemoryDecayPerDay` > 0,
+  every in-game day each remembered entry keeps the rest of its familiarity; what is met again grows back, so
+  only places left alone fade.
+- **Vehicles in tile snapshots** (§85): tile snapshots redraw sprites, and vehicles are 3D models, so they were
+  missing. A pulse now also takes each reached vehicle's footprint, drawn in the same sweep as the tiles, in the
+  scan style shared with recognized vehicle sounds (`VehicleShape`).
 

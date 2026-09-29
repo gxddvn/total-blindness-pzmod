@@ -1,7 +1,8 @@
----Frozen characters of a player's latest snapshot (spec v2 §9–10, §27, §65). Each character a pulse reached
----(zombie, animal, another player) is shown as a figure (FigurePool) where it stood and facing where it faced.
----The real character keeps moving; the figure never follows it. Figures appear when the wave front reaches
----them and disappear when the snapshot has faded.
+---Frozen characters of a player's last two snapshots (spec v2 §9–10, §27, §65–66). Each character a pulse
+---reached (zombie, animal, another player) is shown as a figure (FigurePool) where it stood and facing where it
+---faced. The real character keeps moving; the figure never follows it. Figures of the latest pulse appear as
+---its front reaches them; beyond that front the previous pulse's figures stay until the new front passes them
+---(the sweep, Pulse.sweep), and all disappear as their snapshot fades.
 local FigurePool = require("TotalBlindness/FigurePool")
 
 local FrozenEntities = {}
@@ -9,17 +10,26 @@ local FrozenEntities = {}
 local POOL_SIZE = 12
 local VISIBLE_FROM = 0.15 -- snapshot visibility below which the figures are hidden
 
----playerIndex -> FigurePool
-local pools = {}
+---playerIndex -> { pools = { FigurePool, FigurePool }, current = 1 or 2 }; the other pool holds the previous
+---snapshot's figures.
+local players = {}
 
----Assigns the snapshot's characters to figures. They stay hidden until the wave reaches them.
+local function stateFor(playerIndex)
+    local state = players[playerIndex]
+    if state == nil then
+        state = { pools = { FigurePool.new(playerIndex), FigurePool.new(playerIndex) }, current = 1 }
+        players[playerIndex] = state
+    end
+    return state
+end
+
+---The latest snapshot's characters take over the older of the two pools; they stay hidden until its wave
+---reaches them. The other pool keeps the previous snapshot's figures.
 ---@param snapshot table from EcholocationScan.capture
 function FrozenEntities.show(playerIndex, snapshot)
-    local pool = pools[playerIndex]
-    if pool == nil then
-        pool = FigurePool.new(playerIndex)
-        pools[playerIndex] = pool
-    end
+    local state = stateFor(playerIndex)
+    state.current = 3 - state.current
+    local pool = state.pools[state.current]
     local entities = snapshot.entities
     local count = math.min(#entities, POOL_SIZE)
     for i = 1, count do
@@ -30,34 +40,40 @@ function FrozenEntities.show(playerIndex, snapshot)
     end
 end
 
----Runs every frame: shows the figures the front has reached while the snapshot is visible enough.
----@param front number current front radius (tiles)
----@param visibility number 0..1
-function FrozenEntities.update(playerIndex, front, visibility)
-    local pool = pools[playerIndex]
-    if pool == nil then
-        return
-    end
+local function showWithin(pool, visibility, from, to)
     for i = 1, pool:count() do
         local entity = pool:figure(i)
-        pool:setShown(i, entity ~= nil and visibility >= VISIBLE_FROM and entity.dist <= front)
+        pool:setShown(i, entity ~= nil and visibility >= VISIBLE_FROM and entity.dist > from and entity.dist <= to)
     end
+end
+
+---Runs every frame: the latest pulse's figures within its front, the previous pulse's figures beyond it.
+---@param view table from Pulse.sweep
+function FrozenEntities.update(playerIndex, view)
+    local state = players[playerIndex]
+    if state == nil then
+        return
+    end
+    showWithin(state.pools[state.current], view.currentVisibility, -1, view.currentFront)
+    showWithin(state.pools[3 - state.current], view.previousVisibility, view.currentFront, view.previousFront)
 end
 
 ---Hides everything for the player but keeps the models for the next snapshot (blindness lost).
 function FrozenEntities.clear(playerIndex)
-    local pool = pools[playerIndex]
-    if pool ~= nil then
-        pool:releaseAll()
+    local state = players[playerIndex]
+    if state ~= nil then
+        state.pools[1]:releaseAll()
+        state.pools[2]:releaseAll()
     end
 end
 
 ---Removes the player's models from the UI entirely (death, new character, loaded save).
 function FrozenEntities.reset(playerIndex)
-    local pool = pools[playerIndex]
-    if pool ~= nil then
-        pool:destroy()
-        pools[playerIndex] = nil
+    local state = players[playerIndex]
+    if state ~= nil then
+        state.pools[1]:destroy()
+        state.pools[2]:destroy()
+        players[playerIndex] = nil
     end
 end
 

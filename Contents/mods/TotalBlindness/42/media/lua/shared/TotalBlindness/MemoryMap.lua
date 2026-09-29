@@ -296,6 +296,49 @@ function MemoryMap:prune(maxEntries)
     return remove
 end
 
+---Forgetting (spec v2 §70): every entry keeps `keep` of its familiarity; what falls below FORGET_BELOW is
+---forgotten. What the character meets again grows back, so only places left alone fade.
+---@param keep number 0..1
+---@return integer entries forgotten
+function MemoryMap:decay(keep)
+    local chunks = self.data.chunks
+    local keys, forgotten = {}, 0
+    for key in pairs(chunks) do
+        keys[#keys + 1] = key
+    end
+    for i = 1, #keys do
+        local chunk = chunks[keys[i]]
+        for _, name in ipairs(LAYERS) do
+            local layer = chunk[name]
+            if layer ~= nil then
+                local indices = {}
+                for index in pairs(layer) do
+                    indices[#indices + 1] = index
+                end
+                for j = 1, #indices do
+                    local code, familiarity = split(layer[indices[j]])
+                    familiarity = familiarity * keep
+                    if familiarity < FORGET_BELOW then
+                        layer[indices[j]] = nil
+                        forgotten = forgotten + 1
+                    else
+                        layer[indices[j]] = code + familiarity
+                    end
+                end
+                if next(layer) == nil then
+                    chunk[name] = nil
+                end
+            end
+        end
+        if next(chunk) == nil then
+            chunks[keys[i]] = nil
+        end
+    end
+    self.data.count = self.data.count - forgotten
+    self:clearCache()
+    return forgotten
+end
+
 -- Drawing data ------------------------------------------------------------------------------------
 
 ---Familiarity bands: neighbouring edges merge into one line when kind and band agree.

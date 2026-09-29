@@ -101,6 +101,7 @@ Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnFillInventoryObjectContextMenu.Add(SerumMenu.onFillInventoryContextMenu)
 Events.OnFillWorldObjectContextMenu.Add(SurgeryMenu.onFillWorldObjectContextMenu)
 Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
+Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
 -- Draw order before the UI: black canvas (tile technique), remembered structure, pulse picture, sounds, debug

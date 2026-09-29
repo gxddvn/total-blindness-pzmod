@@ -2,8 +2,9 @@
 ---plays a click, makes a real world noise zombies may hear, captures a snapshot of what the wave reaches,
 ---hands it to the renderer, and awards Echolocation XP.
 ---  * manual: the echolocation key (mod options, default K), with a short cooldown; full XP.
----  * automatic: optional, every N seconds (mod options, bounded by a server minimum); tiny XP. It also waits
----    until the previous picture is complete, so it cannot turn pulses into live tracking.
+---  * automatic: optional, every N seconds (mod options, bounded by the server minimum EchoAutoMinInterval,
+---    which is what keeps automatic mode from becoming live tracking); tiny XP. A new pulse sweeps through the
+---    previous picture instead of blanking it (Pulse.sweep), so any interval shows a whole picture.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
@@ -13,16 +14,12 @@ local EcholocationScan = require("TotalBlindness/EcholocationScan")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Darkness = require("TotalBlindness/Darkness")
-local Pulse = require("TotalBlindness/Pulse")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 
 local EcholocationController = {}
 
 ---playerIndex -> ms timestamp of the last pulse
 local lastPulse = {}
-
----playerIndex -> ms timestamp when the last pulse's picture is complete (front stopped, hold over)
-local settled = {}
 
 ---The last pulse, for DebugOverlay.
 EcholocationController.lastPulse = nil
@@ -52,7 +49,6 @@ function EcholocationController.pulse(player, automatic)
     player:getEmitter():playSound(Config.click.sound)
     local noise = emitNoise(player)
     local radius = EcholocationSkill.range(player)
-    settled[playerIndex] = now + Pulse.settleMs(radius, Config.echo.waveSpeed, Config.echo.holdMs)
     local snapshot, reached = EcholocationScan.capture(player, radius,
         Darkness.mode(playerIndex) == PlayerOptions.MODE_TILES, now, automatic)
     EcholocationRenderer.show(playerIndex, snapshot)
@@ -102,7 +98,7 @@ function EcholocationController.update(player)
     local now = getTimestampMs()
     if lastPulse[0] ~= nil then
         local intervalMs = math.max(PlayerOptions.autoIntervalSeconds(), Settings.get("EchoAutoMinInterval")) * 1000
-        if now - lastPulse[0] < intervalMs or now < settled[0] then
+        if now - lastPulse[0] < intervalMs then
             return
         end
     end
@@ -112,7 +108,6 @@ end
 ---@param playerIndex integer
 function EcholocationController.reset(playerIndex)
     lastPulse[playerIndex] = nil
-    settled[playerIndex] = nil
 end
 
 return EcholocationController

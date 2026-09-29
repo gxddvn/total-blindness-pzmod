@@ -11,7 +11,7 @@
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier": "Automatic pulse XP multiplier",
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier_tooltip": "Share of the manual XP an automatic pulse gives. Keep it tiny: automatic mode is convenient, not a way to train.",
     "Sandbox_TotalBlindness_EchoAutoMinInterval": "Shortest automatic pulse interval (seconds)",
-    "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Players cannot set automatic echolocation faster than this. An automatic pulse also always waits until the previous picture is complete, so it cannot track moving things live.",
+    "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Players cannot set automatic echolocation faster than this. Short intervals make automatic mode close to live tracking; every pulse also makes noise.",
     "Sandbox_TotalBlindness_EchoNoiseRadius": "Click noise radius",
     "Sandbox_TotalBlindness_EchoNoiseRadius_tooltip": "Tiles within which zombies can hear an echolocation click. 0 = silent.",
     "Sandbox_TotalBlindness_EchoNoiseSpread": "Click noise randomness",
@@ -37,5 +37,17 @@
     "Sandbox_TotalBlindness_SurgerySuccessChance": "Eye surgery success chance",
     "Sandbox_TotalBlindness_SurgerySuccessChance_tooltip": "Chance that eye surgery by another player restores a blind character's sight completely. It fails otherwise: the supplies are used and the blindness stays.",
     "Sandbox_TotalBlindness_SurgeryMinLevel": "Eye surgery: First Aid level",
-    "Sandbox_TotalBlindness_SurgeryMinLevel_tooltip": "The surgeon's First Aid level needed to operate. 10 = the highest."
+    "Sandbox_TotalBlindness_SurgeryMinLevel_tooltip": "The surgeon's First Aid level needed to operate. 10 = the highest.",
+    "Sandbox_TotalBlindness_EchoWaveSpeed": "Echolocation wave speed (tiles per second)",
+    "Sandbox_TotalBlindness_EchoWaveSpeed_tooltip": "How fast a pulse's front travels. The picture grows with it.",
+    "Sandbox_TotalBlindness_EchoHoldSeconds": "Echolocation picture: hold (seconds)",
+    "Sandbox_TotalBlindness_EchoHoldSeconds_tooltip": "How long a pulse's picture stays fully visible after its front stops.",
+    "Sandbox_TotalBlindness_EchoFadeSeconds": "Echolocation picture: fade (seconds)",
+    "Sandbox_TotalBlindness_EchoFadeSeconds_tooltip": "How long the picture then takes to fade to black.",
+    "Sandbox_TotalBlindness_MemoryLearningRate": "Spatial memory: learning speed",
+    "Sandbox_TotalBlindness_MemoryLearningRate_tooltip": "How fast pulses and walking teach a blind character the layout of places. 1 = normal, 0 = no spatial memory.",
+    "Sandbox_TotalBlindness_MemoryDecayPerDay": "Spatial memory: forgetting per day",
+    "Sandbox_TotalBlindness_MemoryDecayPerDay_tooltip": "Share of what is remembered that fades each in-game day unless it is met again. 0 = never forgets.",
+    "Sandbox_TotalBlindness_ReadAloudPageShare": "Reading aloud: share for listeners",
+    "Sandbox_TotalBlindness_ReadAloudPageShare_tooltip": "Share of the pages read aloud that count for a listener. 1 = everything they heard."
 }

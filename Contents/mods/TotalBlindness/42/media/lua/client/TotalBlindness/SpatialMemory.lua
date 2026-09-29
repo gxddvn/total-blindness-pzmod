@@ -7,6 +7,7 @@
 ---time the character is blind, so sighted characters carry none. It is per floor.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
+local Settings = require("TotalBlindness/Settings")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local GeometryScanner = require("TotalBlindness/GeometryScanner")
 local MemoryMap = require("TotalBlindness/MemoryMap")
@@ -106,7 +107,10 @@ local function learnPulse(map, snapshot, reached, automatic)
     local settings = Config.memory
     local radius = math.max(1, snapshot.radius)
     local learnRadius = settings.learnRadius
-    local gainScale = automatic and settings.automaticFactor or 1
+    local gainScale = (automatic and settings.automaticFactor or 1) * Settings.get("MemoryLearningRate")
+    if gainScale <= 0 then
+        return
+    end
     local z = math.floor(snapshot.z)
     local seenEdges, seenObjects = {}, {}
     local shapes = snapshot.shapes
@@ -184,6 +188,23 @@ function SpatialMemory.everyTenMinutes()
     end
 end
 
+---Events.EveryDays: forgetting (sandbox MemoryDecayPerDay; 0, the default, never forgets; spec v2 §70).
+function SpatialMemory.everyDay()
+    local decay = Settings.get("MemoryDecayPerDay")
+    if decay <= 0 then
+        return
+    end
+    for playerIndex = 0, 3 do
+        local map = maps[playerIndex]
+        if map ~= nil then
+            local forgotten = map:decay(1 - math.min(1, decay))
+            changed[playerIndex] = true
+            Log.debug("spatial memory of player " .. tostring(playerIndex) .. " faded; " .. tostring(forgotten)
+                .. " entries forgotten")
+        end
+    end
+end
+
 ---After a pulse (EcholocationController): learns what the wave reached.
 ---@param snapshot table from EcholocationScan.capture
 ---@param reached table the squares the wave reached ({ x, y, z, square, dist })
@@ -203,12 +224,15 @@ local function learnStep(map, player, playerIndex)
         return
     end
     lastSquare[playerIndex] = { x, y, z }
+    local gain = Config.memory.walkGain * Settings.get("MemoryLearningRate")
+    if gain <= 0 then
+        return
+    end
     changed[playerIndex] = true
-    local settings = Config.memory
-    map:observeSquare(MemoryMap.ROUTES, x, y, z, settings.walkGain)
+    map:observeSquare(MemoryMap.ROUTES, x, y, z, gain)
     local square = player:getCurrentSquare()
     if square ~= nil and isRoad(square) then
-        map:observeSquare(MemoryMap.ROADS, x, y, z, settings.walkGain)
+        map:observeSquare(MemoryMap.ROADS, x, y, z, gain)
     end
 end
 

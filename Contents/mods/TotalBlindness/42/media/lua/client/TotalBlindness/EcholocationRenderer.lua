@@ -1,10 +1,13 @@
----Draws a player's latest echolocation snapshot (spec v2 §2, §7–10). A pulse front grows from the player,
----stays visible, then fades. Two techniques, chosen per player in the mod options (PlayerOptions):
+---Draws a player's echolocation snapshots (spec v2 §2, §7–10, §66). A pulse front grows from the player,
+---stays visible, then fades. A new pulse sweeps through the previous picture instead of blanking it: inside
+---the new front the new snapshot shows, beyond it the previous one (Pulse.sweep). Two techniques, chosen per
+---player in the mod options (PlayerOptions):
 ---  * shader: the mod's screen.frag shows the world inside the front as a dark scanned picture with
 ---    pulse rings (ScanShader). Static geometry is shown live, which is identical to a snapshot. Moving
 ---    characters (zombies, animals, other players) are hidden from the live picture and shown frozen
 ---    instead (FrozenEntities).
----  * tiles: the captured sprites are redrawn frozen over the black canvas (IsoSprite:RenderGhostTileColor).
+---  * tiles: the captured sprites are redrawn frozen over the black canvas (IsoSprite:RenderGhostTileColor),
+---    and captured vehicles (3D models, not sprites) as scanned footprints (VehicleShape).
 ---Nothing is drawn outside a pulse, and the range itself is never drawn.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
@@ -15,14 +18,34 @@ local ScanShader = require("TotalBlindness/ScanShader")
 local FrozenEntities = require("TotalBlindness/FrozenEntities")
 local GeometryScanner = require("TotalBlindness/GeometryScanner")
 local Pulse = require("TotalBlindness/Pulse")
+local Projection = require("TotalBlindness/Projection")
+local LinePainter = require("TotalBlindness/LinePainter")
+local VehicleShape = require("TotalBlindness/VehicleShape")
 
 local EcholocationRenderer = {}
 
+---Pulse timing (sandbox, spec v2 §69: pulse duration and snapshot visibility).
+function EcholocationRenderer.waveSpeed()
+    return Settings.get("EchoWaveSpeed")
+end
+
+function EcholocationRenderer.holdMs()
+    return Settings.get("EchoHoldSeconds") * 1000
+end
+
+function EcholocationRenderer.fadeMs()
+    return Settings.get("EchoFadeSeconds") * 1000
+end
+
 local HIDE_RANGE = 56 -- tiles: live characters this close are hidden; beyond the engine's largest radius (50)
 
-local snapshots = {} -- playerIndex -> latest snapshot
-local drawn = {}     -- playerIndex -> true while that player's pulses are being drawn
-local failed = {}    -- part name -> true after its first error
+local current = {}  -- playerIndex -> latest snapshot
+local previous = {} -- playerIndex -> the snapshot before it, while it is still visible
+local views = {}    -- playerIndex -> Pulse.sweep result, reused every frame
+local projections = {} -- playerIndex -> Projection, reused every frame (tile snapshots' vehicles)
+local SCAN_TINT = { 0.82, 0.82, 0.88 } -- the tile snapshot's colour
+local drawn = {}    -- playerIndex -> true while that player's pulses are being drawn
+local failed = {}   -- part name -> true after its first error
 
 ---Runs fn in pcall; the first failure of each part is logged once and that part stops.
 local function guarded(name, fn, ...)
@@ -38,35 +61,67 @@ end
 
 ---@param snapshot table from EcholocationScan.capture
 function EcholocationRenderer.show(playerIndex, snapshot)
-    snapshots[playerIndex] = snapshot
+    previous[playerIndex] = current[playerIndex]
+    current[playerIndex] = snapshot
     if Settings.get("FreezeMovingEntities") then
         guarded("frozen characters", FrozenEntities.show, playerIndex, snapshot)
     end
 end
 
----Forgets the player's snapshot and frozen characters (death, new character).
+---Forgets the player's snapshots and frozen characters (death, new character).
 function EcholocationRenderer.reset(playerIndex)
-    snapshots[playerIndex] = nil
+    current[playerIndex], previous[playerIndex] = nil, nil
     FrozenEntities.reset(playerIndex)
 end
 
 ---@return table|nil the player's latest snapshot (DebugOverlay)
 function EcholocationRenderer.latest(playerIndex)
-    return snapshots[playerIndex]
+    return current[playerIndex]
 end
 
-local function drawTiles(snapshot, front, visibility)
+---Redraws a snapshot's captured sprites between two distances from where it was taken.
+local function drawTiles(snapshot, from, to, visibility)
     local tiles = snapshot.tiles
-    if tiles == nil then
+    if tiles == nil or visibility <= 0 then
         return
     end
     for i = 1, #tiles do
         local tile = tiles[i]
-        if tile.dist > front then
+        if tile.dist > to then
             return -- nearest first: the rest are not reached yet
         end
-        tile.sprite:RenderGhostTileColor(tile.x, tile.y, tile.z, 0.82, 0.82, 0.88, visibility)
+        if tile.dist > from then
+            tile.sprite:RenderGhostTileColor(tile.x, tile.y, tile.z, 0.82, 0.82, 0.88, visibility)
+        end
     end
+end
+
+local function drawVehiclesOf(proj, snapshot, from, to, visibility)
+    local vehicles = snapshot and snapshot.vehicles
+    if vehicles == nil or visibility <= 0 then
+        return
+    end
+    for i = 1, #vehicles do
+        local vehicle = vehicles[i]
+        if vehicle.dist > from and vehicle.dist <= to then
+            VehicleShape.draw(proj, vehicle, visibility)
+        end
+    end
+end
+
+---Tile snapshots: the vehicles each snapshot caught, in the same sweep as its tiles.
+local function drawVehicles(playerIndex, older, latest, view)
+    local player = getSpecificPlayer(playerIndex)
+    local p = projections[playerIndex]
+    if p == nil then
+        p = {}
+        projections[playerIndex] = p
+    end
+    local proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
+    LinePainter.begin(Config.render.maxDashesPerFrame)
+    LinePainter.style(SCAN_TINT[1], SCAN_TINT[2], SCAN_TINT[3], 1, 1)
+    drawVehiclesOf(proj, older, view.currentFront, view.previousFront, view.previousVisibility)
+    drawVehiclesOf(proj, latest, -1, view.currentFront, view.currentVisibility)
 end
 
 ---Live characters must not show in the live scanned picture: the snapshot shows them frozen instead.
@@ -90,22 +145,32 @@ local function hideLiveCharacters(player, playerIndex)
 end
 
 local function renderPlayer(playerIndex, mode, now)
-    local echo = Config.echo
-    local front, visibility, ring = 0, 0, 0
-    local snapshot = snapshots[playerIndex]
-    if snapshot ~= nil then
-        front, visibility, ring = Pulse.timeline(snapshot, now, echo.waveSpeed, echo.holdMs, echo.fadeMs,
-            echo.ringFadeFrom)
-        if visibility <= 0 then
-            snapshots[playerIndex] = nil
-        end
+    local latest, older = current[playerIndex], previous[playerIndex]
+    local view = Pulse.sweep(latest, older, now, EcholocationRenderer.waveSpeed(), EcholocationRenderer.holdMs(),
+        EcholocationRenderer.fadeMs(), Config.echo.ringFadeFrom, views[playerIndex])
+    views[playerIndex] = view
+    if older ~= nil and view.previousVisibility <= 0 then
+        previous[playerIndex] = nil
+        older = nil
+    end
+    if latest ~= nil and view.currentVisibility <= 0 then
+        current[playerIndex] = nil
+        latest = nil
     end
     if mode == PlayerOptions.MODE_SHADER then
-        guarded("shader", ScanShader.set, playerIndex, front, visibility, ring)
-    elseif snapshot ~= nil and visibility > 0 then
-        guarded("tile snapshot", drawTiles, snapshot, front, visibility)
+        guarded("shader", ScanShader.set, playerIndex, view.front, view.visibility, view.ring)
+    else
+        if older ~= nil then
+            guarded("tile snapshot", drawTiles, older, view.currentFront, view.previousFront, view.previousVisibility)
+        end
+        if latest ~= nil then
+            guarded("tile snapshot", drawTiles, latest, -1, view.currentFront, view.currentVisibility)
+        end
+        if (latest ~= nil and latest.vehicles ~= nil) or (older ~= nil and older.vehicles ~= nil) then
+            guarded("snapshot vehicles", drawVehicles, playerIndex, older, latest, view)
+        end
     end
-    guarded("frozen characters", FrozenEntities.update, playerIndex, front, visibility)
+    guarded("frozen characters", FrozenEntities.update, playerIndex, view)
 end
 
 ---OnPreUIDraw, after Darkness. When a player stops being drawn (blindness ended, left the game), their
@@ -120,7 +185,7 @@ function EcholocationRenderer.render()
             renderPlayer(playerIndex, mode, now)
         elseif drawn[playerIndex] then
             drawn[playerIndex] = nil
-            snapshots[playerIndex] = nil
+            current[playerIndex], previous[playerIndex] = nil, nil
             guarded("frozen characters", FrozenEntities.clear, playerIndex)
         end
     end

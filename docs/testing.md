@@ -119,7 +119,8 @@ afterwards before Claude has read `console.txt`.
      should go straight to black, never show a dark vignette with a clear circle.
    - Seeing **normal colours in a clear circle** instead means the mod's shader did not load. Switch Mods
      options → Echolocation picture → **Tile snapshot** and repeat step 6. That is an important result.
-7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again.
+7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again. Press K again
+   while a picture is still up: the new wave sweeps through it instead of blanking the screen.
 
 **C. Zombies (snapshot rule)**
 
@@ -133,12 +134,13 @@ afterwards before Claude has read `console.txt`.
 **D. Skill, automatic mode, tile picture**
 
 9. Pulse manually about 30–50 times: Echolocation reaches **level 1**, and the range in the debug line grows.
-10. Mods options → **Automatic echolocation** on, at the lowest interval. Pings come no faster than every
-    3 s, and each picture **reaches its full range** before the next ping restarts it. XP barely moves.
-    Type a sentence with "k" in the chat: no pulse. Pause the game (Esc) and press K: no pulse.
-    Switch automatic mode off again.
+10. Mods options → **Automatic echolocation** on, at the lowest interval (0.5 s). Pings come no faster than
+    the server minimum (3 s by default; try the sandbox option set to 0.5 for the spec's "ping ping ping").
+    Each ping sweeps through the picture: it never goes black between pings, and frozen figures change only
+    where the new wave has passed. XP barely moves. Type a sentence with "k" in the chat: no pulse. Pause the
+    game (Esc) and press K: no pulse. Switch automatic mode off again.
 11. Mods options → Echolocation picture → **Tile snapshot**. A pulse redraws the real tiles around you,
-    frozen, for about 3 s. *Screenshot.* Switch back.
+    frozen, for about 3 s; cars show as dark car-sized shapes with white lines. *Screenshot.* Switch back.
 
 **E. Sounds**
 

@@ -106,11 +106,22 @@ local function share(action, skillBook, delta, readerPage)
     local fullType, total = item:getFullType(), item:getNumberOfPages()
     local bookLevel, bookMaxLevel = item:getLvlSkillTrained(), item:getMaxLevelTrained()
     action.tbListeners = action.tbListeners or {}
+    local share = Settings.get("ReadAloudPageShare")
     local listeners = listenersOf(action.character)
     for i = 1, #listeners do
         local listener = listeners[i][1]
         if ReadAloud.canLearn(listener:getPerkLevel(skillBook.perk), bookLevel, bookMaxLevel) then
-            local pages, multiplier = ReadAloud.progress(listener:getAlreadyReadPages(fullType), delta, total,
+            -- Pages are whole numbers: a share below 1 keeps its fractions per listener until they add up.
+            local state = action.tbListeners[listener]
+            local isNew = state == nil
+            if isNew then
+                state = { fraction = 0 }
+                action.tbListeners[listener] = state
+            end
+            local credited = delta * share + state.fraction
+            local whole = math.floor(credited)
+            state.fraction = credited - whole
+            local pages, multiplier = ReadAloud.progress(listener:getAlreadyReadPages(fullType), whole, total,
                 action.maxMultiplier or 1, readerPage)
             listener:setAlreadyReadPages(fullType, pages)
             if isServer() then
@@ -119,8 +130,7 @@ local function share(action, skillBook, delta, readerPage)
             if multiplier > listener:getXp():getMultiplier(skillBook.perk) then
                 addXpMultiplier(listener, skillBook.perk, multiplier, bookLevel, bookMaxLevel)
             end
-            if not action.tbListeners[listener] then
-                action.tbListeners[listener] = true
+            if isNew then
                 HaloTextHelper.addGoodText(listener, getText("IGUI_TotalBlindness_Listening"))
             end
         end

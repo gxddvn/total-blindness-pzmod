@@ -15,6 +15,7 @@ local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local EchoEvent = require("TotalBlindness/EchoEvent")
 local EchoStore = require("TotalBlindness/EchoStore")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
+local VehicleShape = require("TotalBlindness/VehicleShape")
 
 local Hearing = {}
 
@@ -74,23 +75,6 @@ function Hearing.categoryOf(source)
     return nil
 end
 
-local CORNERS = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }
-local corner -- Vector3f reused for vehicle corners
-
----A vehicle's footprint in world coordinates: its script extents (x = width, z = length) turned into the
----world by the vehicle's own transform (BaseVehicle.getWorldPos, docs/game-api.md §8).
-local function vehicleFootprint(vehicle)
-    local extents = vehicle:getScript():getExtents()
-    local halfWidth, halfLength = extents:x() / 2, extents:z() / 2
-    corner = corner or Vector3f.new()
-    local corners = {}
-    for i = 1, 4 do
-        vehicle:getWorldPos(CORNERS[i][1] * halfWidth, 0, CORNERS[i][2] * halfLength, corner)
-        corners[i] = { corner:x(), corner:y() }
-    end
-    return { corners = corners, z = vehicle:getZ() }
-end
-
 ---What a recognized sound shows, captured now and never updated (the snapshot rule, spec v2 §10).
 ---@return table|nil EchoEvent.reveal
 local function captureReveal(category, source)
@@ -98,7 +82,7 @@ local function captureReveal(category, source)
     if shownAs == SoundClassifier.FIGURE then
         return { object = source, x = source:getX(), y = source:getY(), z = source:getZ(), dir = source:getDir() }
     elseif shownAs == SoundClassifier.OUTLINE then
-        return vehicleFootprint(source)
+        return VehicleShape.footprint(source)
     elseif shownAs == SoundClassifier.SPRITE then
         local sprite, square = source:getSprite(), source:getSquare()
         if sprite ~= nil and square ~= nil then

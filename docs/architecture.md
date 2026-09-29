@@ -54,11 +54,12 @@ Status: ✅ exists · ⏳ planned (phase).
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
 | `EcholocationController` | client | Manual (key) and automatic pulses: click sound, zombie-audible noise, snapshot, XP. Automatic pulses wait until the previous picture is complete | ✅ v2 |
 | `EcholocationScan` | client | Captures a snapshot: structure (`GeometryScanner`), up to 12 characters (zombies, animals, other players), optional tile sprites nearest first | ✅ v2 |
-| `Pulse` | shared | Pure pulse timeline: front, hold, fade, ring strength (rings dissipate before the front stops) | ✅ v2 |
+| `Pulse` | shared | Pure pulse timeline: front, hold, fade, ring strength (rings dissipate before the front stops); the sweep of a new pulse through the previous picture | ✅ v2 |
 | `EcholocationRenderer` | client | Shows a player's latest snapshot with the chosen technique; drives `ScanShader`, tile redraws, `FrozenEntities`; hides live characters from the shader picture in `OnTick`; clears frozen models when a player stops being drawn | ✅ v2 |
 | `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1) | ✅ v2 |
 | `FigurePool` | client | Per-player pool of frozen character figures (`ISUI3DModel` + stripe overlay, animals with their own animation set): the scan language for characters | ✅ v2 |
-| `FrozenEntities` | client | Figures of the latest snapshot's characters, shown as the wave front reaches them | ✅ v2 |
+| `FrozenEntities` | client | Figures of the last two snapshots' characters: the latest within its front, the previous beyond it | ✅ v2 |
+| `VehicleShape` | client | A vehicle's footprint taken from its transform, drawn dark with scan lines (recognized vehicle sounds, vehicles in tile snapshots) | ✅ v2 |
 | `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, confidence, category, recognition, ring count, captured reveal; the fade curve | ✅ Phase 5, v2 |
 | `SoundClassifier` | shared | Pure: source category → recognized / partial / unknown, how a recognized source is shown (figure, outline, sprite), indicator rings and duration | ✅ v2 |
 | `EchoStore` | client | Active sound markers per player, capped and pruned | ✅ Phase 5 |
