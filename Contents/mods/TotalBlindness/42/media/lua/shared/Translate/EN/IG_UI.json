@@ -8,5 +8,6 @@
     "IGUI_TotalBlindness_SerumFailed": "Nothing. Still dark.",
     "IGUI_TotalBlindness_SurgeryWorked": "I can see! It's all so bright...",
     "IGUI_TotalBlindness_SurgeryWorkedSurgeon": "It worked.",
-    "IGUI_TotalBlindness_SurgeryFailed": "The surgery didn't work."
+    "IGUI_TotalBlindness_SurgeryFailed": "The surgery didn't work.",
+    "IGUI_TotalBlindness_AutoLimited": "Automatic clicks: every %1 s (server minimum)"
 }

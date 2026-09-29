@@ -37,6 +37,11 @@ function DebugOverlay.render()
                 text = text .. "  memory " .. tostring(memory:count()) .. " (" .. tostring(MemoryRenderer.stats.lines)
                     .. " lines)"
             end
+            local autoSeconds = EcholocationController.autoSeconds
+            if autoSeconds ~= nil then
+                text = text .. "  auto every " .. string.format("%.1f", autoSeconds) .. " s"
+                    .. (EcholocationController.autoLimited and " (server minimum)" or "")
+            end
             local pulse = EcholocationController.lastPulse
             if pulse ~= nil then
                 text = text .. "  last pulse: " .. (pulse.automatic and "auto" or "manual") .. ", "

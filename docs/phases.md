@@ -422,9 +422,11 @@ around the player and also darkens the character. See design D4.
   picture's and its brightness blends towards the new one; the new wave shows through its frozen figures and
   tiles, and its own ring only once it is the outermost. The picture therefore stays whole at any interval, which removed the need to hold
   automatic pulses back until a picture was complete. Automatic mode is again configurable down to the spec's
-  0.5 s (player option 0.5–15 s); the server minimum `EchoAutoMinInterval` (default 3 s, now 0.5–30) is what
-  keeps it from becoming live tracking (§76). **Owner's call:** the spec's example is 0.5 s; the default stays
-  3 s until the owner decides.
+  0.5 s. **Owner's decision (2026-09-29): configurable.** Each player sets their own interval in the mod options
+  (0.5–15 s, default 4 s); the server minimum `EchoAutoMinInterval` defaults to 0.5 s (no limit beyond the
+  player's choice) and can be raised (up to 30 s) to keep automatic mode from becoming near-live tracking
+  (§76). When the server minimum overrides a player's choice, they are told once over their head ("Automatic
+  clicks: every X s (server minimum)"), and the debug line shows the interval in use.
 - **Settings** (§69) now also cover: wave speed (`EchoWaveSpeed`, pulse duration), how long a picture holds and
   fades (`EchoHoldSeconds`, `EchoFadeSeconds`, snapshot visibility), memory learning speed
   (`MemoryLearningRate`), forgetting (`MemoryDecayPerDay`) and the listeners' share of pages read aloud

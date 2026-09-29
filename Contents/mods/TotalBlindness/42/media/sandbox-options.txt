@@ -35,7 +35,7 @@ option TotalBlindness.EchoXPAutoMultiplier
 
 option TotalBlindness.EchoAutoMinInterval
 {
-    type = double, min = 0.5, max = 30, default = 3,
+    type = double, min = 0.5, max = 30, default = 0.5,
     page = TotalBlindness, translation = TotalBlindness_EchoAutoMinInterval,
 }
 

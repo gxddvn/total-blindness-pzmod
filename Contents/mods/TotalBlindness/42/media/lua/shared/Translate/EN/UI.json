@@ -7,7 +7,7 @@
     "UI_TotalBlindness_AutoEcho": "Automatic echolocation",
     "UI_TotalBlindness_AutoEchoTooltip": "Click repeatedly on your own. Every click makes noise, and automatic clicks teach almost nothing.",
     "UI_TotalBlindness_AutoEchoInterval": "Automatic interval (seconds)",
-    "UI_TotalBlindness_AutoEchoIntervalTooltip": "Time between automatic clicks. The server may set a lower limit. Each new click sweeps through the picture of the one before.",
+    "UI_TotalBlindness_AutoEchoIntervalTooltip": "Time between automatic clicks, from 0.5 s (\"ping ping ping\") up. Shorter means fresher pictures but more noise and almost no XP. A server may set a longer minimum; you are told when it does.",
     "UI_TotalBlindness_RenderMode": "Echolocation picture",
     "UI_TotalBlindness_RenderModeTooltip": "Scanned world uses the mod's screen shader. Tile snapshot redraws the tiles it captured, for when the shader does not work.",
     "UI_TotalBlindness_RenderMode_Shader": "Scanned world (shader)",

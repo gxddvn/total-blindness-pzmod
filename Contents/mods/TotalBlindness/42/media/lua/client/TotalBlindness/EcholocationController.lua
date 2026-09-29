@@ -2,9 +2,10 @@
 ---plays a click, makes a real world noise zombies may hear, captures a snapshot of what the wave reaches,
 ---hands it to the renderer, and awards Echolocation XP.
 ---  * manual: the echolocation key (mod options, default K), with a short cooldown; full XP.
----  * automatic: optional, every N seconds (mod options, bounded by the server minimum EchoAutoMinInterval,
----    which is what keeps automatic mode from becoming live tracking); tiny XP. A new pulse sweeps through the
----    previous picture instead of blanking it (Pulse.sweep), so any interval shows a whole picture.
+---  * automatic: optional, every N seconds as the player sets it in the mod options (0.5-15 s); a server may set
+---    a longer minimum (EchoAutoMinInterval) against near-live tracking, and the player is told when it does.
+---    Tiny XP, and every pulse makes noise. A new pulse sweeps through the previous picture instead of
+---    blanking it (Pulse.sweep), so any interval shows a whole picture.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
@@ -14,6 +15,7 @@ local EcholocationScan = require("TotalBlindness/EcholocationScan")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Darkness = require("TotalBlindness/Darkness")
+local Pulse = require("TotalBlindness/Pulse")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 
 local EcholocationController = {}
@@ -89,18 +91,31 @@ function EcholocationController.onKeyPressed(key)
     EcholocationController.pulse(player, false)
 end
 
----OnPlayerUpdate: automatic pulses for player 0 when enabled in the mod options.
+---The automatic interval in use, and whether the server's minimum set it (DebugOverlay reads this).
+EcholocationController.autoSeconds = nil
+EcholocationController.autoLimited = false
+
+local limitToldFor = nil -- "player/server" values the player was last told about
+
+---OnPlayerUpdate: automatic pulses for player 0 when enabled in the mod options, at the player's interval unless
+---the server's minimum is longer; the player is told once when that happens.
 ---@param player IsoPlayer
 function EcholocationController.update(player)
     if player:getPlayerNum() ~= 0 or not PlayerOptions.autoEcho() or not canPulse(player) then
+        EcholocationController.autoSeconds = nil
         return
     end
+    local wanted, minimum = PlayerOptions.autoIntervalSeconds(), Settings.get("EchoAutoMinInterval")
+    local seconds, limited = Pulse.autoInterval(wanted, minimum)
+    EcholocationController.autoSeconds, EcholocationController.autoLimited = seconds, limited
+    local told = tostring(wanted) .. "/" .. tostring(minimum)
+    if limited and limitToldFor ~= told then
+        limitToldFor = told
+        HaloTextHelper.addText(player, getText("IGUI_TotalBlindness_AutoLimited", string.format("%.1f", seconds)))
+    end
     local now = getTimestampMs()
-    if lastPulse[0] ~= nil then
-        local intervalMs = math.max(PlayerOptions.autoIntervalSeconds(), Settings.get("EchoAutoMinInterval")) * 1000
-        if now - lastPulse[0] < intervalMs then
-            return
-        end
+    if lastPulse[0] ~= nil and now - lastPulse[0] < seconds * 1000 then
+        return
     end
     EcholocationController.pulse(player, true)
 end

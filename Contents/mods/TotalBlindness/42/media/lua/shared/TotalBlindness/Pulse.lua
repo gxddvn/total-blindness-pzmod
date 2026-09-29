@@ -85,4 +85,14 @@ function Pulse.sweep(current, previous, now, waveSpeed, holdMs, fadeMs, ringFade
     return view
 end
 
+---Pure: how often automatic pulses come. The player chooses (mod option); a server may set a longer minimum
+---(sandbox EchoAutoMinInterval) to keep automatic mode from becoming near-live tracking (spec v2 §16, §76).
+---@return number seconds, boolean whether the server's minimum overrode the player's choice
+function Pulse.autoInterval(playerSeconds, serverMinimum)
+    if serverMinimum > playerSeconds then
+        return serverMinimum, true
+    end
+    return playerSeconds, false
+end
+
 return Pulse

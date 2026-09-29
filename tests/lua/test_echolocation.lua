@@ -109,4 +109,15 @@ function tests.a_faded_previous_picture_leaves_only_the_new_one()
     T.eq(nothing.visibility, 0, "no pulse: black")
 end
 
+function tests.the_player_sets_the_automatic_interval_unless_the_server_minimum_is_longer()
+    local seconds, limited = Pulse.autoInterval(0.5, 0.5)
+    T.eq(seconds, 0.5, "by default the player's choice counts, down to the spec's 0.5 s")
+    T.eq(limited, false, "not limited")
+    seconds, limited = Pulse.autoInterval(4, 0.5)
+    T.eq(seconds, 4, "a slower choice is kept")
+    seconds, limited = Pulse.autoInterval(0.5, 3)
+    T.eq(seconds, 3, "a server minimum wins")
+    T.eq(limited, true, "and the player is told")
+end
+
 return tests
