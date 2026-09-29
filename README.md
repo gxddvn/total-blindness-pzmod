@@ -1,12 +1,13 @@
 # Total Blindness: a Project Zomboid mod
 
 A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes dark, and the character
-perceives it only through echolocation. At the press of a key the character clicks, and a wave reveals
-nearby walls and obstacles as dashed outlines that fade. The click is a real noise, so zombies hear it.
+perceives it only through sound. At the press of a key the character clicks, a wave spreads out, and the world
+inside it appears for a moment as a dark scanned picture: a frozen snapshot, while the real world goes on.
+The click is a real noise, so zombies hear it.
 
-> **Status: prototype, awaiting its first full playtest.** Spec v2 is in progress: the scanned-world echolocation,
-> the Echolocation skill, automatic mode, settings and map blocking are built. Memory, sounds, books, the serum
-> and surgery come next. See the [roadmap](docs/phases.md).
+> **Status: prototype, awaiting its first full playtest.** All of spec v2 is built and statically checked (unit
+> tests, the game's own files and bytecode, code reviews), but none of it has been seen in the game yet. See the
+> [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays
 
@@ -17,8 +18,17 @@ nearby walls and obstacles as dashed outlines that fade. The click is a real noi
   where they were at the click, not where they are now. Zombies can hear the clicks.
 - The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic
   echolocation** (mod option) clicks for you, but teaches almost nothing and keeps making noise.
-- Between clicks, sounds around you appear as faint rings.
-- Server owners tune ranges, XP and noise on the **Total Blindness** sandbox page.
+- Between clicks you hear the world: a familiar sound heard clearly shows its source in the same scanned style
+  (a zombie's figure, a car's outline, a door); a faint or unknown one shows only as pulsing rings.
+- Places you pulse and walk through again and again stay as faint remembered lines: walls, doors, furniture,
+  your usual routes and the roads. Small loot is never remembered.
+- Printed books are closed to you. Braille editions of every skill book, audiobooks on CDs, and a friend reading
+  aloud still teach you.
+- Two ways back: a very rare serum (two per world) that may leave you short-sighted, and eye surgery by another
+  player with top First Aid, in a hospital, with the right tools.
+- Server owners tune ranges, XP, noise, memory, loot and cure chances on the **Total Blindness** sandbox page
+  (25 options).
+- Languages: English and Ukrainian.
 
 ## Install (development build)
 
@@ -59,4 +69,8 @@ To hand the mod to another player, or to test a hosted game, build a clean copy 
 ## Limitations
 
 - Build 42 only.
-- Singleplayer only for now.
+- Multiplayer support is built (XP and memory go through the server) but not yet tested.
+- The scanned picture replaces the game's `screen.frag` shader, so it conflicts with other mods that replace it.
+  The fallback picture ("Tile snapshot", mod options) does not use the shader.
+- In multiplayer, with the shader picture, other players' name tags show through the darkness; a server can turn
+  name display off. Details in [phases.md](docs/phases.md) (V10).
