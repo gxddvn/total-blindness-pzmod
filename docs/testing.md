@@ -94,7 +94,7 @@ none in the game without the trait.
 ### TF: full test (spec v2)
 
 One session covers everything built so far. It supersedes the v1 plan and the S0 spike. Use **Solo** with
-`-debug`, and allow about 35 minutes. Screenshots go straight into the chat. Don't relaunch the game
+`-debug`, and allow about 45 minutes for A–I. Screenshots go straight into the chat. Don't relaunch the game
 afterwards before Claude has read `console.txt`.
 
 **A. Options and character**
@@ -158,48 +158,49 @@ afterwards before Claude has read `console.txt`.
     lines** stay where walls are (doors and windows dashed, furniture as small squares), much dimmer than a
     pulse. After a single pulse in a new place nothing stays. *Screenshot after some pulses.*
 14. Walk the same way (e.g. door → kitchen → door) 5–6 times: a faint dotted path appears along it. Walk on a
-    road for a while: a warmer dotted band appears.
+    road for a while: a warmer, wider line appears along it.
 15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty.
 16. Break a wall or move furniture you remember (debug is fine), then pulse there 2–3 times: it fades.
 
-**G. Reading**
+**G. Reading and listening**
 
-17a. Blind: right-click any printed book or magazine → "Read" is greyed out ("You are blind: print …").
-17b. Debug-spawn `TotalBlindness.BrailleBookCarpentry1` (Items List, search "Braille"): it reads, even at night
-     in a dark room, and the Carpentry XP multiplier appears as with the printed book. A sighted character
-     cannot read it ("Written in braille").
-17c. Check a bookstore or library shelf (or several houses): braille books turn up, rarer than printed ones.
-17e. (Split-screen or a friend on a server.) One character reads a printed Carpentry 1; the other (blind) stands
-     still next to them in the same room: "Listening to the reading" appears, and the listener's Carpentry
-     multiplier grows with the reading. Walking away stops it.
-17d. Debug-spawn a few `Base.Disc_Retail` (or loot a music store): now and then one is "Audiobook: … for
-     Beginners". Play it in a CD player while blind: the subtitles read the chapters, and the skill gets XP
-     ("+ Carpentry" halos) on the teaching lines. A second character standing next to you gets it too.
+17. Blind: right-click any printed book or magazine → "Read" is greyed out ("You are blind: print …").
+18. Debug-spawn `TotalBlindness.BrailleBookCarpentry1` (Items List, search "Braille"): it reads, even at night
+    in a dark room, and the Carpentry XP multiplier appears as with the printed book. A sighted character
+    cannot read it ("Written in braille").
+19. Check a bookstore or library shelf (or several houses): braille books turn up, rarer than printed ones.
+20. Debug-spawn a few `Base.Disc_Retail` (or loot a music store): now and then one is "Audiobook: … for
+    Beginners". Play it in a CD player while blind: the subtitles read the chapters, and the skill gets XP
+    ("+ Carpentry" halos) on the teaching lines.
 
-**G3. Serum**
+**H. Serum**
 
-17f. Debug-spawn `TotalBlindness.OpticNerveSerum`. Blind: right-click → "Inject the serum" (about 5 s). Most
-     tries say "Nothing. Still dark."; set the sandbox chance to 1 in a test world to see a cure: the world comes
-     back blurry (Short Sighted), the trait list shows Short Sighted instead of Total Blindness, maps work.
-     A sighted character sees the option greyed out.
-17g. In a new world, loot a laboratory or a military storage room: a serum may be there (log line "serum 1
-     placed in …"). Never more than two per world, even after reloading.
+21. Debug-spawn `TotalBlindness.OpticNerveSerum`. Blind: right-click → "Inject the serum" (about 5 s). Most
+    tries say "Nothing. Still dark."; set the sandbox chance to 1 in a test world to see a cure: the world comes
+    back blurry (Short Sighted), the trait list shows Short Sighted instead of Total Blindness, maps work.
+    A sighted character sees the option greyed out.
+22. In a new world, loot a laboratory or a military storage room: a serum may be there (log line "serum 1
+    placed in …"). Never more than two per world, even after reloading.
 
-**G4. Eye surgery (split-screen, or two players on a server)**
+**I. Maps and lifecycle**
 
-17h. Player B (sighted) right-clicks next to blind player A: "Eye surgery on A" is greyed out and lists what is
-     missing. Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
-     hospital room; A sits on the floor. The option works: B operates for about a minute. Set the sandbox
-     chance to 1 to see a success: A's world returns fully (no blur), the trait is gone.
-
-**G2. Maps and lifecycle**
-
-17. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
+23. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
     inventory → Check map: the character says "I can't see a map."
-18. Save and quit, then load: black again, the character and K still work, Echolocation XP is kept, and the
+24. Save and quit, then load: black again, the character and K still work, Echolocation XP is kept, and the
     remembered lines are back where they were.
-19. New game **without** the trait: normal visuals, working maps, and K does nothing. Zombies are visible
+25. New game **without** the trait: normal visuals, working maps, and K does nothing. Zombies are visible
     normally (none stays invisible from the previous character).
+
+**J. Two players (split-screen, or a friend on a server; optional, can be a later session)**
+
+26. One character reads a printed Carpentry 1; the other (blind) stands still next to them in the same room:
+    "Listening to the reading" appears, and the listener's Carpentry multiplier grows with the reading.
+    Walking away stops it. Both hear an audiobook played nearby and both get its XP.
+27. Player B (sighted) right-clicks next to blind player A: "Eye surgery on A" is greyed out and lists what is
+    missing. Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
+    hospital room; A sits on the floor. The option works: B operates for about a minute. Set the sandbox
+    chance to 1 to see a success: A's world returns fully (no blur), the trait is gone.
+28. On a server: pulses give Echolocation XP, and after reconnecting it is kept, and so is the memory.
 
 **Send:**
 - the screenshots from steps 1, 6, 8, 11, 12 and 13;
@@ -214,7 +215,9 @@ afterwards before Claude has read `console.txt`.
 - in `-debug`, up to 8 `DEBUG: OnWorldSound sample: … source=… category=…` lines: they show which sources the
   game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown;
 - `spatial memory for player 0: N entries` when a blind character starts; after a reload N is the same as
-  before (the debug line shows `memory N (… lines)`).
+  before (the debug line shows `memory N (… lines)`);
+- `braille books added to N loot entries (ratio 0.5)` when a world loads (N in the hundreds);
+- `serum K placed in <room>/<container> at x,y,z` when a serum spawns (at most twice per world).
 
 There must be no `ERROR` from `[TotalBlindness]`. A WARN about `Perks.Echolocation` means `perks.txt` did not
 load.
