@@ -202,7 +202,9 @@ afterwards before Claude has read `console.txt`.
     missing. Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
     hospital room; A sits on the floor. The option works: B operates for about a minute. Set the sandbox
     chance to 1 to see a success: A's world returns fully (no blur), the trait is gone.
-28. On a server: pulses give Echolocation XP, and after reconnecting it is kept, and so is the memory.
+28. On a server: pulses give Echolocation XP, and after reconnecting it is kept, and so is the memory. Note
+    whether other players' name tags show through the darkness (a known limit of the shader picture; the
+    server can turn names off).
 
 **Send:**
 - the screenshots from steps 1, 6, 8, 11, 12 and 13;

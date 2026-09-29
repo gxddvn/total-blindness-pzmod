@@ -431,4 +431,12 @@ around the player and also darkens the character. See design D4.
 - **Vehicles in tile snapshots** (§85): tile snapshots redraw sprites, and vehicles are 3D models, so they were
   missing. A pulse now also takes each reached vehicle's footprint, drawn in the same sweep as the tiles, in the
   scan style shared with recognized vehicle sounds (`VehicleShape`).
+- **Known limits of the two pictures** (from the engine's frame order, [game-api.md §8](game-api.md)): text
+  above characters is drawn after the screen shader and before the UI.
+  - *Scanned world (shader)*: in multiplayer, other players' name tags and chat bubbles show through the
+    darkness wherever the engine thinks their square is visible. Lua cannot hide them per viewer; a server can
+    turn name display off. The player's own halo texts (XP, "I can't see the text", serum results) show as they
+    should.
+  - *Tile snapshot*: its black canvas is UI, drawn after that text, so it also hides the player's own halo texts
+    and speech. It is the fallback, for when the shader does not load.
 

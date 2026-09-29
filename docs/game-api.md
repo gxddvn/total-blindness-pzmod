@@ -514,6 +514,14 @@ unless tagged otherwise.
   `square:getFloor()` (86 uses), a sprite's `getName()` with street tiles named `blends_street_01_*`
   (`server/BuildingObjects/ISShovelGroundCursor.lua:109`), and `square:getZone():getType()`
   (`server/Map/MapObjects/MOTrap.lua:93`); roads are the map's `Nav` zone type (`shared/Foraging/forageZones.lua:41`).
+- **Frame order** `[bytecode]` (`IngameState.renderInternal`): the world is drawn into an offscreen buffer
+  (`renderframe`; `OnPostRender` at its end), `Core.RenderOffScreenBuffer` draws it to the screen through the screen
+  shader, then a text pass (`renderframetext`: `TextDrawObject.RenderBatch` for name tags and overhead text,
+  `ChatElement.RenderBatch` for chat bubbles), then the UI (`renderframeui`, where `OnPreUIDraw` belongs).
+  So text above characters is drawn after the screen shader and before our UI overlays. A character's name is
+  drawn when its square is visible to the viewing player (`IsoGameCharacter.canSeePlayer` →
+  `IsoGridSquare.getCanSee(playerIndex)`, lighting code in Java) and the server shows names; Lua cannot
+  change that per viewer.
 - **Multiplayer authority** `[bytecode]`:
   - `addSound(...)` on a client sends the world sound to the server (`WorldSoundManager.addSound` →
     `GameClient.sendWorldSound`), so zombies on the server hear a client's click.
