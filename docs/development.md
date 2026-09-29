@@ -56,6 +56,7 @@ python3 -m unittest discover -s tests            # Python tests + Lua unit tests
 python3 tools/gen_images.py                      # regenerate poster, preview and trait icon
 python3 tools/gen_sounds.py                      # regenerate the click sound
 python3 tools/check_shaders.py                   # compile mod shaders (GLSL 330 + macOS 1.20) and check vanilla drift
+python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine bytecode of a class's methods
 ```
 
 - **`validate.py`** always runs a structural check: blocks, brackets, strings, non-5.1 syntax and banned
@@ -70,6 +71,11 @@ python3 tools/check_shaders.py                   # compile mod shaders (GLSL 330
   it for macOS OpenGL 2.1. It also checks that a modded vanilla shader still matches the installed game's
   file outside the mod's marked block, so a game update that changes `screen.frag` is noticed. Run it after
   every game update.
+- **`disasm_class.py`** prints the bytecode of methods in the installed `projectzomboid.jar`, with field,
+  method and class names resolved. The game ships no Java sources and its runtime has no `javap`. Use it
+  when vanilla Lua does not show what the engine does with a value, e.g. which uniform a SearchMode value
+  becomes, or in which order events fire. Answers go into `game-api.md` tagged `[bytecode]`. Nested classes:
+  `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
 - Passing all of this proves nothing about in-game behaviour.
 
 ## Reference sources for the game API
