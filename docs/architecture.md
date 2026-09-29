@@ -12,7 +12,7 @@ else (docs, tools, tests) sits beside it and is never uploaded.
 
 ```
 TotalBlindness/                     repo root = Zomboid/Workshop/TotalBlindness
-├── Contents/mods/TotalBlindness/   the mod (uploaded to the Workshop as-is)
+├── Contents/mods/TotalBlindness/   the mod (tools/package.py builds the Workshop item from it)
 │   ├── common/                     shared heavy assets; loaded first (empty for now)
 │   └── 42/                         Build 42 version folder; overrides common/
 │       ├── mod.info, poster.png
@@ -25,7 +25,8 @@ TotalBlindness/                     repo root = Zomboid/Workshop/TotalBlindness
 │               ├── shared/Translate/EN/     UI.json (trait name, description)
 │               └── client/TotalBlindness/   wiring, darkness, detection, rendering
 ├── docs/                           design, API evidence, phases, how-tos
-├── tools/                          validate.py, gen_images.py
+├── tools/                          validate.py, package.py, generators, check_shaders.py, disasm_class.py
+├── build/                          (git-ignored) package.py output: TotalBlindness/ and TotalBlindness.zip
 ├── tests/                          unit tests for the tools
 ├── workshop.txt, preview.png       Workshop upload metadata
 └── reference/                      (git-ignored) vanilla game files copied for lookup

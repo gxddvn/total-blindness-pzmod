@@ -196,6 +196,12 @@ afterwards before Claude has read `console.txt`.
 
 **J. Two players (split-screen, or a friend on a server; optional, can be a later session)**
 
+Split-screen on one machine works with the usual symlink. A hosted game or a server needs a real copy on every
+machine ([development.md → Packaging](development.md#packaging)):
+- on the Mac: `python3 tools/package.py --zip --install ~/Zomboid/Workshop/TotalBlindness --replace-link`;
+- the other player unzips `build/TotalBlindness.zip` into their `Zomboid/Workshop` (no other copy of the mod there);
+- afterwards, on the Mac: `python3 tools/package.py --relink ~/Zomboid/Workshop/TotalBlindness`.
+
 26. One character reads a printed Carpentry 1; the other (blind) stands still next to them in the same room:
     "Listening to the reading" appears, and the listener's Carpentry multiplier grows with the reading.
     Walking away stops it. Both hear an audiobook played nearby and both get its XP.

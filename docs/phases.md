@@ -46,6 +46,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V8 | Multiplayer surgery | IN PROGRESS |
 | V9 | Balance, multiplayer, save/load, performance | IN PROGRESS |
 | V10 | Spec completeness: pulse sweep (§16, §66), missing settings (§69), memory forgetting (§70), vehicles in tile snapshots (§85) | IN PROGRESS |
+| V11 | Packaging: a clean Workshop build checked like the game's uploader, copies for multiplayer tests (master spec §33–34, §42) | COMPLETE |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -452,3 +453,17 @@ around the player and also darkens the character. See design D4.
   fall back to quads when line drawing fails, and clearing frozen figures no longer shares a guard with
   updating them, so a failed update cannot leave figures on screen.
 
+
+**V11 packaging (2026-09-29), master spec §33–34 and §42 ("the mod can be packaged"):** COMPLETE.
+- `tools/package.py` validates the repo, then builds `build/TotalBlindness/`: `Contents/` without OS and editor
+  junk, `preview.png` and `workshop.txt`. `--zip` adds `build/TotalBlindness.zip` for another player.
+- The build is checked the way the game's uploader checks an item (`SteamWorkshopItem.validateContents`, read from
+  the bytecode, [game-api.md §1](game-api.md)): only `mods/` in `Contents/`, no executable or archive file types, a
+  `mod.info` with an id, a square 256 or 512 px PNG preview of at most 1 024 000 bytes, a known visibility and tags.
+- `--install DIR --replace-link` puts a real copy where the development symlink is, because hosted games fail their
+  checksum on the link; `--relink DIR` puts the link back. The script replaces only folders it made itself.
+- Verified by 15 unit tests and a real build (68 files, 379 KiB). The upload itself happens in the game, as part
+  of the publication after the final test.
+- Along the way, the class-file disassembler learned to show string templates (`"media/textures/{}"`). They showed
+  that translation texts are Java format strings: the surgery chance `…%1%.` would have failed to format in the
+  game. It is now `%1%%`, as vanilla writes it, and the validator checks every language for a lone `%`.

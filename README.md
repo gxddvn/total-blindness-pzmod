@@ -38,6 +38,10 @@ git clone -b development https://github.com/gxddvn/total-blindness-pzmod.git Tot
 
 Details, including the `-debug` launch option: [docs/development.md](docs/development.md).
 
+To hand the mod to another player, or to test a hosted game, build a clean copy instead:
+`python3 tools/package.py --zip` writes `build/TotalBlindness/` (a Workshop item) and `build/TotalBlindness.zip`
+([Packaging](docs/development.md#packaging)).
+
 ## Documentation
 
 | Doc | What's in it |

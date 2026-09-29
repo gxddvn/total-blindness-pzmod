@@ -78,6 +78,35 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
   `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
 - Passing all of this proves nothing about in-game behaviour.
 
+## Packaging
+
+`tools/package.py` builds the mod as a clean Workshop item (master spec §33–34): only what the game needs,
+checked the way the game's own uploader checks it ([game-api.md §1](game-api.md#1-packaging-and-loading)).
+
+```bash
+python3 tools/package.py         # validate, then build build/TotalBlindness: Contents/, preview.png, workshop.txt
+python3 tools/package.py --zip   # also build/TotalBlindness.zip, for another player to unzip into Zomboid/Workshop
+```
+
+- The build leaves out OS and editor junk (`.DS_Store`, `__pycache__`, swap files). It keeps
+  `common/.placeholder`, because the Workshop does not upload empty folders.
+- The checks: `Contents/` holds only `mods/`; no `.exe .dll .bat .app .dylib .sh .so .zip` anywhere; each mod has a
+  `mod.info` with an id; `preview.png` is a square PNG of 256 or 512 px and at most 1 024 000 bytes;
+  `workshop.txt` has a title, a known visibility and only tags from the game's `WorkshopTags.txt`.
+- **Hosted games need a copy, not the symlink.** On the linked folder a hosted game fails its file checksum
+  ([troubleshooting.md](troubleshooting.md)). Swap the link for a copy before a multiplayer test and back after:
+
+  ```bash
+  python3 tools/package.py --install ~/Zomboid/Workshop/TotalBlindness --replace-link
+  python3 tools/package.py --relink ~/Zomboid/Workshop/TotalBlindness
+  ```
+
+  `--install` replaces only a folder the script made itself (it holds a `.totalblindness-package` marker).
+  `--replace-link` removes the symlink itself, never the repository behind it. While the copy is installed, code
+  changes reach the game only after another `--install`.
+- **Uploading to the Workshop** happens in the game (main menu → Workshop), from the item in
+  `Zomboid/Workshop/TotalBlindness`. Install the build there first, as above, so the upload takes the clean copy.
+
 ## Reference sources for the game API
 
 In order of trust (details in [game-api.md](game-api.md)):

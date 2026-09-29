@@ -62,6 +62,25 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
 - A literal `%` in display text must be written `%%`: translation texts are Java format strings (§2 →
   Translation). `[bytecode]`
 
+**Workshop upload checks** `[bytecode]` (`SteamWorkshopItem`, 42.21). The uploader takes an item folder from
+`Zomboid/Workshop/`: its content folder is `<item>/Contents` and its preview `<item>/preview.png` (string templates
+`"{}{}Contents"`, `"{}{}preview.png"`). Only these two are uploaded (`SteamWorkshop.SubmitWorkshopItem` passes
+them to `n_SetItemContent` and `n_SetItemPreview`), so `docs/`, `tools/` and `tests/` beside `Contents/` never reach
+the Workshop. Before uploading, `validateContents` refuses:
+- a missing or empty `Contents/`, or anything in it other than the folders `buildings`, `creative` and `mods`
+  (`MissingContents`, `EmptyContentsFolder`, `FolderNotAllowedInContents`, `FileNotAllowedInContents`);
+- a file at any depth whose name ends in `.exe`, `.dll`, `.bat`, `.app`, `.dylib`, `.sh`, `.so` or `.zip`
+  (case-sensitive; `pyramid.zip` excepted) (`validateFileTypes` → `FileTypeNotAllowed`);
+- a mod folder without a `mod.info` in `common/` or in a version folder between the minimum and the running game
+  version, or a `mod.info` without `id=` (`validateModFolder`, `validateModDotInfo`);
+- a preview that is missing, over 1 024 000 bytes, not a PNG, not square, or neither 256 nor 512 px wide
+  (`validatePreviewImage` → `PreviewNotFound`, `PreviewFileSize`, `PreviewFormat`, `PreviewDimensions`).
+
+`workshop.txt` keys (`readWorkshopTxt`): `version`, `id`, `title`, repeated `description`, `tags` separated by `;`,
+and `visibility`: `public`, `friendsOnly`, `private` or `unlisted` (`getVisibilityInteger`). The tag list is
+`media/WorkshopTags.txt` `[install]` (among others `Build 42`, `Traits`, `Hardmode`, `Multiplayer`, `WIP`).
+`tools/package.py` runs the same checks on its build.
+
 ## 2. Traits
 
 The B42 trait system replaced the B41 `TraitFactory.addTrait` API; the change landed around 42.13.
