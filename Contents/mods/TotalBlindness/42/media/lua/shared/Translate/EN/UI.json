@@ -21,7 +21,7 @@
     "UI_TotalBlindness_Surgery_Ready": "A long operation. Chance of success: %1%%.",
     "UI_TotalBlindness_Surgery_NotYourself": "Someone else must operate on you.",
     "UI_TotalBlindness_Surgery_NotBlind": "The patient is not blind.",
-    "UI_TotalBlindness_Surgery_Skill": "First Aid at the highest level.",
+    "UI_TotalBlindness_Surgery_Skill": "First Aid at level %1 or higher.",
     "UI_TotalBlindness_Surgery_Room": "A hospital room, medical room or laboratory, for both of you.",
     "UI_TotalBlindness_Surgery_Patient": "The patient seated or lying down, next to you.",
     "UI_TotalBlindness_Surgery_Scalpel": "A scalpel.",

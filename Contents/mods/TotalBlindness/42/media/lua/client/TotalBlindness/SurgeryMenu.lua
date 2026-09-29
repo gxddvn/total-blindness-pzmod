@@ -18,12 +18,14 @@ local function addOption(context, surgeon, patient)
     local option = context:addOption(getText("UI_TotalBlindness_EyeSurgery", patient:getDisplayName()), surgeon,
         operate, patient)
     local tooltip = ISWorldObjectContextMenu.addToolTip()
-    local missing = Surgery.missing(Surgery.facts(surgeon, patient, BlindnessManager.isActive))
+    local facts = Surgery.facts(surgeon, patient, BlindnessManager.isActive)
+    local missing = Surgery.missing(facts)
     if #missing > 0 then
         option.notAvailable = true
         local lines = { getText("UI_TotalBlindness_Surgery_Needs") }
         for i = 1, #missing do
-            lines[#lines + 1] = getText(missing[i])
+            -- The skill line names the level this server asks for (SurgeryMinLevel); other lines ignore it.
+            lines[#lines + 1] = getText(missing[i], tostring(facts.minLevel))
         end
         tooltip.description = table.concat(lines, " <LINE> ")
     else

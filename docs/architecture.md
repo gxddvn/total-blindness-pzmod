@@ -84,7 +84,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `InjectSerumAction` | shared | Global timed action `TBInjectSerumAction` (rebuilt by name on an MP server) | ✅ v2 |
 | `SerumMenu` | client | "Inject the serum" in the inventory menu, blind characters only | ✅ v2 |
 | `SerumSpawn` | server | Puts at most `SerumCount` serums into first-filled containers of labs, military storage and (rarely) pharmacies; counted in world ModData | ✅ v2 |
-| `Surgery` | shared | Eye surgery by another player: requirements (First Aid 10, hospital/medical room/lab, patient seated or lying, scalpel, tweezers, suture needle, antiseptic), success roll, cure to normal sight in `complete()` | ✅ v2 |
+| `Surgery` | shared | Eye surgery by another player: requirements (First Aid at `SurgeryMinLevel`, 10 by default, hospital/medical room/lab, patient seated or lying, scalpel, tweezers, suture needle, antiseptic), success roll, cure to normal sight in `complete()` | ✅ v2 |
 | `EyeSurgeryAction` | shared | Global timed action `TBEyeSurgeryAction` on another player (like vanilla `ISStitch`) | ✅ v2 |
 | `SurgeryMenu` | client | "Eye surgery on <name>" in the world menu next to a blind player; the tooltip lists what is missing | ✅ v2 |
 | `BrailleLoot` | server | Adds braille editions to every loot list that has the printed book, at `BrailleBookRatio` of its weight | ✅ v2 |

@@ -21,7 +21,7 @@
     "UI_TotalBlindness_Surgery_Ready": "Тривала операція. Шанс успіху: %1%%.",
     "UI_TotalBlindness_Surgery_NotYourself": "Оперувати вас має хтось інший.",
     "UI_TotalBlindness_Surgery_NotBlind": "Ця людина бачить.",
-    "UI_TotalBlindness_Surgery_Skill": "Перша допомога найвищого рівня.",
+    "UI_TotalBlindness_Surgery_Skill": "Перша допомога рівня %1 або вище.",
     "UI_TotalBlindness_Surgery_Room": "Лікарняна палата, медичний кабінет або лабораторія — для вас обох.",
     "UI_TotalBlindness_Surgery_Patient": "Людина, яку оперують, сидить або лежить поруч із вами.",
     "UI_TotalBlindness_Surgery_Scalpel": "Скальпель.",

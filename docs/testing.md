@@ -207,7 +207,7 @@ machine ([development.md → Packaging](development.md#packaging)):
     "Listening to the reading" appears, and the listener's Carpentry multiplier grows with the reading.
     Walking away stops it. Both hear an audiobook played nearby and both get its XP.
 27. Player B (sighted) right-clicks next to blind player A: "Eye surgery on A" is greyed out and lists what is
-    missing. Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
+    missing, e.g. "First Aid at level 10 or higher." (the sandbox level). Give B First Aid 10 (debug), a scalpel, tweezers, a suture needle and alcohol wipes; go to a
     hospital room; A sits on the floor. The tooltip now reads "A long operation. Chance of success: 25%." (with the
     percent sign, not an error text). The option works: B operates for about a minute. Set the sandbox
     chance to 1 to see a success: A's world returns fully (no blur), the trait is gone.
