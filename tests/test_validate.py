@@ -86,6 +86,12 @@ class TranslationTest(unittest.TestCase):
     def test_a_non_text_english_value_does_not_crash_the_check(self):
         self.assertEqual(translation_problems({"a": "%1"}, {"a": 5}), [])
 
+    def test_files_the_game_does_not_format_keep_a_single_percent(self):
+        self.assertEqual(translation_problems({"a": "Juice 100%"}, name="ItemName.json"), [])
+        self.assertEqual(len(translation_problems({"a": "Juice 100%%"}, name="ItemName.json")), 1)
+        self.assertEqual(len(translation_problems({"a": "50% off"}, name="Recorded_Media.json")), 1)
+        self.assertEqual(len(translation_problems({"a": "50%% off"}, name="Recorded_Media.json")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

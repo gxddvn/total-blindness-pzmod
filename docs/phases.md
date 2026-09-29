@@ -503,3 +503,18 @@ around the player and also darkens the character. See design D4.
   `common/` and on lines without a trailing comma; the disassembler shows templates only for string
   concatenation; «Кількість сироваток у світі». Kept on purpose: «Дезинфікуючий засіб» in the surgery list, because
   the game's Ukrainian item has that exact name. 49 Python tests pass (23 for packaging).
+- **Self-review of V11–V13 (2026-09-29, the owner asked for another pass).** Fixed:
+  - `--install … --replace-link` refused the real development link, the documented way to test a hosted game
+    (the link points at the repository, which holds the build, and the "installing onto the build" check followed
+    the link). A symlink target is now only unlinked, so where it points no longer matters.
+  - Finder writes `.DS_Store` into every folder it shows, which made an installed copy count as changed; OS junk is
+    now left out of the marker's file list.
+  - A build that stopped half-way (for example on a symlinked folder) left a folder without a marker that the next
+    build refused; the marker is now written first and completed at the end, symlinked folders are checked before
+    anything is copied, and the zip is written aside and swapped in.
+  - The validator's percent rule now follows how the game reads each file ([game-api.md §2](game-api.md)): `%%` in
+    texts shown through `getText`, a single `%` in item names and `Mod.json`, none in recorded media.
+  - The surgery requirements said "First Aid at the highest level" although the level is a sandbox option; the line
+    now names it ("First Aid at level %1 or higher.").
+  - Smaller: `--replace-link` without `--install`, and `--relink` with `--install` or `--zip`, are refused; `--out`
+    must be `build/` or outside the repository; `workshop.txt` with a BOM reads correctly. 55 Python tests pass.

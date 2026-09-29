@@ -1,5 +1,7 @@
 """Tests for tools/package.py: the build is clean, the Workshop checks match the game's, and installing never
 deletes anything the script did not make."""
+import contextlib
+import io
 import os
 import struct
 import sys
@@ -55,6 +57,19 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(package.PackageError):
             package.build(foreign)
 
+    def test_an_interrupted_build_is_replaced_by_the_next(self):
+        item = self.dir / "TotalBlindness"
+        item.mkdir()
+        package.write_marker(item, complete=False)  # what a build leaves when it stops half-way
+        write(item / "Contents" / "half.lua", "x")
+        package.build(self.dir)
+        self.assertFalse((item / "Contents" / "half.lua").exists())
+
+    def test_building_inside_the_repository_is_refused_outside_build(self):
+        with self.assertRaises(package.PackageError):
+            package.build(package.ROOT / "docs" / "x")
+        self.assertFalse((package.ROOT / "docs" / "x").exists(), "nothing is created")
+
     def test_building_inside_contents_is_refused(self):
         with self.assertRaises(package.PackageError):
             package.build(package.ROOT / "Contents" / "x")
@@ -93,10 +108,16 @@ class BuildTests(unittest.TestCase):
         path = self.dir / "t.zip"
         package.zip_item(item, path)
         package.zip_item(item, path)  # its own: replaced
+        self.assertFalse(path.with_name(path.name + ".partial").exists(), "the zip is swapped in whole")
         write(path, "someone else's file")
         with self.assertRaises(package.PackageError):
             package.zip_item(item, path)
         self.assertEqual(path.read_text(encoding="utf-8"), "someone else's file")
+
+    def test_flags_that_do_not_go_together_are_refused(self):
+        for argv in (["--replace-link"], ["--relink", "x", "--zip"], ["--relink", "x", "--install", "y"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                package.main(argv)
 
 
 class WorkshopCheckTests(unittest.TestCase):
@@ -190,6 +211,23 @@ class InstallTests(unittest.TestCase):
         with self.assertRaises(package.PackageError):
             package.install(self.item, self.item / "Contents" / "copy")
         self.assertTrue((self.item / "Contents").is_dir(), "the build is untouched")
+
+    def test_the_development_link_is_replaced_although_it_points_at_the_build(self):
+        # The real setup: Workshop/TotalBlindness -> the repository, and the build lies inside the repository.
+        self.target.parent.mkdir(parents=True)
+        self.target.symlink_to(self.dir, target_is_directory=True)
+        package.install(self.item, self.target, replace_link=True)
+        self.assertFalse(self.target.is_symlink())
+        self.assertTrue((self.target / "Contents" / "mods" / "TotalBlindness" / "42" / "mod.info").is_file())
+        self.assertTrue((self.item / "Contents").is_dir(), "the build is untouched")
+
+    def test_finder_junk_does_not_make_a_copy_count_as_changed(self):
+        package.install(self.item, self.target)
+        write(self.target / ".DS_Store", "finder")
+        write(self.target / "Contents" / ".DS_Store", "finder")
+        package.install(self.item, self.target)
+        write(self.target / ".DS_Store", "finder")
+        self.assertTrue(package.relink(self.target))
 
     def test_a_symlink_is_replaced_only_on_request_and_its_target_survives(self):
         linked = self.dir / "repo-like"

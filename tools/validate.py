@@ -413,19 +413,31 @@ def placeholders(text):
     return {digit for digit in re.findall(r"%%|%([1-9])", text) if digit}
 
 
-def translation_problems(values, english=None):
-    """Problems in one translation file's {key: text}.
+# How the game shows each file's texts ([bytecode] Translator, MediaData). getText turns %1 into %1$s and formats
+# the text with Java's String.format, so there a literal % is written %% ("%1%% full", as vanilla does). Item
+# names and Mod.json are read as they are (getItemNameFromFullType, readModTranslation): there %% would show
+# doubled. Recorded media is both: formatted in the player's language, raw as its English copy (getTextMediaEN).
+RAW_FILES = {"ItemName.json", "Mod.json"}
+MIXED_FILES = {"Recorded_Media.json"}
 
-    The game turns %1 into %1$s and then formats every text with Java's String.format ([bytecode]
-    Translator.formatFixer, reportMissingArgumentsFromPastAbuse), so a literal % must be written %%, as vanilla
-    does ("%1%% full"). Given the English file of the same name, a key English lacks and placeholders that
-    differ from the English text are problems too.
+
+def translation_problems(values, english=None, name=""):
+    """Problems in one translation file's {key: text}; `name` is the file name (see RAW_FILES).
+
+    Given the English file of the same name, a key English lacks and placeholders that differ from the English
+    text are problems too.
     """
     problems = []
     for key, text in values.items():
         if not isinstance(text, str):
             continue
-        if "%" in re.sub(r"%%|%[1-9]", "", text):
+        if name in RAW_FILES:
+            if "%%" in text:
+                problems.append(f"'{key}': the game shows this file as written, so %% stays doubled; write %")
+        elif name in MIXED_FILES:
+            if "%" in text:
+                problems.append(f"'{key}': avoid %: the game shows this text both formatted and as written")
+        elif "%" in re.sub(r"%%|%[1-9]", "", text):
             problems.append(f"'{key}': write a literal % as %%")
         if english is not None:
             if key not in english:
@@ -453,7 +465,7 @@ def check_translations(version_dir):
         return
     english = {p.name: load_translation(p) or {} for p in sorted((translate / "EN").glob("*.json"))}
     for name, values in english.items():
-        for problem in translation_problems(values):
+        for problem in translation_problems(values, name=name):
             report("FAIL", f"{rel(translate / 'EN' / name)}: {problem}")
     for language in sorted(p for p in translate.iterdir() if p.is_dir() and p.name != "EN"):
         missing = 0
@@ -466,7 +478,7 @@ def check_translations(version_dir):
             if reference is None and path.name != "Mod.json":
                 report("FAIL", f"{rel(path)}: there is no Translate/EN/{path.name} to translate")
                 continue
-            for problem in translation_problems(values, reference):
+            for problem in translation_problems(values, reference, path.name):
                 report("FAIL", f"{rel(path)}: {problem}")
             missing += len(set(reference or {}) - set(values))
         for name in sorted(set(english) - {p.name for p in files}):

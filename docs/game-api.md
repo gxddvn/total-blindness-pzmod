@@ -208,7 +208,13 @@ The `Mod` translation type (`Mod.json`) localizes the `mod.info` fields `name` a
 into `%`. Lua's `getText` has a single varargs signature (`LuaManager$GlobalObject.getText(String, Object[])`), so a
 call without arguments formats the text too. A lone `%` breaks the formatting: the engine logs `ERROR: Formatting "…"` and retries after a regex
 repair that leaves `%.` broken. Vanilla writes a literal percent as `%%` (`"%1%% full (%2%% or more required)."`,
-`Translate/EN/IG_UI.json` `[install]`). `tools/validate.py` checks every language for this.
+`Translate/EN/IG_UI.json` `[install]`). Not every file goes through `getText`, though:
+- item names are read as written (`getItemNameFromFullType`, `getDisplayItemName`: a plain map lookup), and so is
+  `Mod.json` (`readModTranslation`): there `%%` would show doubled;
+- recorded media is both: `MediaData.getTranslated*` and `MediaLineData.getTranslatedText` use `getText`, while the
+  English copies (`getTitleEN`, `getTextMediaEN`) are plain lookups, so a `%` there is best avoided.
+
+`tools/validate.py` checks each language with the rule of each file.
 
 ## 3. Input and key bindings
 

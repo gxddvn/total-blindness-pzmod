@@ -84,7 +84,9 @@ The mod ships English (`Translate/EN/`) and Ukrainian (`Translate/UA/`). English
 language has the same files and keys, and the game shows English for any key a language lacks.
 - **A new or changed text** goes into `EN/` and `UA/` in the same commit. `validate.py` warns about keys a language
   does not translate, and fails on keys English does not have, on placeholders (`%1`) that differ from English,
-  and on a lone `%` (write `%%`: the game formats every text with Java's `String.format`).
+  and on a `%` written the wrong way for its file: `%%` in texts the game formats (UI, IG_UI, Sandbox, Tooltip), a
+  single `%` in item names and `Mod.json` (shown as written), none at all in `Recorded_Media.json`
+  ([game-api.md §2](game-api.md)).
 - **Generated files** (`ItemName.json`, `Recorded_Media.json`) come from `tools/gen_learning_items.py` for every
   language in its `LANGUAGES`, with book and skill names taken from the game's own translations. Edit the
   generator, never the output.
@@ -119,9 +121,11 @@ python3 tools/package.py --zip   # also build/TotalBlindness.zip, for another pl
   ```
 
   The script replaces or deletes only what it made itself and only while it is unchanged: every folder it makes
-  holds a `.totalblindness-package` marker listing its files and their hashes, and `--zip` rewrites only its own
-  zip. `--replace-link` removes the symlink itself, never the repository behind it. While the copy is installed,
-  code changes reach the game only after another `--install`.
+  holds a `.totalblindness-package` marker listing its files and their hashes (Finder's `.DS_Store` and similar
+  OS files do not count), and `--zip` rewrites only its own zip. A build that stopped half-way is replaced by the
+  next one. `--replace-link` removes the symlink itself, never the repository behind it. `--out` must be `build/`
+  or a folder outside the repository. While the copy is installed, code changes reach the game only after another
+  `--install`.
 - **Uploading to the Workshop** happens in the game (main menu → Workshop), from the item in
   `Zomboid/Workshop/TotalBlindness`. Install the build there first, as above, so the upload takes the clean copy.
   The first upload writes the new item's `id=` into that copy's `workshop.txt` (the uploader also saves the title,
