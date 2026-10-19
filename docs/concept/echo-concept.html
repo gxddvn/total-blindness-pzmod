@@ -1890,6 +1890,52 @@ function shot() {
       label(g, ox + 18, 28, title, sub, 0.82);
       g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(ox + 1, 1, cw - 2, ch + head - 2);
     });
+  } else if (layout === 'd11sneak') {
+    // Crouching: now a sneaking character is drawn upright; the game's own sneaking animations instead, in a row of
+    // close-ups of the kitchen at the game's scale (the camera follows the player, so they stand in the middle).
+    const cw = 300, ch = 360, k = 1.6, head = 62, cx = 960, cy = 560, wall = { px: 21.45, py: 19.5, pfx: -1, pfy: 0.15 };
+    const panels = [['sneak_now', {}, 'Зараз', 'крадешся, а фігура йде на повний зріст'],
+      ['sneak_idle', {}, 'Присів', 'стоїш на місці, присівши'], ['sneak_walk', {}, 'Крадешся', 'крок пригнувшись'],
+      ['sneak_low', wall, 'Біля стіни', 'низько, як гра біля укриття'], ['sneak_run', {}, 'Біжиш пригнувшись', 'швидкий крок присівши']];
+    canvas.width = cw * k * panels.length; canvas.height = ch * k + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([sprite, at, title, sub], i) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options(Object.assign({ style: 'g', scene: 'room', radius: 4, floor: 1, real: true,
+        selfSprite: sprite }, at)));
+      g.imageSmoothingEnabled = true;
+      g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, i * cw * k, head, cw * k, ch * k);
+      label(g, i * cw * k + 16, 28, (i === 0 ? '' : 'Як хочу · ') + title, sub, 0.78);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw * k + 1, 1, cw * k - 2, ch * k + head - 2);
+    });
+  } else if (layout === 'd11look') {
+    // Your own character: now everyone is the same default man; A: your body, skin, hair, beard, hat and bag with the
+    // clothes as tones on the body; B: also the clothes' own shapes. Two example characters, rows.
+    const cw = 300, ch = 360, k = 1.6, head = 62, rowHead = 40, cx = 960, cy = 560;
+    const rows = [['woman', 'Жінка: довге світле волосся, чорна шкіряна куртка, джинси'],
+      ['man', 'Чоловік: борода, синя кепка, сіре худі, джинси, армійський рюкзак']];
+    const cols = [['look_default', 'Зараз', 'у всіх той самий стандартний чоловік'],
+      ['look_%_A', 'Варіант A · тони', 'тіло, шкіра, зачіска, борода, шапка, сумка твої; одяг лише тоном'],
+      ['look_%_B', 'Варіант B · повний одяг', 'ще й форма одягу: куртка, худі, спідниця, пальто']];
+    canvas.width = cw * k * cols.length; canvas.height = rows.length * (ch * k + head + rowHead);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    rows.forEach(([who, about], r) => {
+      const oy = r * (ch * k + head + rowHead);
+      g.save(); g.font = '600 19px -apple-system, "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#c9d6e6';
+      g.fillText(about, 16, oy + 27); g.restore();
+      cols.forEach(([sprite, title, sub], c) => {
+        const off = offscreen();
+        renderFrame(off.getContext('2d'), options({ style: 'g', scene: 'room', radius: 4, floor: 1, real: true,
+          selfSprite: sprite.replace('%', who) }));
+        g.imageSmoothingEnabled = true;
+        g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, c * cw * k, oy + rowHead + head, cw * k, ch * k);
+        label(g, c * cw * k + 16, oy + rowHead + 28, title, sub, 0.74);
+        g.strokeStyle = '#1b2533'; g.lineWidth = 2;
+        g.strokeRect(c * cw * k + 1, oy + rowHead + 1, cw * k - 2, ch * k + head - 2);
+      });
+    });
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
     renderFrame(off.getContext('2d'), o);
@@ -1957,6 +2003,8 @@ if (SHOT) {
   const loads = [];
   if (Q.has('figs')) loads.push(loadSprites(Q.get('figs'), ['self_walk', 'self_walk_b', 'self_idle', 'self_walk_yard',
     'self_sit', 'room_z0', 'yard_z0', 'yard_z1', 'yard_z2']));
+  if (Q.has('figs2')) loads.push(loadSprites(Q.get('figs2'), ['sneak_now', 'sneak_idle', 'sneak_walk', 'sneak_low',
+    'sneak_run', 'look_default', 'look_woman_A', 'look_woman_B', 'look_man_A', 'look_man_B']));
   if (Q.has('dash')) loads.push(loadSprites(Q.get('dash'), ['dashboard', 'rj-vehicle_engineguage', 'rj-vehicle_fuelguage-full',
     'vehicle_spedometer', 'ignition', 'icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light',
     'icon_enginetrouble_light', 'icon_trunk_light']));
