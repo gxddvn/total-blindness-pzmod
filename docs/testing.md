@@ -104,13 +104,21 @@ afterwards before Claude has read `console.txt`.
 
 **B. Darkness and pulse**
 
-5. Everything is black except your character and the UI. Your character is **the game's own model in black and
-   white** with a white outline (design D10, the [concept](concept/concept-d10-1-figures.png)): in a checked shirt,
-   jeans and short hair whatever you really wear (the echo shows shapes, not clothes). Walk: it walks with the game's own
-   stride and its feet keep pace with the ground (they do not slide). Run: the running stride. Stop, or push against a
-   wall: it stands. Turn: it faces the other way (eight directions). Sit on a chair, get into a car, sit on the
-   ground: it sits. *Screenshot standing, one mid-stride, one sitting.* The bottom-left debug line shows
-   `Echolocation 0 (range 4.0)`.
+5. Everything is black except your character and the UI. Your character is **you, as the game shows you, in black
+   and white** with a white outline (design D11, the [concept](concept/concept-d11-2-own-look.png)): your body (a man's
+   or a woman's), skin, hair, beard, hat, bag and clothes with their shapes, in the tones of what you wear (no
+   patterns). For a moment after loading it may be the default man in a checked shirt; then it is you. Walk: it walks
+   with the game's own stride and its feet keep pace with the ground (they do not slide). Run: the running stride.
+   Stop, or push against a wall: it stands. Turn all the way round: it faces each of eight ways and never turns into a
+   stick figure (the V24 bug). Sit on a chair, get into a car, sit on the ground: it sits. *Screenshot standing, one
+   mid-stride, one sitting.* The bottom-left debug line shows `Echolocation 0 (range 4.0)`.
+5b. **Your look follows your clothes:** take off your jacket or shirt, put on a hat or a cap, a hoodie with the hood
+   up (the hair goes under it), a backpack (behind you when you face the camera, on your back when you face away), a
+   long coat, shorts. Each change shows within a second or two. *Screenshot two outfits.*
+5c. **Crouching** (the [concept](concept/concept-d11-1-crouch.png)): sneak (crouch) standing still: the figure crouches.
+   Sneak walking: it walks crouched, the feet keep pace. Crouch next to a wall or a counter: it goes low, as the game
+   does by cover, and moves low along it. Run while crouched: it runs crouched. *Screenshot crouched still, sneaking,
+   low by a wall.*
 5a. **You among the furniture** (the [concept](concept/concept-d10-2-sitting.png)): pulse in a kitchen, then sit at
    the table on its far side (north or west of it) or stand behind a counter: the table or counter in front of you
    covers your legs, the chair's back behind you does not cover you. Sit on a couch: its back, when it is between you

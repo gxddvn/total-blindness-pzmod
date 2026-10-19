@@ -62,6 +62,16 @@ With `-debug`, Lua errors also show an on-screen error counter.
 - **Your character is missing, or stands still while walking.** It is drawn by the mod (the game's model in black and
   white, design D10); look for `drawing the player's silhouette failed` (or `reading whether the player sits (ground)`
   / `(furniture) failed`, after which it no longer sits that way). Send the line.
+- **Your character is the default man in a checked shirt, not you** (design D11). For a moment after loading that is
+  expected (your look's textures load). If it stays, look for `reading the player's look failed` or `putting the
+  player's look together failed` (it is tried again every few seconds), `look layer texture not found` (a file missing
+  from `media/ui/TotalBlindness/Look/`) or `look layer ... is not in LookFrames`; one failing item is left out
+  (`reading a worn item's look failed`). Send the line.
+- **Something you wear does not show, or shows as something else.** Every item draws as the closest of about twenty
+  shapes; small things (glasses, jewellery, pads, gloves, scarves, masks) are left out on purpose, and patterns are
+  not shown, only tones. If a big item is missing or plainly wrong (a coat drawn as a cap), send its name and a
+  screenshot.
+- **Your character does not crouch.** Look for `reading the player's posture (sneaking)` or `(near a wall) failed`.
 - **People and zombies are line figures, not the game's models.** Look for `figure frames not found`
   (`media/ui/TotalBlindness_Figures.png` is missing from the mod) or `without fills` (the game refused the quad call).
   Line figures only when facing some ways (north, north-east, north-west, west) were the first V24 build's bug (the

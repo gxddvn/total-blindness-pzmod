@@ -96,12 +96,14 @@ switch styles), or render stills with headless Chrome:
 Query: `style` (now, a, b, c, d, e, f, g), `scene` (room, yard), `moment` (pulse, full, memory), `radius`, `zoom`,
 `speed`; `layout=pair&styles=f,g&rect=x,y,w,h` (side by side, 1:1 crops; window height + 62), `layout=sequence`
 (pulse, full, memory; 2340×660), `layout=crop&rect=…&k=1.5` (a zoomed detail). Design D9's and D10's screens:
-`layout=floor`, `flooryard`, `soundecho`, `heard`, `self`, `d10figures`, `d10sit`, `d10dash`.
+`layout=floor`, `flooryard`, `soundecho`, `heard`, `self`, `d10figures`, `d10sit`, `d10dash`, `d11sneak`, `d11look`.
 
 **The game's own characters in a concept** (design D10): `figs=/absolute/folder` loads figure sprites rendered from
 the installed game's models (`tools/render_figure.py OUT.png --anim Zombie/Zombie_Walk --phase 0.3 --facing=1,0 …`,
 see its `--help`); `real=1&selfSprite=self_walk` draws them instead of the echo's line figures, in their place among the
-solids. `dash=/absolute/folder` loads the car dashboard's images cut out of the game's `UI2.pack`.
+solids. `dash=/absolute/folder` loads the car dashboard's images cut out of the game's `UI2.pack`. `figs2=/absolute/folder`
+loads the crouching and own-look sprites of design D11 (`sneak_*`, `look_*`; `render_figure.render` takes
+`body_name="FemaleBody"`, any skinned `meshes`, `statics` carried by a bone, and flat `tones` by body region).
 
 ### Figure frames from the game's models
 
@@ -111,6 +113,20 @@ the body (`media/models_X/Skinned/MaleBody.x`), vanilla animations (`media/anims
 writes `media/ui/TotalBlindness_Figures.png` and `client/TotalBlindness/FigureFrames.lua` (a few minutes, pure Python).
 Run it again after a game update that changes characters. `tools/xmodel.py` reads the game's text `.x` files and
 `tools/render_figure.py` poses and draws one figure; both are pure Python, no image libraries.
+
+### The player's own look
+
+`tools/gen_looks.py` renders the layers the player's own figure is put together from (design D11), about three minutes
+on all cores: the body in fifteen parts (head, torso, hips, the limbs left and right), about twenty clothing classes,
+six hats and four bags per sex, fifteen hair shapes and nine beards, in ten poses (standing, walking, running, two ways
+of sitting, four of crouching), each layer in five facings (the other three are mirror images; one-sided bags in
+eight), plus each layer's halo at half size. It writes one texture per layer to `media/ui/TotalBlindness/Look/`
+(about 15 MB together), `LookFrames.lua` (where each frame is) and `LookData.lua` (which item draws as which class,
+which body parts it hides, its colours, the hair styles and their hat versions). Which mesh an item draws as is decided
+by words in its model's name (`GARMENT_WORDS`, `HAT_WORDS`), hair by its style's name (`HAIR_WORDS`).
+`--preview OUT.png --look man|woman --pose sneakwalk --frame 3 --direction 6` renders a look straight from the game's
+files; `--check OUT.png` with the same options puts it together from the generated textures the way the mod draws it
+(the two should match).
 
 ## CI on GitHub
 

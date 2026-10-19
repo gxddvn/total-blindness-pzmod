@@ -1,7 +1,7 @@
 version=1
 title=Total Blindness
 description=[h1]Total Blindness[/h1]
-description=A negative trait for Build 42 that takes your sight away completely. The world is black: you see only your own character, in black and white, and the interface. You find your way by sound.
+description=A negative trait for Build 42 that takes your sight away completely. The world is black: you see only your own character, as the game shows you (your hair, clothes, hat and bag) in black and white, and the interface. You find your way by sound.
 description=
 description=[h2]Echolocation[/h2]
 description=[list]
@@ -38,7 +38,7 @@ description=[b]Status:[/b] early version, first playtests in progress. Please re
 description=
 description=[hr][/hr]
 description=[h1]Українською[/h1]
-description=Негативна риса для Build 42, що повністю забирає зір. Світ чорний: видно лише власного персонажа (чорно-білого) й інтерфейс. Орієнтуватися доводиться на слух.
+description=Негативна риса для Build 42, що повністю забирає зір. Світ чорний: видно лише власного персонажа, такого, яким його показує гра (зачіска, одяг, шапка, сумка), чорно-білого, й інтерфейс. Орієнтуватися доводиться на слух.
 description=[list]
 description=[*]Клацайте язиком (K або праве колесо хрестовини на геймпаді): хвиля біжить підлогою, стіни її зупиняють, а те, чого вона сягає, на мить з'являється простими формами з білих горизонтальних ліній — стіни, рами дверей і вікон, меблі, дерева, машини, підлога тьмянішими лініями, зомбі — чорно-білими з червоним контуром. Зомбі чують клацання.
 description=[*]Ваші гучні звуки теж дають ехо: двері чи вікно, які ви відчинили, зачинили або розбили, стукіт молотка, постріл, удар посилають меншу хвилю звідти, де пролунали. Кроки й голос — ні.

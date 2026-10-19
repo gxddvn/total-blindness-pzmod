@@ -477,6 +477,31 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   (`m_BaseTextures` in `media/clothing/clothingItems/*.xml`: T-shirts, shirts, shoes) are laid over the skin texture.
   UI images live in texture packs: `media/texturepacks/*.pack` start with `PZPK`, a version (1) and a page count, then
   per page its name, entries (name, x, y, w, h, offset x, offset y, full w, full h) and a PNG of the page.
+- **What a character looks like** (design D11, read by `PlayerLook`):
+  - `player:getHumanVisual()`: `getSkinTextureIndex()` (0-based; the skins are `textures/Body/MaleBody01..05`,
+    `FemaleBody01..05`) `[install]` (`CharacterCreationMain.lua:1796`), `getHairModel()` and `getBeardModel()` give the
+    style's name (`ISCharacterScreen.lua:196`, `ISWearClothing.lua:124`) and `getHairColor()` an `ImmutableColor`
+    (`getRedFloat()`...) `[install]`; `getBeardColor()` `[bytecode]`.
+  - `player:getWornItems()`: `size()`, `get(i):getItem()`, `get(i):getLocation()` `[install]`. The item:
+    `getClothingItem()`, `getClothingItemName()`, `getVisual():getTint(clothingItem)` (`ISInventoryPage.lua:1576`),
+    `getVisual():getTextureChoice()` and `getBaseTexture()`, the index of the texture worn `[install]`. The string
+    forms taking the clothing item, and `getTint(clothingItem)`, pick (and keep) a random choice when none is set yet
+    `[bytecode]`; vanilla's inventory calls `getTint(clothingItem)` all the time, the mod reads only the indices.
+    `ClothingItem:hasModel()` `[install]`, `getModel(female)` and `isHat()` `[bytecode]`.
+  - Clothing items (`media/clothing/clothingItems/*.xml`): `m_MaleModel` / `m_FemaleModel` are skinned meshes
+    (`Bob_` and `Kate_` versions) or, with `m_Static`, a model carried by `m_AttachBone` in that bone's own space (hats
+    on `Bip01_Head`); `textureChoices` for meshes, `m_BaseTextures` for clothes laid over the skin; `m_HatCategory`
+    (`Group01`..`05`, `default`, `nohair`, `nohairnobeard`, hoods and balaclavas included; `nobeard` on 34 masks hides
+    the beard only); `m_Masks`, the body's
+    parts hidden under the item, numbered as `CharacterMask$Part` `[bytecode]`: 0 Head, 1 Torso, 2 Pelvis, 3 LeftArm,
+    4 LeftHand, 5 RightArm, 6 RightHand, 7 LeftLeg, 8 LeftFoot, 9 RightLeg, 10 RightFoot, 11 Dress, 12 Chest, 13 Waist,
+    14 Belt, 15 Crotch. A mesh is often thinner than the body it hides: drawn over the whole body, the legs show
+    through trousers.
+  - Hair styles (`media/hairStyles/hairStyles.xml`): per sex, a name, a model and, for each hat category, the style
+    worn under such a hat (`<alternate category="Group01" style="CrewCut" />`; `Hat`, `HatLong`... are short versions);
+    beards in `beardStyles.xml`. 1795 clothing items use 474 models; 555 have none (textures on the body).
+  - The player's animation set takes `Bob_` and `Kate_` animations (`AnimSets/player.xml`); the mod's frames use
+    `Bob_` ones for both.
 - **The car's dashboard** `[install]`: `ISVehicleDashboard` is created for every player (`ISPlayerDataObject.lua:124`)
   and shown when its driver gets in (`ISVehicleDashboard.onEnterVehicle`, `Events.OnEnterVehicle`), only for the driver
   (`vehicle:isDriver(character)`), at the bottom middle of the player's view; its panel is the dark-grey `dashboard`
@@ -486,6 +511,10 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   The other methods are `addToUIManager` (`:1365`), `removeFromUIManager` (`:1373`) and `backMost`
   (`:1381`). `[install]`
 - Player state: `getDir()`, `isPlayerMoving()`, `isRunning()`, `isSprinting()`, `isSneaking()`. `[install]`
+  `isNearWallCrouching()` `[bytecode]` (no vanilla Lua caller): the low crouch the animation set picks by
+  `nearWallCrouching` (`AnimSets/player/movement/sneakWalkLow.xml`, `idle/sneakIdleLow.xml`). Sneaking strides,
+  measured from the feet: `Bob_WalkSneak` about 0.8 of a walk's, `Bob_WalkLowSneak` 0.67, `Bob_RunSneak` 0.8 of a
+  run's.
 - Events: `OnPlayerDeath(player)`, and `OnClothingUpdated(player)` (`client/Hotbar/ISHotbar.lua:836`).
   `isShiftKeyDown()` and `Keyboard.KEY_*` (LWJGL codes) are also available. `[install]`
 

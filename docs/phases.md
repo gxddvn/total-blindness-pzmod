@@ -60,6 +60,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V22 | Look G (design D8), chosen from a concept: black solids carrying level rows with thin outlines, the front stopped by walls, memory and sounds in the same look | IN PROGRESS |
 | V23 | Design D9 from concepts: the floor a pulse went over, pulses from the player's own sounds, characters that stay while heard, the player as a walking white silhouette | IN PROGRESS |
 | V24 | Design D10 from concepts: people and zombies as the game's own models in black and white, the player among the furniture, the car's dashboard | IN PROGRESS |
+| V25 | Design D11 from concepts: the player's own look (body, skin, hair, beard, hat, bag, clothes by class) and crouching | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -794,3 +795,47 @@ around the player and also darkens the character. See design D4.
   frame and fell back to the line figure. `FigureSprites.wrap` now wraps directions and frame numbers; a vertical
   edge of a solid took its crease from the wrong face for the same reason (`EchoPainter`). `tools/validate.py` rejects
   a `%` whose left side may go negative, which the tests' Lua 5.1 cannot show. Lua tests: 176.
+
+**V25 your own look and crouching (2026-10-19, design D11), awaiting the final test:**
+- The owner asked for crouching to show and for their own character instead of the default one (zombies may stay
+  default). Concepts first (`concept-d11-1-crouch.png`, `-2-own-look.png`, rendered from the game's files with
+  `render_figure.py`, which now also draws a woman's body, any clothes and bags, hats carried by the head bone and flat
+  tones by body region); the owner took all four crouching poses and variant B (clothes with their shapes).
+- **Layers.** `tools/gen_looks.py` (new) renders, from the installed game, every layer the look is put together from:
+  the body in fifteen parts (head, torso, hips, the limbs left and right), sixteen clothing classes and six hats per
+  sex (each the game's own mesh: trousers, shorts, a coverall, a sweater, a hoodie, a hood up, a jacket, a padded
+  jacket, a long coat, a vest, an apron, a poncho, four bags; caps, a reversed cap, brimmed hats, helmets, full helmets,
+  beanies), fifteen hair shapes and nine beards, in ten poses (standing, walking, running, sitting, on the ground,
+  crouched still, sneaking, low by a wall still and moving, running crouched) and five facings (three more as mirror
+  images, half a stride on; one-sided bags in all eight), lit without colour, each layer only where the body does not
+  hide it and drawn against the body without the parts the game hides under it (`m_Masks`: a mesh is often thinner
+  than the body, which showed through), with its halo at half size. 70 textures in `media/ui/TotalBlindness/Look/`
+  (15 MB; a dressed player loads about 35 MB of them), `LookFrames.lua` and `LookData.lua` (1049 clothing items by
+  name, the models for others, hair styles with the style worn under each hat category, beards, skins). Items map to
+  classes by words in their model's name; small things (glasses, jewellery, pads, gloves, masks) are left out.
+  `--check` puts a look together from the generated files the way the mod does and matched the direct render in every
+  pose tried, mirrored facings included.
+- **Drawing.** `PlayerLook` (new) reads the body, skin, hair, beard and worn items from the game (again on
+  `OnClothingUpdated` and every 2 s; an item that fails to read is left out) and composes the layers back to front with
+  tones (a texture's mean colour times the item's tint, lifted so dark clothes read on black); textures on the body
+  (T-shirts, dresses, shoes) tone the regions they cover, a later one over an earlier; a hat's category picks the hair
+  under it, a hood or a balaclava hides it. `LookSprites` (new) loads each layer on first use and draws every halo
+  white, every layer a pixel aside in black, then every layer in its tone, so the whole figure has one outline.
+- **Crouching.** `PlayerAvatar` reads `isSneaking` and `isNearWallCrouching` (no vanilla Lua caller, guarded) and picks
+  the pose and stride (`Config.silhouette`: sneaking 0.96 tiles a cycle, low 0.81, running crouched 1.37, measured
+  from the game's animations); until the look's textures load it draws the default person (upright when crouched).
+- An independent review confirmed the frame order, the mirroring and the guards. Fixed after it:
+  - **Masks.** 34 masks (gas masks, bandana and hockey masks, shemaghs) have the hat category `nobeard`: it hid
+    nothing, so a beard showed through a gas mask, and it took a cap's place, so long hair showed in full over the
+    cap. It now hides the beard only.
+  - **Style names** compare without case, as the game's own screens compare them.
+  - **Failures** were for the session and for every player: now a failed read gives that player the default figure
+    for five seconds, then it is tried again; putting the look together is guarded too.
+  - **Bags** went behind the body unless its back was to the camera: now the generator decides, per bag and facing,
+    whether it hangs in front of the body (its mesh nearer the camera along the ground than the body's), so a
+    shoulder bag on the camera's side shows in front.
+  - A layer whose texture size cannot be read is no longer taken as loaded.
+- Lua tests: 196 (new: frames for every pose and facing, mirrored facings, the three drawing passes, flipped frames,
+  waiting for textures, the look's composition, hats, masks and hair, bags by facing, tints, unknown items, style
+  names, re-reading on a change, failures and retries, crouching gaits). Python: the generator's masks, classes, hair
+  and packing.

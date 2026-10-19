@@ -68,6 +68,30 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D11: You as everyone sees you, crouching too (owner, 2026-10-19)
+
+After playing D10 the owner found three things: «під деякими углами все одно бачимо стару графіку» (also zombies «іноді
+скаче до старого варіку»), «він не вміє присідати, тобто чисто механічно він це робить, але не видно», and «а ми не
+можемо не дефолт якогось перса показувати, а саме такого який в грі бачуть всі, зомбі то ладно можна дефолт». The
+first was a bug (the game's `%` keeps a negative sign; fixed in V24). Concept screens came first
+([concept/concept-d11-1-crouch.png](concept/concept-d11-1-crouch.png), `-2-own-look.png`); the owner took all four
+crouching poses and variant B:
+- **Crouching shows**, from the game's own animations: crouched still (`Bob_IdleSneak`), sneaking (`Bob_WalkSneak`),
+  low by a wall as the game crouches by cover (`Bob_IdleLowSneak`, `Bob_WalkLowSneak`) and running crouched
+  (`Bob_RunSneak`), each with its own stride so the feet do not slide.
+- **You look like yourself (variant B):** your body (a man's or a woman's), skin, hair style and colour, beard, hat,
+  bag and clothes with their shapes, in black and white with the people's white outline. Every worn item draws as the
+  closest of the game's own meshes (about twenty classes: trousers, shorts, a jacket, a long coat, a padded jacket, a
+  hoodie, a hood up, a sweater, a vest, an apron, a poncho, a coverall, four kinds of bag, six of hat), in the tone of
+  its own texture and tint; clothes that are textures on the body (T-shirts, shirts, dresses, shoes) tone the body
+  regions they cover; under a hat the hair is the style the game puts under that hat, a hood or a full helmet hides
+  it, a mask hides the beard. Patterns (a check, a print) do not show, only tones. It changes as you change clothes.
+- **Rejected:** variant A, the clothes only as tones on the body (no coat, skirt or hood shape); the live model through
+  the screen shader (D10: it would lie under the echo's solids), and the UI model, which Lua cannot make black and
+  white.
+- **Zombies and other people** keep the default figures (D10).
+- Refines D9 and D10's own figure.
+
 ### D10: People and zombies as the game's own models in black and white; you among the furniture (owner, 2026-10-19)
 
 After playing D9 the owner found the line figures crude: «дуже шакально виглядає головний герой та зомбі, ти можеш

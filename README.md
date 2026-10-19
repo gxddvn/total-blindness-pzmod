@@ -8,15 +8,16 @@ own picture, while the real world goes on. The click is a real noise, so zombies
 
 > **Status: prototype.** All of spec v2 and the spec v3 picture in its look G are built and statically checked (unit
 > tests, the game's own files and bytecode, code reviews). Look G was chosen from a concept and seen in the game once;
-> the floor, the echoes of your own sounds, characters you keep hearing (design D9) and people and zombies as the
-> game's own models in black and white (design D10) are built from concepts and not yet seen in the game.
+> the floor, the echoes of your own sounds, characters you keep hearing (design D9), people and zombies as the
+> game's own models in black and white (design D10) and your own look with crouching (design D11) are built from
+> concepts and not yet seen in the game.
 > See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays
 
 - Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
-  character, the game's own model in black and white walking with you, and the UI are visible. Maps and the minimap
-  are unavailable.
+  character and the UI are visible: you as the game shows you (your body, hair, beard, hat, bag and clothes) in black
+  and white, walking, running, sneaking and crouching with you. Maps and the minimap are unavailable.
 - Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
   wheel, to click your tongue. A ring spreads from you along the floor, stopped by walls, and what it passes appears
   for a few seconds as simple black solids covered in level white lines, with thin outlines: walls, doorways,
