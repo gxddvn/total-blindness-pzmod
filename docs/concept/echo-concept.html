@@ -1,0 +1,1703 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Concept</title>
+<style>
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; background: #000; color: #c9d3e0;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+body { overflow: hidden; }
+#stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#c { background: #000; max-width: 100vw; max-height: 100vh; }
+body.shot #stage { position: static; display: block; }
+body.shot #c { max-width: none; max-height: none; display: block; }
+#ui { position: fixed; left: 50%; transform: translateX(-50%); bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px;
+  align-items: center; justify-content: center; background: rgba(8, 12, 18, .88); border: 1px solid #243042;
+  border-radius: 10px; padding: 8px 10px; width: max-content; max-width: calc(100vw - 32px); }
+body.shot #ui { display: none; }
+#ui button { background: #141c27; color: #dbe6f3; border: 1px solid #2c3a4e; border-radius: 6px; padding: 5px 10px;
+  cursor: pointer; font: inherit; }
+#ui button.on { background: #24405f; border-color: #5d8bc0; }
+#ui button.go { background: #1d3a2b; border-color: #3f8a62; }
+#ui .sep { width: 1px; height: 22px; background: #2c3a4e; margin: 0 2px; }
+#ui label { display: inline-flex; gap: 6px; align-items: center; }
+#ui input[type=range] { width: 110px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1920" height="1200"></canvas></div>
+<div id="ui"></div>
+<script>
+'use strict';
+// Concept renderer for Total Blindness echolocation looks. Everything is drawn the way the mod can draw it in the game:
+// the game's isometric projection (IsoUtils.XToScreen/YToScreen, tileScale 2, zoom 1 = 128x64 px tiles, 192 px per
+// floor level), on the owner's 1920x1200 screen, with straight lines of a given width (renderlinef), filled
+// quadrilaterals (renderPoly) and alpha, over a black world. "now" ports EchoPainter.lua as it is committed.
+
+const Q = new URLSearchParams(location.search);
+const SHOT = Q.has('shot');
+if (SHOT) document.body.classList.add('shot');
+const FW = 1920, FH = 1200;
+
+// ------------------------------------------------------------------------------------------------ helpers
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const mix = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const TAU = Math.PI * 2;
+function css(c, a = 1) {
+  const r = Math.round(clamp(c[0], 0, 1) * 255), g = Math.round(clamp(c[1], 0, 1) * 255),
+    b = Math.round(clamp(c[2], 0, 1) * 255);
+  return a >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${clamp(a, 0, 1).toFixed(3)})`;
+}
+function hash(a, b, c) {
+  let h = Math.imul((a * 1013) | 0, 374761393) ^ Math.imul((b * 1031) | 0, 668265263) ^ Math.imul((c * 1049) | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const smoothstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+function segDist(x1, y1, x2, y2, px, py) {
+  const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
+  const t = l ? clamp(((px - x1) * dx + (py - y1) * dy) / l, 0, 1) : 0;
+  return Math.hypot(x1 + dx * t - px, y1 + dy * t - py);
+}
+
+// ------------------------------------------------------------------------------------------------ projection
+let ctx, proj, ZOOM = 1, ORIGIN = [0, 0];
+function makeProj(px, py, pz, zoom, sx, sy) {
+  return { wx: px, wy: py, wz: pz, ox: sx, oy: sy, ax: 64 / zoom, ay: 32 / zoom, bx: -64 / zoom, by: 32 / zoom,
+    cx: 0, cy: -192 / zoom };
+}
+function P(x, y, z) {
+  const p = proj, dx = x - p.wx, dy = y - p.wy, dz = z - p.wz;
+  return [p.ox + dx * p.ax + dy * p.bx + dz * p.cx, p.oy + dx * p.ay + dy * p.by + dz * p.cy];
+}
+const levelPx = () => 192 / ZOOM;
+
+// ------------------------------------------------------------------------------------------------ drawing
+function line(a, b, w, col, alpha, cap) {
+  if (alpha <= 0.004 || w <= 0) return;
+  ctx.lineCap = cap || 'butt';
+  ctx.lineWidth = w;
+  ctx.strokeStyle = css(col, alpha);
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+}
+function poly(pts, col, alpha = 1) {
+  if (alpha <= 0.004) return;
+  ctx.fillStyle = css(col, alpha);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.fill();
+}
+function solid(pts, fill) {
+  ctx.fillStyle = fill; ctx.strokeStyle = fill; ctx.lineWidth = 0.9; ctx.lineJoin = 'miter';
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function polyline(pts, w, col, alpha, cap) {
+  for (let i = 0; i + 1 < pts.length; i++) line(pts[i], pts[i + 1], w, col, alpha, cap);
+}
+function disc(c, r, col, alpha = 1) {
+  if (alpha <= 0.004) return;
+  ctx.fillStyle = css(col, alpha);
+  ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(0.5, r), 0, TAU); ctx.fill();
+}
+function dashed(a, b, dash, gap, w, col, alpha) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+  for (let s = 0; s < len; s += dash + gap) {
+    const e = Math.min(len, s + dash);
+    line([a[0] + dx * s / len, a[1] + dy * s / len], [a[0] + dx * e / len, a[1] + dy * e / len], w, col, alpha);
+  }
+}
+function dot(p, size, col, alpha) {
+  if (alpha <= 0.01) return;
+  ctx.fillStyle = css(col, alpha);
+  ctx.fillRect(p[0] - size / 2, p[1] - size / 2, size, size);
+}
+
+// ------------------------------------------------------------------------------------------------ scenes
+// Tiles: integers are tile corners, square (x, y) spans [x, x+1] x [y, y+1]; +x east (right-down on screen), +y south
+// (left-down). Walls, windows and doors lie on tile edges. Facing is where a seat or front looks.
+const SCENES = {
+  room: {
+    name: 'кухня-вітальня',
+    player: { x: 23.5, y: 22.5, z: 0, fx: 1, fy: 0.35 },
+    bounds: [12, 14, 32, 30],
+    walls: [
+      [20, 19, 23, 19], [24, 19, 27, 19],
+      [20, 19, 20, 23], [20, 24, 20, 26],
+      [27, 19, 27, 20], [27, 21, 27, 25],
+      [20, 25, 24, 25], [25, 25, 27, 25],
+      [16, 21, 20, 21], [16, 21, 16, 26], [16, 26, 20, 26],
+    ],
+    windows: [[23, 19, 24, 19], [24, 25, 25, 25]],
+    doors: [{ e: [20, 23, 20, 24], open: true }, { e: [27, 20, 27, 21], open: false }],
+    fences: [],
+    objects: [
+      { x: 22, y: 19, kind: 'tall', facing: 'S', sub: 'fridge' },
+      { x: 23, y: 19, kind: 'counter', facing: 'S', sub: 'sink' },
+      { x: 24, y: 19, kind: 'appliance', facing: 'S', sub: 'stove' },
+      { x: 25, y: 19, kind: 'counter', facing: 'S' },
+      { x: 26, y: 19, kind: 'counter', facing: 'S' },
+      { x: 24, y: 21, kind: 'table', span: 'W' }, { x: 25, y: 21, kind: 'table', span: 'E' },
+      { x: 24, y: 20, kind: 'seat', facing: 'S' }, { x: 25, y: 20, kind: 'seat', facing: 'S' },
+      { x: 24, y: 22, kind: 'seat', facing: 'N' }, { x: 25, y: 22, kind: 'seat', facing: 'N' },
+      { x: 26, y: 21, kind: 'seat', facing: 'W' },
+      { x: 21, y: 24, kind: 'couch', facing: 'N', end: 'W' }, { x: 22, y: 24, kind: 'couch', facing: 'N', end: 'E' },
+      { x: 20, y: 24, kind: 'shelf', facing: 'E' },
+      { x: 25, y: 24, kind: 'couch', facing: 'N', end: 'both', sub: 'armchair' },
+    ],
+    stairs: [{ x: 20, y: 20, dir: 'N', piece: 2 }, { x: 20, y: 21, dir: 'N', piece: 1 }, { x: 20, y: 22, dir: 'N', piece: 0 }],
+    trees: [],
+    vehicles: [],
+    figures: [
+      { x: 25.75, y: 23.5, type: 'zombie', pose: 'walk', fx: -0.9, fy: -0.4 },
+      { x: 18.4, y: 23.6, type: 'zombie', pose: 'walk', fx: 1, fy: -0.1 },
+    ],
+  },
+  yard: {
+    name: 'двір',
+    player: { x: 50.5, y: 50.5, z: 0, fx: -0.35, fy: -1 },
+    bounds: [36, 36, 66, 64],
+    walls: [[42, 46, 44, 46], [45, 46, 46, 46], [47, 46, 48, 46], [49, 46, 50, 46], [50, 40, 50, 43], [50, 44, 50, 46]],
+    windows: [[44, 46, 45, 46], [48, 46, 49, 46], [50, 43, 50, 44]],
+    doors: [{ e: [46, 46, 47, 46], open: false }],
+    fences: [[43, 54, 58, 54], [58, 44, 58, 54]],
+    objects: [{ x: 48, y: 46, kind: 'crate' }, { x: 45, y: 46, kind: 'crate' }],
+    stairs: [],
+    trees: [{ x: 54, y: 43, r: 1.05 }, { x: 56, y: 48, r: 0.85 }, { x: 43, y: 50, r: 1.15 }, { x: 47, y: 56, r: 0.9 }],
+    vehicles: [{ corners: [[52.15, 46.7], [54.05, 46.7], [54.05, 51.2], [52.15, 51.2]] }],
+    figures: [
+      { x: 46.6, y: 49.3, type: 'zombie', pose: 'walk', fx: 1, fy: 0.25 },
+      { x: 55.6, y: 52.4, type: 'zombie', pose: 'stand', fx: -1, fy: -0.3 },
+      { x: 49.7, y: 55.7, type: 'zombie', pose: 'crawl', fx: 0.15, fy: -1 },
+    ],
+  },
+};
+
+// ------------------------------------------------------------------------------------------------ detection
+// Like GeometryScanner: a flood fill from the player's square within the radius that stops at walls, windows and
+// closed doors (low fences let sound over). What borders or stands on a reached square is detected.
+function unitEdges(e) {
+  const out = [];
+  if (e[1] === e[3]) {
+    for (let x = Math.min(e[0], e[2]); x < Math.max(e[0], e[2]); x++) out.push({ h: true, x, y: e[1] });
+  } else {
+    for (let y = Math.min(e[1], e[3]); y < Math.max(e[1], e[3]); y++) out.push({ h: false, x: e[0], y });
+  }
+  return out;
+}
+const ekey = (u) => (u.h ? 'h' : 'v') + u.x + ',' + u.y;
+
+function detect(sc, radius) {
+  const ox = sc.player.x, oy = sc.player.y;
+  const blocked = new Set();
+  for (const w of sc.walls) for (const u of unitEdges(w)) blocked.add(ekey(u));
+  for (const w of sc.windows) for (const u of unitEdges(w)) blocked.add(ekey(u));
+  for (const d of sc.doors) if (!d.open) for (const u of unitEdges(d.e)) blocked.add(ekey(u));
+  const reached = new Set();
+  const [bx0, by0, bx1, by1] = sc.bounds;
+  const sx = Math.floor(ox), sy = Math.floor(oy);
+  reached.add(sx + ',' + sy);
+  const queue = [[sx, sy]];
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    const next = [[x + 1, y, 'v' + (x + 1) + ',' + y], [x - 1, y, 'v' + x + ',' + y],
+      [x, y + 1, 'h' + x + ',' + (y + 1)], [x, y - 1, 'h' + x + ',' + y]];
+    for (const [nx, ny, k] of next) {
+      const key = nx + ',' + ny;
+      if (reached.has(key) || blocked.has(k) || nx < bx0 || ny < by0 || nx >= bx1 || ny >= by1) continue;
+      if (Math.hypot(nx + 0.5 - ox, ny + 0.5 - oy) > radius) continue;
+      reached.add(key);
+      queue.push([nx, ny]);
+    }
+  }
+  const isR = (x, y) => reached.has(x + ',' + y);
+  const edgeSeen = (u) => u.h ? (isR(u.x, u.y) || isR(u.x, u.y - 1)) : (isR(u.x, u.y) || isR(u.x - 1, u.y));
+  return { reached, isR, edgeSeen, ox, oy, radius };
+}
+
+const facesCamera = (vertical, lineAt, ox, oy) => vertical ? lineAt > ox : lineAt > oy;
+
+function mergeRuns(units) {
+  const groups = new Map(), runs = [];
+  for (const u of units) {
+    const k = u.h ? 'h' + u.y : 'v' + u.x;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(u);
+  }
+  for (const us of groups.values()) {
+    us.sort((a, b) => (a.h ? a.x - b.x : a.y - b.y));
+    let run = null;
+    for (const u of us) {
+      const s = u.h ? u.x : u.y;
+      if (run && run.end === s) { run.end = s + 1; run.units.push(u); }
+      else { run = { h: u.h, line: u.h ? u.y : u.x, start: s, end: s + 1, units: [u] }; runs.push(run); }
+    }
+  }
+  return runs;
+}
+
+// The shapes a pulse (or memory) holds, nearest first, like EchoShapes.build. famAt gives memory's familiarity.
+function buildShapes(sc, det, famAt) {
+  const { ox, oy } = det, z = sc.player.z || 0, out = [];
+  const fam = (d) => famAt ? famAt(d) : 1;
+  const runShapes = (edges, kind) => {
+    const units = [];
+    for (const e of edges) for (const u of unitEdges(e)) if (det.edgeSeen(u)) units.push(u);
+    for (const r of mergeRuns(units)) {
+      const x1 = r.h ? r.start : r.line, y1 = r.h ? r.line : r.start;
+      const x2 = r.h ? r.end : r.line, y2 = r.h ? r.line : r.end;
+      const dist = segDist(x1, y1, x2, y2, ox, oy);
+      for (const u of r.units) {
+        const ux2 = u.h ? u.x + 1 : u.x, uy2 = u.h ? u.y : u.y + 1;
+        const d = segDist(u.x, u.y, ux2, uy2, ox, oy);
+        u.shape = { dist: d, fam: fam(d) };
+      }
+      out.push({ kind, x1, y1, x2, y2, z, h: r.h, cut: kind === 'wall' && facesCamera(!r.h, r.line, ox, oy), dist,
+        fam: fam(dist), units: r.units });
+    }
+  };
+  runShapes(sc.walls, 'wall');
+  runShapes(sc.fences, 'fence');
+  const edgeShape = (kind, u, extra) => {
+    const x2 = u.h ? u.x + 1 : u.x, y2 = u.h ? u.y : u.y + 1;
+    const dist = segDist(u.x, u.y, x2, y2, ox, oy);
+    return Object.assign({ kind, x1: u.x, y1: u.y, x2, y2, z, h: u.h, cut: facesCamera(!u.h, u.h ? u.y : u.x, ox, oy),
+      dist, fam: fam(dist) }, extra);
+  };
+  for (const w of sc.windows) for (const u of unitEdges(w)) if (det.edgeSeen(u)) out.push(edgeShape('window', u));
+  for (const d of sc.doors) for (const u of unitEdges(d.e)) if (det.edgeSeen(u)) out.push(edgeShape('door', u, { open: d.open }));
+  const sq = (o) => Math.hypot(o.x + 0.5 - ox, o.y + 0.5 - oy);
+  for (const o of sc.objects) if (det.isR(o.x, o.y)) {
+    const d = sq(o);
+    out.push(Object.assign({}, o, { kind: 'box', category: o.kind, z, dist: d, fam: fam(d) }));
+  }
+  for (const o of sc.stairs) if (det.isR(o.x, o.y)) { const d = sq(o); out.push(Object.assign({}, o, { kind: 'stairs', z, dist: d, fam: fam(d) })); }
+  for (const o of sc.trees) if (det.isR(o.x, o.y)) { const d = sq(o); out.push(Object.assign({}, o, { kind: 'tree', z, dist: d, fam: fam(d) })); }
+  for (const v of sc.vehicles) {
+    const cx = v.corners.reduce((s, p) => s + p[0], 0) / 4, cy = v.corners.reduce((s, p) => s + p[1], 0) / 4;
+    if (!det.isR(Math.floor(cx), Math.floor(cy))) continue;
+    let d = Infinity;
+    for (let i = 0; i < 4; i++) { const a = v.corners[i], b = v.corners[(i + 1) % 4]; d = Math.min(d, segDist(a[0], a[1], b[0], b[1], ox, oy)); }
+    out.push({ kind: 'vehicle', corners: v.corners, z, cx, cy, dist: d, fam: fam(d) });
+  }
+  if (!famAt) {
+    for (const f of sc.figures) if (det.isR(Math.floor(f.x), Math.floor(f.y))) {
+      out.push(Object.assign({}, f, { kind: 'figure', z, dist: Math.hypot(f.x - ox, f.y - oy), fam: 1 }));
+    }
+  }
+  out.sort((a, b) => a.dist - b.dist);
+  return out;
+}
+
+// Pulse.timeline: the front grows at waveSpeed tiles/s, the picture holds, then fades; rings dissipate before it stops.
+function timeline(radius, tMs, speed, holdMs, fadeMs, ringFadeFrom) {
+  const growMs = radius / speed * 1000;
+  const progress = Math.min(1, tMs / growMs);
+  let vis = 1;
+  if (tMs > growMs + holdMs) vis = Math.max(0, 1 - (tMs - growMs - holdMs) / fadeMs);
+  return { front: radius * progress, vis, ring: 1 - smoothstep(Math.min(ringFadeFrom, 1), 1, progress), growMs };
+}
+const strengthFor = (d, r) => Math.max(0.2, Math.min(1, 1.15 - d / Math.max(r, 1)));
+const detailFor = (d, r) => { const s = d / Math.max(r, 1); return s <= 0.45 ? 5 : s <= 0.75 ? 3 : 1; };
+function insideCircle(x1, y1, x2, y2, cx, cy, r) {
+  const dx = x2 - x1, dy = y2 - y1, fx = x1 - cx, fy = y1 - cy;
+  const A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - r * r;
+  const disc0 = B * B - 4 * A * C;
+  if (A === 0 || disc0 < 0) return null;
+  const s = Math.sqrt(disc0), a = Math.max(0, (-B - s) / (2 * A)), b = Math.min(1, (-B + s) / (2 * A));
+  return a < b ? [a, b] : null;
+}
+
+// ================================================================================================ "now": EchoPainter.lua
+const LG = { WALL_TOP: 1, CUT_TOP: 0.3, DOOR_TOP: 0.85, LEAF_WIDTH: 0.85, SWING_ALONG: 0.26, SWING_ACROSS: 0.97,
+  SILL: 0.35, LINTEL: 0.85, FENCE_TOP: 0.55, FENCE_STEP: 0.5, RAIL_HIGH: 0.45, RAIL_LOW: 0.2, LEG_INSET: 0.08,
+  TRUNK: 0.05, TRUNK_TOP: 1, CANOPY: 1.4, STEPS: 2, STAIR_INSET: 0.05, BODY_TOP: 0.45, CABIN_TOP: 0.8,
+  CABIN_FROM: 0.3, CABIN_TO: 0.75, CABIN_SIDE: 0.12, OUTLINE: 2, THIN: 1, STRIPE: 0.5, POST: 0.8, BOTTOM: 0.7,
+  TOP_STRIPE: 0.45, LEAF: 0.9, RIB: 0.6 };
+const KIND_SHAPES = { table: { height: 0.42, inset: 0.08, legs: true, topStripes: 2 },
+  seat: { height: 0.25, inset: 0.22, legs: true, back: 0.62 }, couch: { height: 0.28, inset: 0.08, back: 0.55 },
+  bed: { height: 0.3, inset: 0.04 }, counter: { height: 0.5, inset: 0.04 }, tall: { height: 0.95, inset: 0.1 },
+  shelf: { height: 0.95, inset: 0.1, shelves: 3 }, appliance: { height: 0.5, inset: 0.08, topStripes: 2 },
+  fixture: { height: 0.35, inset: 0.2 }, crate: { height: 0.4, inset: 0.15 } };
+const CANOPY_RINGS = [[0.8, 12, 1], [0.55, 8, 0.6], [0.3, 6, 0.45]];
+let LC = [1, 1, 1], LA = 1, LW = 1;
+const lpen = (a, w) => { LA = a; LW = w; };
+const lseg = (x1, y1, z1, x2, y2, z2) => line(P(x1, y1, z1), P(x2, y2, z2), LW, LC, LA);
+function lcircle(cx, cy, z, r, n) {
+  for (let i = 1; i <= n; i++) {
+    const a0 = (i - 1) / n * TAU, a1 = i / n * TAU;
+    lseg(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, z, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, z);
+  }
+}
+function lplane(ax, ay, bx, by, z, z0, z1, a, stripes, sp, ep) {
+  lpen(a, LG.OUTLINE); lseg(ax, ay, z + z0, bx, by, z + z0); lseg(ax, ay, z + z1, bx, by, z + z1);
+  lpen(a, LG.THIN);
+  if (sp) lseg(ax, ay, z + z0, ax, ay, z + z1);
+  if (ep) lseg(bx, by, z + z0, bx, by, z + z1);
+  if (stripes > 0) {
+    lpen(a * LG.STRIPE, LG.THIN);
+    for (let k = 1; k <= stripes; k++) { const h = z + z0 + (z1 - z0) * k / (stripes + 1); lseg(ax, ay, h, bx, by, h); }
+  }
+}
+function lwall(s, a, detail, parts) {
+  parts = parts || [0, 1];
+  const top = s.cut ? LG.CUT_TOP : LG.WALL_TOP, stripes = s.cut ? 0 : detail, dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const t0 = parts[i], t1 = parts[i + 1];
+    lplane(s.x1 + dx * t0, s.y1 + dy * t0, s.x1 + dx * t1, s.y1 + dy * t1, s.z, 0, top, a, stripes, t0 <= 0, t1 >= 1);
+  }
+}
+function lfence(s, a, detail, parts) {
+  parts = parts || [0, 1];
+  const dx = s.x2 - s.x1, dy = s.y2 - s.y1, z = s.z;
+  const posts = Math.max(1, Math.floor(Math.hypot(dx, dy) / LG.FENCE_STEP + 0.5));
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const t0 = parts[i], t1 = parts[i + 1];
+    const ax = s.x1 + dx * t0, ay = s.y1 + dy * t0, bx = s.x1 + dx * t1, by = s.y1 + dy * t1;
+    lpen(a * LG.POST, LG.THIN); lseg(ax, ay, z + LG.RAIL_HIGH, bx, by, z + LG.RAIL_HIGH);
+    if (detail >= 3) lseg(ax, ay, z + LG.RAIL_LOW, bx, by, z + LG.RAIL_LOW);
+    lpen(a, LG.OUTLINE);
+    for (let k = Math.ceil(t0 * posts - 1e-6); k <= Math.floor(t1 * posts + 1e-6); k++) {
+      const x = s.x1 + dx * k / posts, y = s.y1 + dy * k / posts;
+      lseg(x, y, z, x, y, z + LG.FENCE_TOP);
+    }
+  }
+}
+function ldoor(s, a, detail) {
+  const { x1, y1, x2, y2, z } = s, top = s.cut ? LG.CUT_TOP : LG.DOOR_TOP;
+  if (!s.cut) lplane(x1, y1, x2, y2, z, LG.DOOR_TOP, LG.WALL_TOP, a, 0, true, true);
+  lpen(a, LG.OUTLINE); lseg(x1, y1, z, x1, y1, z + top); lseg(x2, y2, z, x2, y2, z + top);
+  if (detail <= 0) return;
+  const ux = x2 - x1, uy = y2 - y1;
+  if (s.open) {
+    const ex = x1 + (ux * LG.SWING_ALONG + uy * LG.SWING_ACROSS) * LG.LEAF_WIDTH;
+    const ey = y1 + (uy * LG.SWING_ALONG + ux * LG.SWING_ACROSS) * LG.LEAF_WIDTH;
+    lplane(x1, y1, ex, ey, z, 0, top, a * LG.LEAF, detail >= 3 ? 2 : 0, false, true);
+  } else {
+    lpen(a * LG.LEAF, LG.THIN);
+    const planks = detail >= 3 ? 3 : 1;
+    for (let k = 1; k <= planks; k++) { const t = k / (planks + 1); lseg(x1 + ux * t, y1 + uy * t, z, x1 + ux * t, y1 + uy * t, z + top); }
+  }
+}
+function lwindow(s, a, detail) {
+  const { x1, y1, x2, y2, z } = s;
+  if (s.cut) {
+    lpen(a, LG.OUTLINE); lseg(x1, y1, z, x2, y2, z);
+    lpen(a, LG.THIN); lseg(x1, y1, z, x1, y1, z + LG.CUT_TOP); lseg(x2, y2, z, x2, y2, z + LG.CUT_TOP);
+    dashed(P(x1, y1, z + LG.CUT_TOP), P(x2, y2, z + LG.CUT_TOP), 4, 4, LW, LC, LA);
+    return;
+  }
+  lplane(x1, y1, x2, y2, z, 0, LG.SILL, a, detail >= 3 ? 1 : 0, true, true);
+  lplane(x1, y1, x2, y2, z, LG.LINTEL, LG.WALL_TOP, a, 0, true, true);
+  lpen(a, LG.THIN);
+  lseg(x1, y1, z + LG.SILL, x1, y1, z + LG.LINTEL); lseg(x2, y2, z + LG.SILL, x2, y2, z + LG.LINTEL);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, mid = z + (LG.SILL + LG.LINTEL) / 2;
+  lseg(mx, my, z + LG.SILL, mx, my, z + LG.LINTEL); lseg(x1, y1, mid, x2, y2, mid);
+}
+function lback(s, x0, y0, x1, y1, seat, top, a) {
+  let q;
+  if (s.facing === 'S') q = [x0, y0, x1, y0];
+  else if (s.facing === 'N') q = [x0, y1, x1, y1];
+  else if (s.facing === 'E') q = [x0, y0, x0, y1];
+  else if (s.facing === 'W') q = [x1, y0, x1, y1];
+  else return;
+  lpen(a, LG.THIN);
+  lseg(q[0], q[1], seat, q[0], q[1], top); lseg(q[2], q[3], seat, q[2], q[3], top); lseg(q[0], q[1], top, q[2], q[3], top);
+}
+function lbox(s, a, detail) {
+  const shape = KIND_SHAPES[s.category] || { height: 0.5, inset: 0.1 }, inset = shape.inset ?? 0.1;
+  const x0 = s.x + inset, y0 = s.y + inset, x1 = s.x + 1 - inset, y1 = s.y + 1 - inset, z = s.z, h = z + shape.height;
+  lpen(a, LG.OUTLINE);
+  lseg(x0, y0, h, x1, y0, h); lseg(x1, y0, h, x1, y1, h); lseg(x1, y1, h, x0, y1, h); lseg(x0, y1, h, x0, y0, h);
+  lpen(a * LG.POST, LG.THIN);
+  if (shape.legs) {
+    const l = LG.LEG_INSET;
+    lseg(x0 + l, y0 + l, z, x0 + l, y0 + l, h); lseg(x1 - l, y0 + l, z, x1 - l, y0 + l, h);
+    lseg(x1 - l, y1 - l, z, x1 - l, y1 - l, h); lseg(x0 + l, y1 - l, z, x0 + l, y1 - l, h);
+  } else {
+    lseg(x0, y0, z, x0, y0, h); lseg(x1, y0, z, x1, y0, h); lseg(x1, y1, z, x1, y1, h); lseg(x0, y1, z, x0, y1, h);
+    lpen(a * LG.BOTTOM, LG.THIN);
+    lseg(x0, y0, z, x1, y0, z); lseg(x1, y0, z, x1, y1, z); lseg(x1, y1, z, x0, y1, z); lseg(x0, y1, z, x0, y0, z);
+  }
+  if (shape.back) lback(s, x0, y0, x1, y1, h, z + shape.back, a);
+  if (detail < 3) return;
+  if (shape.topStripes) {
+    lpen(a * LG.TOP_STRIPE, LG.THIN);
+    for (let k = 1; k <= shape.topStripes; k++) { const y = y0 + (y1 - y0) * k / (shape.topStripes + 1); lseg(x0, y, h, x1, y, h); }
+  }
+  if (shape.shelves) {
+    lpen(a * LG.RIB, LG.THIN);
+    for (let k = 1; k <= shape.shelves; k++) {
+      const sh = z + shape.height * k / (shape.shelves + 1);
+      lseg(x0, y1, sh, x1, y1, sh); lseg(x1, y0, sh, x1, y1, sh);
+    }
+  }
+}
+function ltree(s, a, detail) {
+  const cx = s.x + 0.5, cy = s.y + 0.5, z = s.z;
+  lpen(a, LG.OUTLINE);
+  lseg(cx - LG.TRUNK, cy + LG.TRUNK, z, cx - LG.TRUNK, cy + LG.TRUNK, z + LG.TRUNK_TOP);
+  lseg(cx + LG.TRUNK, cy - LG.TRUNK, z, cx + LG.TRUNK, cy - LG.TRUNK, z + LG.TRUNK_TOP);
+  const rings = detail >= 5 ? 3 : (detail >= 3 ? 2 : 1);
+  for (let i = 0; i < rings; i++) { const r = CANOPY_RINGS[i]; lpen(a * r[2], LG.THIN); lcircle(cx, cy, z + LG.CANOPY, r[0], r[1]); }
+}
+function lstairs(s, a, detail) {
+  const west = s.dir === 'W', piece = s.piece || 0, rise = 1 / (3 * LG.STEPS), I = LG.STAIR_INSET;
+  for (let k = 0; k < LG.STEPS; k++) {
+    const u0 = k / LG.STEPS, u1 = (k + 1) / LG.STEPS, h = s.z + (piece * LG.STEPS + k + 1) * rise;
+    let A, B, C, D;
+    if (west) { A = [s.x + 1 - u0, s.y + I]; B = [s.x + 1 - u0, s.y + 1 - I]; C = [s.x + 1 - u1, s.y + I]; D = [s.x + 1 - u1, s.y + 1 - I]; }
+    else { A = [s.x + I, s.y + 1 - u0]; B = [s.x + 1 - I, s.y + 1 - u0]; C = [s.x + I, s.y + 1 - u1]; D = [s.x + 1 - I, s.y + 1 - u1]; }
+    lpen(a, LG.OUTLINE); lseg(A[0], A[1], h, B[0], B[1], h);
+    lpen(a * LG.POST, LG.THIN); lseg(A[0], A[1], h - rise, A[0], A[1], h); lseg(B[0], B[1], h - rise, B[0], B[1], h);
+    lpen(a * LG.RIB, LG.THIN); lseg(A[0], A[1], h, C[0], C[1], h);
+    if (detail >= 3) lseg(B[0], B[1], h, D[0], D[1], h);
+  }
+}
+function footprintPoint(c, t, u) {
+  return [lerp(lerp(c[0][0], c[1][0], u), lerp(c[3][0], c[2][0], u), t), lerp(lerp(c[0][1], c[1][1], u), lerp(c[3][1], c[2][1], u), t)];
+}
+function lvehicle(s, a, detail) {
+  const c = s.corners, z = s.z, top = z + LG.BODY_TOP;
+  lpen(a, LG.OUTLINE);
+  for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4]; lseg(p[0], p[1], top, q[0], q[1], top); }
+  lpen(a * LG.POST, LG.THIN);
+  for (let i = 0; i < 4; i++) lseg(c[i][0], c[i][1], z, c[i][0], c[i][1], top);
+  lpen(a * LG.BOTTOM, LG.THIN);
+  for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4]; lseg(p[0], p[1], z, q[0], q[1], z); }
+  const roof = z + LG.CABIN_TOP;
+  const A = footprintPoint(c, LG.CABIN_FROM, LG.CABIN_SIDE), B = footprintPoint(c, LG.CABIN_FROM, 1 - LG.CABIN_SIDE);
+  const C = footprintPoint(c, LG.CABIN_TO, 1 - LG.CABIN_SIDE), D = footprintPoint(c, LG.CABIN_TO, LG.CABIN_SIDE);
+  lpen(a, LG.OUTLINE);
+  lseg(A[0], A[1], roof, B[0], B[1], roof); lseg(B[0], B[1], roof, C[0], C[1], roof);
+  lseg(C[0], C[1], roof, D[0], D[1], roof); lseg(D[0], D[1], roof, A[0], A[1], roof);
+  lpen(a * LG.POST, LG.THIN);
+  for (const q of [A, B, C, D]) lseg(q[0], q[1], top, q[0], q[1], roof);
+  if (detail >= 3) {
+    lpen(a * LG.STRIPE, LG.THIN);
+    const mid = z + LG.BODY_TOP / 2;
+    lseg(c[0][0], c[0][1], mid, c[3][0], c[3][1], mid); lseg(c[1][0], c[1][1], mid, c[2][0], c[2][1], mid);
+  }
+}
+// Skeleton poses (EchoPainter): head { u, v, radius }, neck, hip, limbs as polylines; u forward on screen, v up, levels.
+const sk = (head, neck, hip, limbs) => ({ head, neck, hip, limbs });
+const STRAIGHT = [[-0.05, 0.31, -0.07, 0], [0.05, 0.31, 0.07, 0]];
+const STRIDE = [[-0.03, 0.31, -0.1, 0.14, -0.07, 0], [0.03, 0.31, 0.1, 0]];
+const SITTING = sk([0.02, 0.57], [0.02, 0.47], [0, 0.2], [[-0.07, 0.43, 0.13, 0.24], [0.07, 0.43, 0.17, 0.23],
+  [-0.03, 0.2, 0.18, 0.21, 0.19, 0], [0.03, 0.2, 0.22, 0.2, 0.23, 0]]);
+const PERSON_POSES = {
+  stand: sk([0.01, 0.70], [0.01, 0.60], [0, 0.31], [[-0.09, 0.56, -0.11, 0.33], [0.09, 0.56, 0.11, 0.33], STRAIGHT[0], STRAIGHT[1]]),
+  walk: sk([0.03, 0.70], [0.02, 0.60], [0, 0.31], [[-0.08, 0.56, -0.15, 0.37], [0.08, 0.56, 0.14, 0.36], STRIDE[0], STRIDE[1]]),
+  sit: SITTING };
+const ZOMBIE_POSES = {
+  stand: sk([0.04, 0.69], [0.03, 0.59], [0, 0.31], [[-0.07, 0.55, 0.23, 0.52], [0.09, 0.55, 0.27, 0.5], STRAIGHT[0], STRAIGHT[1]]),
+  walk: sk([0.04, 0.69], [0.03, 0.59], [0, 0.31], [[-0.07, 0.55, 0.23, 0.52], [0.09, 0.55, 0.27, 0.5], STRIDE[0], STRIDE[1]]),
+  attack: sk([0.1, 0.66], [0.07, 0.57], [0, 0.31], [[-0.03, 0.53, 0.3, 0.6], [0.11, 0.53, 0.34, 0.55],
+    [-0.03, 0.31, -0.13, 0], [0.03, 0.31, 0.1, 0.16, 0.13, 0]]),
+  crawl: sk([0.34, 0.12, 0.065], [0.26, 0.1], [-0.1, 0.07], [[0.24, 0.12, 0.38, 0], [0.24, 0.08, 0.3, 0],
+    [-0.1, 0.07, -0.42, 0.02], [-0.1, 0.07, -0.38, 0.06]]),
+  sit: SITTING };
+const RIBS = [[0.2, 0.07], [0.36, 0.065], [0.52, 0.055]];
+const posesOf = (s) => s.type === 'zombie' ? ZOMBIE_POSES : PERSON_POSES;
+function screenFacing(s) { const side = (s.fx || 0) * proj.ax + (s.fy || 0) * proj.bx; return side < 0 ? -1 : 1; }
+function lhumanoid(s, a, detail) {
+  const foot = P(s.x, s.y, s.z), unit = levelPx(), f = screenFacing(s);
+  const pose = posesOf(s)[s.pose] || posesOf(s).stand;
+  const limb = (u1, v1, u2, v2) => line([foot[0] + u1 * unit * f, foot[1] - v1 * unit], [foot[0] + u2 * unit * f, foot[1] - v2 * unit], LW, LC, LA);
+  const [nu, nv] = pose.neck, [hu, hv] = pose.hip;
+  let su = hu - nu, sv = hv - nv;
+  const len = Math.hypot(su, sv); su /= len; sv /= len;
+  const pu = -sv, pv = su;
+  lpen(a, LG.OUTLINE); limb(nu, nv, hu, hv);
+  lpen(a, LG.THIN);
+  const hcx = foot[0] + pose.head[0] * unit * f, hcy = foot[1] - pose.head[1] * unit, r = (pose.head[2] || 0.075) * unit;
+  const segs = detail >= 3 ? 10 : 6;
+  for (let i = 1; i <= segs; i++) {
+    const a0 = (i - 1) / segs * TAU, a1 = i / segs * TAU;
+    line([hcx + Math.cos(a0) * r, hcy + Math.sin(a0) * r * 1.08], [hcx + Math.cos(a1) * r, hcy + Math.sin(a1) * r * 1.08], LW, LC, LA);
+  }
+  const cu = nu + su * 0.04, cv = nv + sv * 0.04;
+  limb(cu - pu * 0.095, cv - pv * 0.095, cu + pu * 0.095, cv + pv * 0.095);
+  limb(hu - pu * 0.065, hv - pv * 0.065, hu + pu * 0.065, hv + pv * 0.065);
+  for (const l of pose.limbs) for (let i = 0; i + 3 < l.length; i += 2) limb(l[i], l[i + 1], l[i + 2], l[i + 3]);
+  if (detail >= 3) {
+    lpen(a * LG.RIB, LG.THIN);
+    for (const [t0, w] of RIBS) { const t = t0 * len, ru = nu + su * t, rv = nv + sv * t; limb(ru - pu * w, rv - pv * w, ru + pu * w, rv + pv * w); }
+  }
+}
+function ldraw(s, a, detail, parts) {
+  switch (s.kind) {
+    case 'wall': return lwall(s, a, detail, parts);
+    case 'fence': return lfence(s, a, detail, parts);
+    case 'door': return ldoor(s, a, detail);
+    case 'window': return lwindow(s, a, detail);
+    case 'box': return lbox(s, a, detail);
+    case 'tree': return ltree(s, a, detail);
+    case 'stairs': return lstairs(s, a, detail);
+    case 'vehicle': return lvehicle(s, a, detail);
+    case 'figure': return lhumanoid(s, a, detail);
+  }
+}
+function lfront(cx, cy, z, radius, a) {
+  const n = 72;
+  lpen(a, LG.THIN);
+  for (let i = 0; i < n; i += 2) {
+    const a0 = i / n * TAU, a1 = (i + 1) / n * TAU;
+    lseg(cx + Math.cos(a0) * radius, cy + Math.sin(a0) * radius, z, cx + Math.cos(a1) * radius, cy + Math.sin(a1) * radius, z);
+  }
+}
+function drawNowLive(o, shapes, tl) {
+  const ox = o.sc.player.x, oy = o.sc.player.y, z = o.sc.player.z || 0;
+  LC = [0.93, 0.95, 0.97];
+  for (const s of shapes) {
+    if (s.dist > tl.front) continue;
+    const a = tl.vis * strengthFor(s.dist, o.radius), d = detailFor(s.dist, o.radius);
+    if (s.kind === 'wall' || s.kind === 'fence') {
+      const parts = insideCircle(s.x1, s.y1, s.x2, s.y2, ox, oy, tl.front);
+      if (parts) ldraw(s, a, d, parts);
+    } else ldraw(s, a, d);
+  }
+  const rs = tl.ring * tl.vis;
+  if (rs > 0 && tl.front > 0) {
+    LC = [0.47, 0.9, 0.86];
+    lfront(ox, oy, z, tl.front, rs);
+    if (tl.front > 0.5) lfront(ox, oy, z, tl.front - 0.5, rs * 0.35);
+  }
+}
+function drawNowMemory(o, shapes) {
+  LC = [0.55, 0.66, 0.9];
+  for (const s of shapes) if (s.fam >= 0.18) ldraw(s, 0.34 * s.fam, 0);
+}
+
+// ================================================================================================ new looks
+// Solids: prisms (a convex floor polygon raised from z0 to z1, optionally to a smaller top) drawn back to front in the
+// game's isometric order, so nearer solids hide what is behind them. Each face the camera sees (it looks from the
+// south-east) is a filled quad; edges and marks are lines on top.
+function prism(pts, z0, z1, s, extra) {
+  let cx = 0, cy = 0;
+  for (const p of pts) { cx += p[0]; cy += p[1]; }
+  cx /= pts.length; cy /= pts.length;
+  return Object.assign({ t: 'prism', pts, z0, z1, s, cx, cy, depth: cx + cy + 0.3 * z0 }, extra || {});
+}
+const boxP = (x0, y0, x1, y1, z0, z1, s, extra) => prism([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1, s, extra);
+const ROT = { S: (u, v) => [u, v], N: (u, v) => [1 - u, 1 - v], E: (u, v) => [v, 1 - u], W: (u, v) => [1 - v, u] };
+const ROTN = { S: (a, b) => [a, b], N: (a, b) => [-a, -b], E: (a, b) => [b, -a], W: (a, b) => [-b, a] };
+const WT = 0.07; // wall thickness, tiles
+
+function wallUnitRect(h, x, y) {
+  return h ? [x, y - WT / 2, x + 1, y + WT / 2] : [x - WT / 2, y, x + WT / 2, y + 1];
+}
+
+function buildPrims(shapes, mode) {
+  const out = [];
+  const [ox, oy] = ORIGIN;
+  const ptShape = (x, y, base) => {
+    const d = Math.hypot(x - ox, y - oy);
+    return { dist: d, fam: base.fam };
+  };
+  for (const s of shapes) {
+    if (s.kind === 'wall') {
+      const top = s.cut ? 0.3 : 1.0, us = s.units;
+      us.forEach((u, i) => {
+        const [x0, y0, x1, y1] = wallUnitRect(u.h, u.x, u.y);
+        const skipFace = [], skipV = [];
+        const prev = i > 0, next = i < us.length - 1;
+        if (u.h) { if (prev) { skipFace.push(3); skipV.push(0, 3); } if (next) { skipFace.push(1); skipV.push(1, 2); } }
+        else { if (prev) { skipFace.push(0); skipV.push(0, 1); } if (next) { skipFace.push(2); skipV.push(2, 3); } }
+        const p = boxP(x0, y0, x1, y1, s.z, s.z + top, u.shape, { skipFace, skipV, wall: true, cut: s.cut });
+        if (!s.cut) p.stripes = { h: u.h, at: u.h ? y1 : x1, from: u.h ? x0 : y0, to: u.h ? x1 : y1, z0: s.z, z1: s.z + top };
+        out.push(p);
+      });
+    } else if (s.kind === 'window') {
+      const [x0, y0, x1, y1] = wallUnitRect(s.h, s.x1, s.y1);
+      if (s.cut) { out.push(boxP(x0, y0, x1, y1, s.z, s.z + 0.3, s, { wall: true, cut: true, dashTop: true })); continue; }
+      out.push(boxP(x0, y0, x1, y1, s.z, s.z + 0.35, s, { wall: true }));
+      out.push(boxP(x0, y0, x1, y1, s.z + 0.85, s.z + 1.0, s, { wall: true }));
+      const pw = 0.05;
+      if (s.h) { out.push(boxP(x0, y0, x0 + pw, y1, s.z + 0.35, s.z + 0.85, s)); out.push(boxP(x1 - pw, y0, x1, y1, s.z + 0.35, s.z + 0.85, s)); }
+      else { out.push(boxP(x0, y0, x1, y0 + pw, s.z + 0.35, s.z + 0.85, s)); out.push(boxP(x0, y1 - pw, x1, y1, s.z + 0.35, s.z + 0.85, s)); }
+      out.push({ t: 'glass', s, h: s.h, a: s.h ? [s.x1 + pw, s.y1] : [s.x1, s.y1 + pw], b: s.h ? [s.x2 - pw, s.y2] : [s.x2, s.y2 - pw],
+        z0: s.z + 0.35, z1: s.z + 0.85, depth: (s.x1 + s.x2) / 2 + (s.y1 + s.y2) / 2 + 0.02 });
+    } else if (s.kind === 'door') {
+      const [x0, y0, x1, y1] = wallUnitRect(s.h, s.x1, s.y1), top = s.cut ? 0.3 : 0.85, pw = 0.07, lt = 0.045;
+      if (!s.cut) out.push(boxP(x0, y0, x1, y1, s.z + 0.85, s.z + 1.0, s, { wall: true }));
+      if (s.h) { out.push(boxP(x0, y0 - 0.01, x0 + pw, y1 + 0.01, s.z, s.z + top, s)); out.push(boxP(x1 - pw, y0 - 0.01, x1, y1 + 0.01, s.z, s.z + top, s)); }
+      else { out.push(boxP(x0 - 0.01, y0, x1 + 0.01, y0 + pw, s.z, s.z + top, s)); out.push(boxP(x0 - 0.01, y1 - pw, x1 + 0.01, y1, s.z, s.z + top, s)); }
+      if (mode === 'memory') continue; // memory keeps the doorway, not the leaf
+      if (s.open) {
+        const ux = s.x2 - s.x1, uy = s.y2 - s.y1, hx = s.x1 + ux * pw, hy = s.y1 + uy * pw;
+        const ex = hx + (ux * 0.26 + uy * 0.97) * 0.82, ey = hy + (uy * 0.26 + ux * 0.97) * 0.82;
+        const dx = ex - hx, dy = ey - hy, l = Math.hypot(dx, dy), nx = -dy / l * lt / 2, ny = dx / l * lt / 2;
+        const leaf = prism([[hx + nx, hy + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [hx - nx, hy - ny]], s.z, s.z + top, s, { leaf: true });
+        if (!s.cut) {
+          leaf.decals = [];
+          for (const sgn of [1, -1]) {
+            const n = [sgn * nx / (lt / 2), sgn * ny / (lt / 2)], L = (t, z) => [hx + dx * t + sgn * nx, hy + dy * t + sgn * ny, s.z + z];
+            for (const [za, zb] of [[0.08, 0.38], [0.46, 0.77]]) {
+              const r = [L(0.2, za), L(0.8, za), L(0.8, zb), L(0.2, zb)];
+              for (let i = 0; i < 4; i++) leaf.decals.push({ a: r[i], b: r[(i + 1) % 4], n, w: 1, am: 0.45, min: 3 });
+            }
+            leaf.decals.push({ a: L(0.86, 0.4), b: L(0.86, 0.45), n, w: 2, am: 0.9, min: 1 });
+          }
+        }
+        out.push(leaf);
+      } else {
+        const leaf = s.h ? boxP(x0 + pw, s.y1 - lt / 2, x1 - pw, s.y1 + lt / 2, s.z, s.z + top, s, { leaf: true })
+          : boxP(s.x1 - lt / 2, y0 + pw, s.x1 + lt / 2, y1 - pw, s.z, s.z + top, s, { leaf: true });
+        if (!s.cut) {
+          const n = s.h ? [0, 1] : [1, 0], at = s.h ? s.y1 + lt / 2 : s.x1 + lt / 2;
+          const W = (t, z) => s.h ? [s.x1 + t, at, s.z + z] : [at, s.y1 + t, s.z + z];
+          leaf.decals = [];
+          for (const [za, zb] of [[0.08, 0.38], [0.46, 0.77]]) {
+            const r = [W(0.2, za), W(0.8, za), W(0.8, zb), W(0.2, zb)];
+            for (let i = 0; i < 4; i++) leaf.decals.push({ a: r[i], b: r[(i + 1) % 4], n, w: 1, am: 0.45, min: 3 });
+          }
+          leaf.decals.push({ a: W(0.86, 0.4), b: W(0.86, 0.45), n, w: 2, am: 0.9, min: 1 });
+        }
+        out.push(leaf);
+      }
+    } else if (s.kind === 'fence') {
+      const dx = s.x2 - s.x1, dy = s.y2 - s.y1, n = Math.max(1, Math.round(Math.hypot(dx, dy) / 0.5)), pw = 0.06;
+      for (let k = 0; k <= n; k++) {
+        const x = s.x1 + dx * k / n, y = s.y1 + dy * k / n;
+        out.push(boxP(x - pw / 2, y - pw / 2, x + pw / 2, y + pw / 2, s.z, s.z + 0.55, ptShape(x, y, s)));
+      }
+      for (let k = 0; k < n; k++) {
+        const xa = s.x1 + dx * k / n, ya = s.y1 + dy * k / n, xb = s.x1 + dx * (k + 1) / n, yb = s.y1 + dy * (k + 1) / n;
+        const sh = ptShape((xa + xb) / 2, (ya + yb) / 2, s), t = 0.018;
+        for (const [zl, zh] of [[0.4, 0.46], [0.15, 0.21]]) {
+          out.push(s.h ? boxP(xa + pw / 2, ya - t, xb - pw / 2, ya + t, s.z + zl, s.z + zh, sh)
+            : boxP(xa - t, ya + pw / 2, xa + t, yb - pw / 2, s.z + zl, s.z + zh, sh));
+        }
+      }
+    } else if (s.kind === 'box') {
+      furniture(s, out, mode);
+    } else if (s.kind === 'stairs') {
+      for (let k = 0; k < 2; k++) {
+        const i = (s.piece || 0) * 2 + k, h = (i + 1) / 6, a = 1 - (k + 1) * 0.5, b = 1 - k * 0.5;
+        out.push(s.dir === 'W' ? boxP(s.x + a, s.y + 0.05, s.x + b, s.y + 0.95, s.z, s.z + h, s, { step: true })
+          : boxP(s.x + 0.05, s.y + a, s.x + 0.95, s.y + b, s.z, s.z + h, s, { step: true }));
+      }
+    } else if (s.kind === 'tree') {
+      out.push({ t: 'tree', s, depth: s.x + s.y + 1 });
+    } else if (s.kind === 'vehicle') {
+      const c = s.corners;
+      out.push(prism(c.map((p) => [p[0], p[1]]), s.z + 0.1, s.z + 0.42, s, { body: true }));
+      const base = [footprintPoint(c, 0.27, 0.05), footprintPoint(c, 0.27, 0.95), footprintPoint(c, 0.78, 0.95), footprintPoint(c, 0.78, 0.05)];
+      const top = [footprintPoint(c, 0.37, 0.14), footprintPoint(c, 0.37, 0.86), footprintPoint(c, 0.7, 0.86), footprintPoint(c, 0.7, 0.14)];
+      out.push(prism(base, s.z + 0.42, s.z + 0.8, s, { top, glass: true }));
+    } else if (s.kind === 'figure') {
+      out.push({ t: 'figure', s, depth: s.x + s.y });
+    }
+  }
+  out.sort((a, b) => a.depth - b.depth);
+  return out;
+}
+
+// Furniture by kind (ObjectKinds categories), built in a local square where the front faces +v (south when facing S).
+function furniture(s, out, mode) {
+  const f = s.facing || 'S', R = ROT[f], RN = ROTN[f];
+  const F = (u0, v0, u1, v1, z0, z1, extra) => {
+    const a = R(u0, v0), b = R(u1, v1);
+    const p = boxP(s.x + Math.min(a[0], b[0]), s.y + Math.min(a[1], b[1]), s.x + Math.max(a[0], b[0]), s.y + Math.max(a[1], b[1]),
+      s.z + z0, s.z + z1, s, extra);
+    out.push(p);
+    return p;
+  };
+  const W = (u, v, z) => { const p = R(u, v); return [s.x + p[0], s.y + p[1], s.z + z]; };
+  const FRONT = RN(0, 1), SIDE = RN(1, 0);
+  const deco = (p, list) => { p.decals = (p.decals || []).concat(list); };
+  const rect = (pts, n, am, min, w) => pts.map((q, i) => ({ a: q, b: pts[(i + 1) % pts.length], n, w: w || 1, am, min }));
+  switch (s.category) {
+    case 'table': {
+      const uA = s.span === 'E' ? 0 : 0.04, uB = s.span === 'W' ? 1 : 0.96;
+      const legs = [];
+      if (s.span !== 'E') legs.push([0.09, 0.1], [0.09, 0.84]);
+      if (s.span !== 'W') legs.push([0.85, 0.1], [0.85, 0.84]);
+      for (const [u, v] of legs) F(u, v, u + 0.06, v + 0.06, 0, 0.38);
+      const top = F(uA, 0.06, uB, 0.94, 0.38, 0.43);
+      deco(top, [{ a: W(uA + 0.04, 0.36, 0.43), b: W(uB - 0.04, 0.36, 0.43), n: null, w: 1, am: 0.28, min: 3 },
+        { a: W(uA + 0.04, 0.64, 0.43), b: W(uB - 0.04, 0.64, 0.43), n: null, w: 1, am: 0.28, min: 3 }]);
+      break;
+    }
+    case 'seat': {
+      for (const [u, v] of [[0.22, 0.24], [0.72, 0.24], [0.22, 0.72], [0.72, 0.72]]) F(u, v, u + 0.055, v + 0.055, 0, 0.22);
+      F(0.2, 0.22, 0.8, 0.8, 0.22, 0.27);
+      F(0.2, 0.2, 0.8, 0.27, 0.27, 0.64);
+      break;
+    }
+    case 'couch': {
+      const west = s.end === 'W' || s.end === 'both', east = s.end === 'E' || s.end === 'both';
+      const armU0 = f === 'N' ? east : west, armU1 = f === 'N' ? west : east;
+      F(0.06, 0.06, 0.94, 0.3, 0, 0.55);
+      const seat = F(0.06, 0.3, 0.94, 0.94, 0, 0.25);
+      deco(seat, [{ a: W(0.5, 0.32, 0.25), b: W(0.5, 0.92, 0.25), n: null, w: 1, am: 0.3, min: 3 }]);
+      if (armU0) F(0.06, 0.3, 0.17, 0.94, 0.25, 0.4);
+      if (armU1) F(0.83, 0.3, 0.94, 0.94, 0.25, 0.4);
+      break;
+    }
+    case 'bed': {
+      F(0.04, 0.04, 0.96, 0.1, 0, 0.58);
+      const m = F(0.04, 0.1, 0.96, 0.96, 0, 0.3);
+      F(0.2, 0.14, 0.8, 0.34, 0.3, 0.37);
+      deco(m, [{ a: W(0.04, 0.4, 0.3), b: W(0.96, 0.4, 0.3), n: null, w: 1, am: 0.3, min: 3 }]);
+      break;
+    }
+    case 'counter': {
+      const body = F(0.04, 0.1, 0.96, 0.92, 0, 0.46);
+      const top = F(0.02, 0.05, 0.98, 0.98, 0.46, 0.5);
+      deco(body, [{ a: W(0.5, 0.92, 0.04), b: W(0.5, 0.92, 0.34), n: FRONT, w: 1, am: 0.5, min: 3 },
+        { a: W(0.06, 0.92, 0.38), b: W(0.94, 0.92, 0.38), n: FRONT, w: 1, am: 0.5, min: 3 },
+        { a: W(0.42, 0.92, 0.2), b: W(0.42, 0.92, 0.26), n: FRONT, w: 2, am: 0.8, min: 3 },
+        { a: W(0.58, 0.92, 0.2), b: W(0.58, 0.92, 0.26), n: FRONT, w: 2, am: 0.8, min: 3 }]);
+      if (s.sub === 'sink') {
+        deco(top, rect([W(0.24, 0.3, 0.5), W(0.76, 0.3, 0.5), W(0.76, 0.8, 0.5), W(0.24, 0.8, 0.5)], null, 0.7, 1));
+        deco(top, [{ a: W(0.5, 0.2, 0.5), b: W(0.5, 0.2, 0.62), n: null, w: 2, am: 0.8, min: 3 },
+          { a: W(0.5, 0.2, 0.62), b: W(0.5, 0.36, 0.6), n: null, w: 2, am: 0.8, min: 3 }]);
+      }
+      break;
+    }
+    case 'appliance': {
+      F(0.06, 0.08, 0.94, 0.17, 0.48, 0.64);
+      const body = F(0.06, 0.1, 0.94, 0.92, 0, 0.48);
+      deco(body, rect([W(0.16, 0.92, 0.06), W(0.84, 0.92, 0.06), W(0.84, 0.92, 0.32), W(0.16, 0.92, 0.32)], FRONT, 0.6, 3));
+      deco(body, [{ a: W(0.2, 0.92, 0.37), b: W(0.8, 0.92, 0.37), n: FRONT, w: 2, am: 0.8, min: 3 }]);
+      body.rings = [[0.32, 0.38], [0.68, 0.38], [0.32, 0.72], [0.68, 0.72]].map(([u, v]) => ({ c: W(u, v, 0.48), r: 0.12 }));
+      break;
+    }
+    case 'tall': {
+      const body = F(0.08, 0.12, 0.92, 0.9, 0, 0.95);
+      deco(body, [{ a: W(0.08, 0.9, 0.62), b: W(0.92, 0.9, 0.62), n: FRONT, w: 1, am: 0.6, min: 1 },
+        { a: W(0.82, 0.9, 0.4), b: W(0.82, 0.9, 0.55), n: FRONT, w: 2, am: 0.85, min: 3 },
+        { a: W(0.82, 0.9, 0.68), b: W(0.82, 0.9, 0.85), n: FRONT, w: 2, am: 0.85, min: 3 }]);
+      break;
+    }
+    case 'shelf': {
+      F(0.06, 0.18, 0.94, 0.25, 0, 0.95);
+      F(0.06, 0.25, 0.12, 0.92, 0, 0.95);
+      for (const z of [0, 0.31, 0.62]) F(0.12, 0.25, 0.88, 0.92, z, z + 0.035);
+      const rows = [[0.035, 0.2], [0.345, 0.18], [0.655, 0.2]];
+      for (const [z, h] of rows) {
+        const b = F(0.15, 0.3, 0.82, 0.86, z, z + h);
+        const marks = [];
+        for (let k = 1; k < 8; k++) marks.push({ a: W(0.15 + 0.67 * k / 8, 0.86, z), b: W(0.15 + 0.67 * k / 8, 0.86, z + h * (0.75 + 0.25 * hash(k, z * 10, s.x))), n: FRONT, w: 1, am: 0.45, min: 3 });
+        deco(b, marks);
+      }
+      F(0.88, 0.25, 0.94, 0.92, 0, 0.95);
+      F(0.06, 0.18, 0.94, 0.92, 0.95, 0.99);
+      break;
+    }
+    case 'fixture': {
+      F(0.22, 0.14, 0.78, 0.32, 0, 0.5);
+      const bowl = F(0.27, 0.32, 0.73, 0.86, 0, 0.32);
+      deco(bowl, rect([W(0.33, 0.4, 0.32), W(0.67, 0.4, 0.32), W(0.67, 0.8, 0.32), W(0.33, 0.8, 0.32)], null, 0.6, 3));
+      break;
+    }
+    case 'crate': {
+      const b = F(0.2, 0.2, 0.8, 0.8, 0, 0.4);
+      F(0.17, 0.17, 0.83, 0.83, 0.4, 0.45);
+      const ribs = [];
+      for (const u of [0.35, 0.5, 0.65]) {
+        ribs.push({ a: W(u, 0.8, 0.04), b: W(u, 0.8, 0.36), n: FRONT, w: 1, am: 0.45, min: 3 });
+        ribs.push({ a: W(0.8, u, 0.04), b: W(0.8, u, 0.36), n: SIDE, w: 1, am: 0.45, min: 3 });
+      }
+      deco(b, ribs);
+      break;
+    }
+    default:
+      F(0.1, 0.1, 0.9, 0.9, 0, 0.5);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ materials
+const PAL = {
+  a: { edge: [0.86, 0.93, 1.0], glow: [0.4, 0.7, 1.0], top: [0.215, 0.255, 0.315], hi: [0.155, 0.185, 0.235],
+    lo: [0.075, 0.09, 0.12], glass: [0.13, 0.21, 0.33], ring: [0.82, 0.94, 1.0],
+    zEdge: [1.0, 0.5, 0.44], zFill: [0.3, 0.07, 0.06], zStripe: [1.0, 0.68, 0.62],
+    wEdge: [0.9, 0.95, 1.0], wFill: [0.17, 0.2, 0.25], wStripe: [0.9, 0.95, 1.0] },
+  c: { edge: [0.95, 0.97, 1.0], glow: [0.62, 0.8, 1.0], ring: [0.92, 0.97, 1.0],
+    zEdge: [1.0, 0.52, 0.46], zFill: [0, 0, 0], zStripe: [1.0, 0.66, 0.6],
+    wEdge: [0.95, 0.97, 1.0], wFill: [0, 0, 0], wStripe: [0.95, 0.97, 1.0] },
+  b: { dot: [0.86, 0.94, 1.0], ring: [0.86, 0.95, 1.0], zDot: [1.0, 0.5, 0.44], wDot: [0.86, 0.94, 1.0] },
+  d: { edge: [0.93, 0.96, 1.0], glow: [0.6, 0.8, 1.0], hatch: [0.84, 0.92, 1.0], ring: [0.86, 0.95, 1.0],
+    zEdge: [1.0, 0.5, 0.44], zFill: [0, 0, 0], zStripe: [1.0, 0.58, 0.52],
+    wEdge: [0.93, 0.96, 1.0], wFill: [0, 0, 0], wStripe: [0.84, 0.92, 1.0] },
+  e: { edge: [0.93, 0.96, 1.0], glow: [0.6, 0.8, 1.0], ring: [0.84, 0.93, 1.0],
+    zEdge: [1.0, 0.5, 0.44], zFill: [0, 0, 0], zStripe: [1.0, 0.62, 0.56],
+    wEdge: [0.93, 0.96, 1.0], wFill: [0, 0, 0], wStripe: [0.84, 0.93, 1.0] },
+  f: { line: [0.86, 0.93, 1.0], edge: [0.93, 0.96, 1.0], glow: [0.6, 0.8, 1.0], ring: [0.86, 0.95, 1.0],
+    zLine: [1.0, 0.55, 0.48], zEdge: [1.0, 0.5, 0.44], wEdge: [0.93, 0.96, 1.0] },
+  g: { line: [0.86, 0.93, 1.0], edge: [0.93, 0.96, 1.0], glow: [0.6, 0.8, 1.0], ring: [0.86, 0.95, 1.0],
+    zLine: [1.0, 0.55, 0.48], zEdge: [1.0, 0.5, 0.44], wEdge: [0.93, 0.96, 1.0] },
+  mem: [0.5, 0.62, 0.86],
+};
+let STY = 'a', RED = true, MODE = 'live';
+// E: the echo's own wavefronts drawn on what they touch. The click sounds at the player's ear; its wavefronts are
+// spheres every RING tiles. Where a sphere meets a surface it leaves a line, so each surface carries the rings of the
+// wave: concentric arcs on a wall around the point nearest the player, arcs around the player on a table top, bands
+// across a body; they run on over corners. A ring appears when the front reaches it and flashes as it does.
+const KZ = 2.68, EAR = 0.6, RING = +(Q.get('ring') || 0.1), RING_FIG = 0.035, ARC = +(Q.get('arc') || 0.2); // tiles per floor level on screen, ear height (levels)
+let WAVE = { t: 0, speed: 18, front: 0, done: false }, ORIGIN_Z = 0;
+function ringAlpha(st, r) {
+  if (MODE === 'memory' || (!WAVE.done && r > WAVE.front)) return 0;
+  const hit = r / WAVE.speed * 1000, fl = WAVE.t >= hit ? Math.exp(-(WAVE.t - hit) / 220) : 0;
+  return clamp(st.str * st.vis * 0.72 * (1 + 1.2 * fl), 0, 1);
+}
+// The rings on one flat convex face (corners in tiles, heights in levels), clipped to it (Cyrus-Beck).
+function ringsOnFace(poly3, st, col, step, lod) {
+  const S = [ORIGIN[0], ORIGIN[1], (ORIGIN_Z + EAR) * KZ], M = poly3.map((q) => [q[0], q[1], q[2] * KZ]);
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < M.length; i++) {
+    const a = M[i], b = M[(i + 1) % M.length];
+    nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  const nl = Math.hypot(nx, ny, nz);
+  if (nl < 1e-9) return;
+  nx /= nl; ny /= nl; nz /= nl;
+  const h = (S[0] - M[0][0]) * nx + (S[1] - M[0][1]) * ny + (S[2] - M[0][2]) * nz;
+  const C = [S[0] - h * nx, S[1] - h * ny, S[2] - h * nz];
+  let ux = M[1][0] - M[0][0], uy = M[1][1] - M[0][1], uz = M[1][2] - M[0][2];
+  const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+  const Q = M.map((q) => { const dx = q[0] - C[0], dy = q[1] - C[1], dz = q[2] - C[2]; return [dx * ux + dy * uy + dz * uz, dx * vx + dy * vy + dz * vz]; });
+  let gx = 0, gy = 0;
+  for (const q of Q) { gx += q[0]; gy += q[1]; }
+  gx /= Q.length; gy /= Q.length;
+  const E = Q.map((q, i) => {
+    const r = Q[(i + 1) % Q.length];
+    let ex = -(r[1] - q[1]), ey = r[0] - q[0];
+    if (ex * (gx - q[0]) + ey * (gy - q[1]) < 0) { ex = -ex; ey = -ey; }
+    return [q[0], q[1], ex, ey];
+  });
+  let rMax = 0, inside = true, d2 = Infinity;
+  for (const q of M) rMax = Math.max(rMax, Math.hypot(q[0] - S[0], q[1] - S[1], q[2] - S[2]));
+  for (const [qx, qy, ex, ey] of E) if (ex * -qx + ey * -qy < 0) inside = false;
+  if (inside) d2 = 0;
+  else for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; d2 = Math.min(d2, segDist(a[0], a[1], b[0], b[1], 0, 0)); }
+  const back = (x, y) => P(C[0] + x * ux + y * vx, C[1] + x * uy + y * vy, (C[2] + x * uz + y * vz) / KZ);
+  for (let k = Math.ceil(Math.hypot(h, d2) / step); k * step <= rMax; k++) {
+    if (k % lod !== 0) continue;
+    const r = k * step, al = ringAlpha(st, r);
+    if (r <= Math.abs(h) || al <= 0.01) continue;
+    const rho = Math.sqrt(r * r - h * h), n = Math.max(12, Math.min(160, Math.ceil(rho * TAU / ARC)));
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n * TAU, t1 = (i + 1) / n * TAU, x0 = Math.cos(t0) * rho, y0 = Math.sin(t0) * rho;
+      const dx = Math.cos(t1) * rho - x0, dy = Math.sin(t1) * rho - y0;
+      let tE = 0, tL = 1, ok = true;
+      for (const [qx, qy, ex, ey] of E) {
+        const num = ex * (x0 - qx) + ey * (y0 - qy), den = ex * dx + ey * dy;
+        if (Math.abs(den) < 1e-12) { if (num < 0) { ok = false; break; } continue; }
+        const t = -num / den;
+        if (den > 0) tE = Math.max(tE, t); else tL = Math.min(tL, t);
+        if (tE >= tL) { ok = false; break; }
+      }
+      if (ok) line(back(x0 + dx * tE, y0 + dy * tE), back(x0 + dx * tL, y0 + dy * tL), 1, col, al);
+    }
+  }
+}
+// The rings on something drawn flat on screen (a body, a tree crown): treated as an upright sheet facing the camera
+// through world point ref, contoured on a small grid (marching squares) inside the shape.
+function billboardRings(inside, x0, y0, x1, y1, ref, st, col, step) {
+  const g = 2.5, S = [ORIGIN[0], ORIGIN[1], (ORIGIN_Z + EAR) * KZ], F = P(ref[0], ref[1], ref[2]);
+  const sx = 90.51 / ZOOM, sz = 192 / ZOOM;
+  const dist = (X, Y) => {
+    const a = (X - F[0]) / sx, dz = -(Y - F[1]) / sz;
+    return Math.hypot(ref[0] + a / Math.SQRT2 - S[0], ref[1] - a / Math.SQRT2 - S[1], (ref[2] + dz) * KZ - S[2]);
+  };
+  const nx = Math.ceil((x1 - x0) / g), ny = Math.ceil((y1 - y0) / g), D = [];
+  for (let j = 0; j <= ny; j++) { const row = []; for (let i = 0; i <= nx; i++) row.push(dist(x0 + i * g, y0 + j * g)); D.push(row); }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!inside(x0 + (i + 0.5) * g, y0 + (j + 0.5) * g)) continue;
+    const v = [D[j][i], D[j][i + 1], D[j + 1][i + 1], D[j + 1][i]];
+    const c = [[x0 + i * g, y0 + j * g], [x0 + (i + 1) * g, y0 + j * g], [x0 + (i + 1) * g, y0 + (j + 1) * g], [x0 + i * g, y0 + (j + 1) * g]];
+    for (let k = Math.ceil(Math.min(...v) / step); k * step <= Math.max(...v); k++) {
+      const r = k * step, al = ringAlpha(st, r);
+      if (al <= 0.01) continue;
+      const pts = [];
+      for (let e = 0; e < 4; e++) {
+        const a = v[e], b = v[(e + 1) % 4];
+        if ((a < r) !== (b < r)) { const t = (r - a) / (b - a), A = c[e], B = c[(e + 1) % 4]; pts.push([lerp(A[0], B[0], t), lerp(A[1], B[1], t)]); }
+      }
+      if (pts.length >= 2) line(pts[0], pts[1], 1.1, col, al, 'round');
+      if (pts.length === 4) line(pts[2], pts[3], 1.1, col, al, 'round');
+    }
+  }
+}
+function insidePolygon(pts) {
+  return (x, y) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i], b = pts[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  };
+}
+
+function stateFor(s, o, tl) {
+  if (MODE === 'memory') return { str: s.fam, vis: 1, flash: 0, detail: 0, dist: s.dist };
+  const hit = s.dist / o.speed * 1000;
+  return { str: strengthFor(s.dist, o.radius), vis: tl.vis, flash: o.t >= hit ? Math.exp(-(o.t - hit) / 260) : 0,
+    detail: detailFor(s.dist, o.radius), dist: s.dist };
+}
+const edgeAlpha = (st) => clamp(st.str * st.vis * (1 + 0.6 * st.flash), 0, 1);
+const fillGain = (st) => clamp(st.str * st.vis * (1 + 0.9 * st.flash), 0, 1.8);
+
+function faceFill(p, st, n, kind) {
+  if (MODE === 'memory' || STY !== 'a') return [0, 0, 0];
+  const pal = PAL.a, k = fillGain(st);
+  if (kind === 'top') return mul(p.glass ? mix(pal.top, pal.glass, 0.4) : pal.top, k);
+  if (p.glass) return mul(pal.glass, k);
+  const fx = p.cx, fy = p.cy, dx = ORIGIN[0] - fx, dy = ORIGIN[1] - fy, l = Math.hypot(dx, dy) || 1;
+  const lit = 0.5 + 0.5 * (n[0] * dx + n[1] * dy) / l;
+  return mul(mix(pal.lo, pal.hi, lit), k);
+}
+
+// One edge of a solid: kind 'sil' (outline), 'crease' (between two faces seen) or 'base' (on the floor).
+function edge(a, b, kind, st) {
+  if (STY === 'f') return; // F draws outlines with the rows' ends only
+  if (MODE === 'memory') {
+    if (STY === 'b') { dotRow(a, b, 7, 1.7, PAL.mem, 0.36 * st.str); return; }
+    line(a, b, 1.2, PAL.mem, 0.32 * st.str);
+    return;
+  }
+  const al = edgeAlpha(st);
+  if (STY === 'b') { dotRow(a, b, kind === 'crease' ? 4.4 : 3.6, st.detail >= 5 ? 2.3 : 1.9, PAL.b.dot, al * (kind === 'crease' ? 0.75 : 0.95)); return; }
+  const pal = PAL[STY], w = kind === 'sil' ? 2.0 : kind === 'base' ? 1.6 : 1.15;
+  if (kind !== 'crease' && st.detail >= 3) {
+    if (STY === 'a') { line(a, b, w + 8, pal.glow, al * 0.055); line(a, b, w + 3.5, pal.glow, al * 0.13); }
+    else line(a, b, w + 4, pal.glow, al * 0.08);
+  }
+  line(a, b, STY === 'c' ? w + 0.2 : w, pal.edge, al);
+}
+function dotRow(a, b, step, size, col, alpha) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / step));
+  for (let i = 0; i <= n; i++) dot([lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)], size, col, alpha);
+}
+
+// D: every face the camera sees is covered with lines. Upright faces get lines at fixed heights, so they line up across
+// walls and furniture like contour lines; tops get lines along x + y, which run level on screen. Lines are denser nearer
+// the player (about 5 px apart within 4.5 tiles, 11 px within 8.5, 21 px beyond) and sparse in memory.
+function hatchLevel(st) { return MODE === 'memory' ? 4 : st.dist <= 4.5 ? 1 : st.dist <= 8.5 ? 2 : 4; }
+function hatchStyle(st, k) { return MODE === 'memory' ? [PAL.mem, 0.15 * st.str] : [PAL.d.hatch, edgeAlpha(st) * k]; }
+function hatchSide(p, i, st, nrmI) {
+  const n = p.pts.length, j = (i + 1) % n, top = p.top || p.pts, h = p.z1 - p.z0;
+  const a0 = p.pts[i], b0 = p.pts[j], a1 = top[i], b1 = top[j];
+  if (h <= 0 || Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) < 0.12) return; // legs and posts keep their outline only
+  const dz = hatchLevel(st) / 36, dx = ORIGIN[0] - p.cx, dy = ORIGIN[1] - p.cy, l = Math.hypot(dx, dy) || 1;
+  const lit = 0.5 + 0.5 * (nrmI[0] * dx + nrmI[1] * dy) / l;
+  const [col, al] = hatchStyle(st, 0.4 + 0.38 * lit);
+  for (let k = Math.floor(p.z0 / dz + 1e-6) + 1; k * dz < p.z1 - 1e-6; k++) {
+    const z = k * dz, t = (z - p.z0) / h;
+    line(P(lerp(a0[0], a1[0], t), lerp(a0[1], a1[1], t), z), P(lerp(b0[0], b1[0], t), lerp(b0[1], b1[1], t), z), 1, col, al);
+  }
+}
+function hatchTop(pts, z, st) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cmin = Infinity, cmax = -Infinity;
+  for (const q of pts) {
+    x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]);
+    cmin = Math.min(cmin, q[0] + q[1]); cmax = Math.max(cmax, q[0] + q[1]);
+  }
+  if (Math.min(x1 - x0, y1 - y0) < 0.15) return;
+  const ds = hatchLevel(st) / 6, [col, al] = hatchStyle(st, 0.58);
+  for (let m = Math.floor(cmin / ds + 1e-6) + 1; m * ds < cmax - 1e-6; m++) {
+    const c = m * ds, hits = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], fa = a[0] + a[1] - c, fb = b[0] + b[1] - c;
+      if ((fa < 0) !== (fb < 0)) { const t = fa / (fa - fb); hits.push(P(lerp(a[0], b[0], t), lerp(a[1], b[1], t), z)); }
+    }
+    if (hits.length >= 2) line(hits[0], hits[1], 1, col, al);
+  }
+}
+// Level screen lines inside a polygon (tree crowns).
+function scanPoly(pts, step, col, alpha) {
+  let y0 = Infinity, y1 = -Infinity;
+  for (const q of pts) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  for (let y = Math.ceil(y0 / step) * step + 0.5; y < y1; y += step) {
+    const xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a[1] <= y) !== (b[1] <= y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+    }
+    xs.sort((u, v) => u - v);
+    for (let k = 0; k + 1 < xs.length; k += 2) line([xs[k], y], [xs[k + 1], y], 1, col, alpha);
+  }
+}
+// Level screen lines inside any shape given by a point test (character silhouettes).
+function scanInside(inside, x0, y0, x1, y1, step, col, alpha) {
+  for (let y = Math.ceil(y0 / step) * step + 0.5; y < y1; y += step) {
+    let run = null;
+    for (let x = Math.floor(x0); x <= Math.ceil(x1) + 1; x++) {
+      const inn = x <= x1 && inside(x, y);
+      if (inn && run === null) run = x;
+      else if (!inn && run !== null) { if (x - run >= 2) line([run, y], [x, y], 1, col, alpha); run = null; }
+    }
+  }
+}
+// F and G: the whole picture is drawn with level screen lines on one shared raster (every SCAN px), so the lines of
+// every surface line up into one image, like a scanner's rows. Each face carries the rows that cross it, brighter on
+// tops and on sides facing the player. In F the rows' ends are brighter, so the rows themselves trace every outline and
+// corner and nothing else is drawn; details are gaps in the rows. G adds thin outlines on top of the same rows.
+const SCAN = +(Q.get('scan') || 5);
+const isScan = () => STY === 'f' || STY === 'g';
+function scanRow(xa, xb, y, al, col, caps) {
+  if (xb - xa < 0.6 || al <= 0.004) return;
+  if (!caps) { line([xa, y], [xb, y], 1.3, col, al); return; }
+  const cap = Math.min(4, (xb - xa) / 2), ca = Math.min(1, al * 1.9 + 0.08);
+  line([xa + cap, y], [xb - cap, y], 1.3, col, al);
+  line([xa, y], [xa + cap, y], 1.3, col, ca);
+  line([xb - cap, y], [xb, y], 1.3, col, ca);
+}
+function scanRows(pts, al, col, caps, step) {
+  step = step || SCAN;
+  let y0 = Infinity, y1 = -Infinity;
+  for (const q of pts) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  for (let y = Math.ceil((y0 - 0.5) / step) * step + 0.5; y < y1; y += step) {
+    const xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if ((a[1] <= y) !== (b[1] <= y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+    }
+    xs.sort((u, v) => u - v);
+    for (let k = 0; k + 1 < xs.length; k += 2) scanRow(xs[k], xs[k + 1], y, al, col, caps);
+  }
+}
+function scanInsideRows(inside, x0, y0, x1, y1, al, col, caps, width) {
+  for (let y = Math.ceil((y0 - 0.5) / SCAN) * SCAN + 0.5; y < y1; y += SCAN) {
+    let run = null;
+    for (let x = Math.floor(x0); x <= Math.ceil(x1) + 1; x++) {
+      const inn = x <= x1 && inside(x, y);
+      if (inn && run === null) run = x;
+      else if (!inn && run !== null) {
+        if (width) line([run, y], [x, y], width, col, Math.min(1, al * (caps ? 1.25 : 1)));
+        else scanRow(run, x, y, al, col, caps);
+        run = null;
+      }
+    }
+  }
+}
+function rowAlpha(st, k) {
+  return MODE === 'memory' ? 0.16 * st.str : clamp(k * st.str * st.vis * (1 + 1.0 * st.flash), 0, 1);
+}
+function sideK(p, n) {
+  const dx = ORIGIN[0] - p.cx, dy = ORIGIN[1] - p.cy, l = Math.hypot(dx, dy) || 1;
+  return 0.42 + 0.38 * (0.5 + 0.5 * (n[0] * dx + n[1] * dy) / l);
+}
+function drawPrism(p, st) {
+  const n = p.pts.length, topPts = p.top || p.pts;
+  const B = p.pts.map((q) => P(q[0], q[1], p.z0)), T = topPts.map((q) => P(q[0], q[1], p.z1));
+  const geo = [], draw = [], nrm = [];
+  for (let i = 0; i < n; i++) {
+    const a = p.pts[i], b = p.pts[(i + 1) % n];
+    let nx = b[1] - a[1], ny = a[0] - b[0];
+    if (nx * ((a[0] + b[0]) / 2 - p.cx) + ny * ((a[1] + b[1]) / 2 - p.cy) < 0) { nx = -nx; ny = -ny; }
+    const l = Math.hypot(nx, ny) || 1;
+    nrm.push([nx / l, ny / l]);
+    geo.push(nx + ny > 1e-6);
+    draw.push(geo[i] && !(p.skipFace && p.skipFace.includes(i)));
+  }
+  for (let i = 0; i < n; i++) if (draw[i]) {
+    const j = (i + 1) % n, col = faceFill(p, st, nrm[i], 'side');
+    let fill = css(col);
+    if (p.wall && STY === 'a' && MODE === 'live' && p.z1 - p.z0 > 0.12) {
+      const g = ctx.createLinearGradient((B[i][0] + B[j][0]) / 2, (B[i][1] + B[j][1]) / 2, (T[i][0] + T[j][0]) / 2, (T[i][1] + T[j][1]) / 2);
+      g.addColorStop(0, css(mul(col, 1.45))); g.addColorStop(0.45, css(col)); g.addColorStop(1, css(mul(col, 0.62)));
+      fill = g;
+    }
+    solid([B[i], B[j], T[j], T[i]], fill);
+    if (STY === 'b' && MODE === 'live') faceDots(p, i, st);
+    if (STY === 'd' && !p.glass) hatchSide(p, i, st, nrm[i]);
+    if (STY === 'd' && p.glass && MODE === 'live') {
+      const top = p.top || p.pts, g = (u, v) => P(lerp(lerp(p.pts[i][0], p.pts[j][0], u), lerp(top[i][0], top[j][0], u), v),
+        lerp(lerp(p.pts[i][1], p.pts[j][1], u), lerp(top[i][1], top[j][1], u), v), lerp(p.z0, p.z1, v));
+      line(g(0.15, 0.2), g(0.35, 0.85), 1, PAL.d.edge, edgeAlpha(st) * 0.45);
+      line(g(0.24, 0.2), g(0.36, 0.5), 1, PAL.d.edge, edgeAlpha(st) * 0.3);
+    }
+  }
+  solid(T, css(faceFill(p, st, null, 'top')));
+  if (isScan()) {
+    const memory = MODE === 'memory', col = memory ? PAL.mem : PAL.f.line, step = memory ? SCAN * 2 : SCAN, caps = STY === 'f';
+    for (let i = 0; i < n; i++) if (draw[i]) {
+      const j = (i + 1) % n, q = [B[i], B[j], T[j], T[i]];
+      if (p.glass) { if (!memory) scanRows(q, rowAlpha(st, 0.3), col, false); continue; }
+      scanRows(q, rowAlpha(st, sideK(p, nrm[i])), col, caps, step);
+    }
+    scanRows(T, rowAlpha(st, 0.95), col, caps, step);
+  }
+  if (STY === 'e' && MODE === 'live') {
+    const lod = hatchLevel(st);
+    for (let i = 0; i < n; i++) if (draw[i]) {
+      const j = (i + 1) % n, a0 = p.pts[i], b0 = p.pts[j], a1 = topPts[i], b1 = topPts[j];
+      if (p.glass) {
+        const g = (u, v) => P(lerp(lerp(a0[0], b0[0], u), lerp(a1[0], b1[0], u), v), lerp(lerp(a0[1], b0[1], u), lerp(a1[1], b1[1], u), v), lerp(p.z0, p.z1, v));
+        line(g(0.15, 0.2), g(0.35, 0.85), 1, PAL.e.edge, edgeAlpha(st) * 0.45);
+        line(g(0.24, 0.2), g(0.36, 0.5), 1, PAL.e.edge, edgeAlpha(st) * 0.3);
+        continue;
+      }
+      if (Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) < 0.12 || p.z1 - p.z0 < 0.03) continue;
+      ringsOnFace([[a0[0], a0[1], p.z0], [b0[0], b0[1], p.z0], [b1[0], b1[1], p.z1], [a1[0], a1[1], p.z1]], st, PAL.e.ring, RING, lod);
+    }
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const q of topPts) { bx0 = Math.min(bx0, q[0]); by0 = Math.min(by0, q[1]); bx1 = Math.max(bx1, q[0]); by1 = Math.max(by1, q[1]); }
+    if (!p.wall && Math.min(bx1 - bx0, by1 - by0) >= 0.15) ringsOnFace(topPts.map((q) => [q[0], q[1], p.z1]), st, PAL.e.ring, RING, lod);
+  }
+  if (STY === 'b' && MODE === 'live') topDots(p, topPts, st);
+  if (STY === 'd' && !p.wall) hatchTop(topPts, p.z1, st);
+  if (MODE === 'live') {
+    if (p.stripes && STY !== 'b' && STY !== 'd' && STY !== 'e' && !isScan()) stripes(p, st);
+    if (p.decals) for (const d of p.decals) decal(d, st);
+    if (p.rings) for (const r of p.rings) burner(r, st);
+    if (p.body) wheels(p, st, geo, nrm);
+  } else if (p.body) wheels(p, st, geo, nrm);
+  const skipV = p.skipV || [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    if (!(p.skipFace && p.skipFace.includes(i))) {
+      if (p.dashTop && geo[i] && MODE === 'live' && STY !== 'b' && STY !== 'f') dashed(T[i], T[j], 5, 4, 1.4, PAL[STY].edge, edgeAlpha(st));
+      else edge(T[i], T[j], geo[i] ? 'crease' : 'sil', st);
+    }
+    const prev = (i - 1 + n) % n;
+    if ((geo[i] || geo[prev]) && !skipV.includes(i)) edge(B[i], T[i], geo[i] && geo[prev] ? 'crease' : 'sil', st);
+    if (draw[i] && p.z0 <= 0.001) edge(B[i], B[j], 'base', st);
+  }
+}
+function stripes(p, st) {
+  const s = p.stripes, count = st.detail + 1, al = edgeAlpha(st) * (STY === 'a' ? 0.3 : 0.34);
+  for (let k = 1; k <= count; k++) {
+    const z = s.z0 + (s.z1 - s.z0) * k / (count + 1);
+    const a = s.h ? P(s.from, s.at, z) : P(s.at, s.from, z), b = s.h ? P(s.to, s.at, z) : P(s.at, s.to, z);
+    line(a, b, 1, PAL[STY].edge, al);
+  }
+}
+function decal(d, st) {
+  if (st.detail < d.min) return;
+  if (d.n && !(d.n[0] + d.n[1] > 1e-6)) return;
+  const a = P(d.a[0], d.a[1], d.a[2]), b = P(d.b[0], d.b[1], d.b[2]), al = edgeAlpha(st) * d.am;
+  if (STY === 'b') dotRow(a, b, 4, 1.8, PAL.b.dot, al);
+  else if (STY === 'f') line(a, b, d.w + 1.6, [0, 0, 0], 1);
+  else if (STY === 'd' || STY === 'e' || STY === 'g') { line(a, b, d.w + 3, [0, 0, 0], 1); line(a, b, d.w, PAL[STY].edge, Math.min(1, al * 1.3)); }
+  else line(a, b, d.w, PAL[STY].edge, al);
+}
+function burner(r, st) {
+  if (st.detail < 3) return;
+  const pts = [];
+  for (let i = 0; i < 14; i++) { const t = i / 14 * TAU; pts.push(P(r.c[0] + Math.cos(t) * r.r, r.c[1] + Math.sin(t) * r.r, r.c[2])); }
+  const al = edgeAlpha(st) * 0.7;
+  if (STY === 'b') { for (const q of pts) dot(q, 1.8, PAL.b.dot, al); return; }
+  if (STY === 'f') { for (let i = 0; i < pts.length; i++) line(pts[i], pts[(i + 1) % pts.length], 2, [0, 0, 0], 1); return; }
+  for (let i = 0; i < pts.length; i++) line(pts[i], pts[(i + 1) % pts.length], 1, PAL[STY].edge, al);
+}
+function wheels(p, st, geo, nrm) {
+  const c = p.pts, sides = [[1, 2], [3, 0]];
+  for (const [i, j] of sides) {
+    if (!geo[i]) continue;
+    const a = c[i], b = c[j], ux = b[0] - a[0], uy = b[1] - a[1], len = Math.hypot(ux, uy);
+    for (const t of [0.17, 0.83]) {
+      const cx = a[0] + ux * t + nrm[i][0] * 0.01, cy = a[1] + uy * t + nrm[i][1] * 0.01, r = 0.3, z = p.z0 + 0.02;
+      const pts = [];
+      for (let k = 0; k < 16; k++) { const th = k / 16 * TAU; pts.push(P(cx + ux / len * Math.cos(th) * r, cy + uy / len * Math.cos(th) * r, z + Math.sin(th) * r / 2.68)); }
+      if (MODE === 'memory') { for (let k = 0; k < 16; k++) edge(pts[k], pts[(k + 1) % 16], 'crease', st); continue; }
+      if (STY === 'b') { for (const q of pts) dot(q, 1.8, PAL.b.dot, edgeAlpha(st) * 0.8); continue; }
+      poly(pts, STY === 'a' ? mul(PAL.a.lo, 0.6 * fillGain(st)) : [0, 0, 0]);
+      if (isScan()) { scanRows(pts, rowAlpha(st, 0.55), PAL.f.line, STY === 'f'); if (STY === 'f') continue; }
+      for (let k = 0; k < 16; k++) line(pts[k], pts[(k + 1) % 16], 1.5, PAL[STY].edge, edgeAlpha(st) * 0.9);
+    }
+  }
+}
+function faceDots(p, i, st) {
+  const n = p.pts.length, j = (i + 1) % n, top = p.top || p.pts;
+  const a0 = p.pts[i], b0 = p.pts[j], a1 = top[i], b1 = top[j];
+  const len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), hgt = p.z1 - p.z0;
+  const sp = st.detail >= 5 ? 1 : st.detail >= 3 ? 1.3 : 1.7;
+  const nu = Math.max(1, Math.round(len / (0.13 * sp))), nv = Math.max(1, Math.round(hgt / (0.05 * sp)));
+  const base = clamp(st.str * st.vis * (1 + 0.7 * st.flash), 0, 1), size = st.detail >= 5 ? 2.2 : 1.8;
+  for (let iu = 0; iu < nu; iu++) for (let iv = 0; iv < nv; iv++) {
+    const r1 = hash(a0[0] * 3 + iu, a0[1] * 3 + iv, i), r2 = hash(a0[1] * 5 + iu, a0[0] * 7 + iv, i + 11), r3 = hash(iu + a0[0], iv + a0[1], 3);
+    const u = (iu + 0.5 + (r1 - 0.5) * 0.8) / nu, v = (iv + 0.5 + (r2 - 0.5) * 0.8) / nv;
+    const x = lerp(lerp(a0[0], b0[0], u), lerp(a1[0], b1[0], u), v), y = lerp(lerp(a0[1], b0[1], u), lerp(a1[1], b1[1], u), v);
+    dot(P(x, y, lerp(p.z0, p.z1, v)), size, PAL.b.dot, base * (0.45 + 0.55 * r3));
+  }
+}
+function topDots(p, pts, st) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of pts) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+  const sp = (st.detail >= 5 ? 0.13 : st.detail >= 3 ? 0.17 : 0.22);
+  const base = clamp(st.str * st.vis * (1 + 0.7 * st.flash), 0, 1);
+  const inside = (x, y) => {
+    let sign = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+      if (c !== 0) { if (sign === 0) sign = Math.sign(c); else if (Math.sign(c) !== sign) return false; }
+    }
+    return true;
+  };
+  for (let x = x0 + sp / 2; x < x1; x += sp) for (let y = y0 + sp / 2; y < y1; y += sp) {
+    const jx = x + (hash(x, y, 1) - 0.5) * sp * 0.7, jy = y + (hash(y, x, 2) - 0.5) * sp * 0.7;
+    if (!inside(jx, jy)) continue;
+    dot(P(jx, jy, p.z1), st.detail >= 5 ? 2.2 : 1.8, PAL.b.dot, base * (0.5 + 0.5 * hash(x, y, 3)));
+  }
+}
+function drawGlass(p, st) {
+  const z0 = p.z0, z1 = p.z1, a = p.a, b = p.b;
+  const q = [P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)];
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, zm = (z0 + z1) / 2;
+  if (MODE === 'memory') {
+    for (let i = 0; i < 4; i++) edge(q[i], q[(i + 1) % 4], 'crease', st);
+    edge(P(mx, my, z0), P(mx, my, z1), 'crease', st);
+    edge(P(a[0], a[1], zm), P(b[0], b[1], zm), 'crease', st);
+    return;
+  }
+  const al = edgeAlpha(st);
+  if (STY === 'b') {
+    poly(q, [0, 0, 0]);
+    for (let i = 0; i < 4; i++) dotRow(q[i], q[(i + 1) % 4], 4, 1.9, PAL.b.dot, al * 0.9);
+    dotRow(P(mx, my, z0), P(mx, my, z1), 4, 1.9, PAL.b.dot, al * 0.8);
+    dotRow(P(a[0], a[1], zm), P(b[0], b[1], zm), 4, 1.9, PAL.b.dot, al * 0.8);
+    return;
+  }
+  if (isScan()) {
+    poly(q, [0, 0, 0]);
+    scanRows(q, rowAlpha(st, 0.32), PAL.f.line, false);
+    for (const [u, v] of [[P(mx, my, z0), P(mx, my, z1)], [P(a[0], a[1], zm), P(b[0], b[1], zm)]]) {
+      if (STY === 'f') line(u, v, 3, [0, 0, 0], 1); else line(u, v, 1.5, PAL.g.edge, al * 0.9);
+    }
+    if (STY === 'g') for (let i = 0; i < 4; i++) line(q[i], q[(i + 1) % 4], 1.6, PAL.g.edge, al * 0.95);
+    return;
+  }
+  poly(q, STY === 'a' ? mul(PAL.a.glass, fillGain(st)) : [0, 0, 0]);
+  const pal = PAL[STY];
+  for (let i = 0; i < 4; i++) line(q[i], q[(i + 1) % 4], 1.6, pal.edge, al * 0.95);
+  line(P(mx, my, z0), P(mx, my, z1), 1.5, pal.edge, al * 0.9);
+  line(P(a[0], a[1], zm), P(b[0], b[1], zm), 1.5, pal.edge, al * 0.9);
+  if (st.detail >= 3) {
+    const g = (t, z) => P(lerp(a[0], b[0], t), lerp(a[1], b[1], t), z);
+    line(g(0.12, zm + 0.04), g(0.36, z1 - 0.04), 1, pal.edge, al * 0.4);
+    line(g(0.18, zm + 0.04), g(0.3, z1 - 0.12), 1, pal.edge, al * 0.25);
+  }
+}
+function drawTree(s, st) {
+  const cx = s.x + 0.5, cy = s.y + 0.5, z = s.z, R = s.r || 1;
+  const oct = (r) => { const out = []; for (let i = 0; i < 6; i++) { const t = i / 6 * TAU + 0.3; out.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return out; };
+  drawPrism(prism(oct(0.085), z, z + 1.1, s, { top: oct(0.05) }), st);
+  const c = P(cx, cy, z + 1.38), rx = 92 * R / ZOOM, ry = 70 * R / ZOOM, seed = s.x * 7.3 + s.y * 3.1;
+  const blob = (k, dy) => {
+    const pts = [];
+    for (let i = 0; i < 32; i++) {
+      const t = i / 32 * TAU, w = 1 + 0.1 * Math.sin(5 * t + seed) + 0.06 * Math.sin(9 * t + seed * 1.7);
+      pts.push([c[0] + Math.cos(t) * rx * k * w, c[1] + dy + Math.sin(t) * ry * k * w]);
+    }
+    return pts;
+  };
+  const outer = blob(1, 0);
+  if (MODE === 'memory') {
+    if (isScan()) { poly(outer, [0, 0, 0]); scanRows(outer, 0.16 * st.str, PAL.mem, STY === 'f', SCAN * 2); }
+    for (let i = 0; i < outer.length; i++) edge(outer[i], outer[(i + 1) % outer.length], 'crease', st);
+    return;
+  }
+  const al = edgeAlpha(st);
+  if (STY === 'b') {
+    poly(outer, [0, 0, 0]);
+    const base = clamp(st.str * st.vis * (1 + 0.7 * st.flash), 0, 1);
+    for (let i = 0; i < 260; i++) {
+      const t = hash(i, seed, 1) * TAU, r = Math.sqrt(hash(i, seed, 2));
+      const w = 1 + 0.1 * Math.sin(5 * t + seed) + 0.06 * Math.sin(9 * t + seed * 1.7);
+      dot([c[0] + Math.cos(t) * rx * r * w, c[1] + Math.sin(t) * ry * r * w], 1.9, PAL.b.dot, base * (0.25 + 0.6 * hash(i, seed, 3)) * (0.5 + 0.5 * r));
+    }
+    for (const q of outer) dot(q, 2.1, PAL.b.dot, al * 0.9);
+    return;
+  }
+  const pal = PAL[STY];
+  if (STY === 'a') {
+    poly(outer, mul(PAL.a.lo, fillGain(st) * 1.1));
+    poly(blob(0.72, -ry * 0.18), mul(PAL.a.hi, fillGain(st)));
+  } else poly(outer, [0, 0, 0]);
+  if (STY === 'd') scanPoly(outer, 5.3 * hatchLevel(st), PAL.d.hatch, al * 0.55);
+  if (isScan()) { scanRows(outer, rowAlpha(st, 0.7), PAL.f.line, STY === 'f'); if (STY === 'f') return; }
+  if (STY === 'e') {
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const q of outer) { bx0 = Math.min(bx0, q[0]); by0 = Math.min(by0, q[1]); bx1 = Math.max(bx1, q[0]); by1 = Math.max(by1, q[1]); }
+    billboardRings(insidePolygon(outer), bx0, by0, bx1, by1, [cx, cy, z + 1.38], st, PAL.e.ring, RING_FIG * 2 * hatchLevel(st));
+  }
+  if (st.detail >= 3) {
+    const glowW = STY === 'a' ? 9 : 5;
+    for (let i = 0; i < outer.length; i++) line(outer[i], outer[(i + 1) % outer.length], glowW, pal.glow, al * 0.08);
+  }
+  for (let i = 0; i < outer.length; i++) line(outer[i], outer[(i + 1) % outer.length], 2, pal.edge, al);
+  const inner = blob(0.62, -ry * 0.12);
+  if (STY === 'd' || STY === 'e' || STY === 'g') return;
+  if (st.detail >= 3) for (let i = 0; i < inner.length; i += 2) line(inner[i], inner[(i + 1) % inner.length], 1, pal.edge, al * 0.4);
+  if (st.detail >= 5) {
+    const core = blob(0.3, -ry * 0.22);
+    for (let i = 0; i < core.length; i += 3) line(core[i], core[(i + 1) % core.length], 1, pal.edge, al * 0.3);
+  }
+}
+// A character as a solid silhouette: every part's rim first, then every part's fill, so only the outline of the whole
+// body shows; stripes across the torso. Zombies are red when RED is on.
+function drawFigure(s, st) {
+  const foot = P(s.x, s.y, s.z), unit = levelPx() * 0.93, f = screenFacing(s);
+  const pose = posesOf(s)[s.pose] || posesOf(s).stand;
+  const pt = (u, v) => [foot[0] + u * unit * f, foot[1] - v * unit];
+  const neck = pt(pose.neck[0], pose.neck[1]), hip = pt(pose.hip[0], pose.hip[1]);
+  let sx = hip[0] - neck[0], sy = hip[1] - neck[1];
+  const len = Math.hypot(sx, sy) || 1; sx /= len; sy /= len;
+  const px = -sy, py = sx, sh = 0.062 * unit, hp = 0.048 * unit;
+  const torso = [[neck[0] + px * sh, neck[1] + py * sh], [neck[0] - px * sh, neck[1] - py * sh],
+    [hip[0] - px * hp, hip[1] - py * hp], [hip[0] + px * hp, hip[1] + py * hp]];
+  const head = pt(pose.head[0], pose.head[1]), hr = (pose.head[2] || 0.072) * unit;
+  const limbs = pose.limbs.map((l) => { const o = []; for (let i = 0; i < l.length; i += 2) o.push(pt(l[i], l[i + 1])); return o; });
+  const parts = [{ pl: limbs[2], w: 0.052 * unit }, { pl: limbs[3], w: 0.052 * unit }, { pl: limbs[0], w: 0.042 * unit },
+    { pl: limbs[1], w: 0.042 * unit }, { pl: [head, neck], w: 0.04 * unit }];
+  const zombie = s.type === 'zombie', red = zombie && RED;
+  const al = edgeAlpha(st);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const grow = (q) => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); };
+  torso.forEach(grow); parts.forEach((q) => q.pl.forEach(grow)); grow([head[0] - hr, head[1] - hr]); grow([head[0] + hr, head[1] + hr]);
+  {
+    const inPart = (x, y) => {
+      if (Math.hypot(x - head[0], y - head[1]) <= hr) return true;
+      for (const q of parts) for (let i = 0; i + 1 < q.pl.length; i++) {
+        const a = q.pl[i], b = q.pl[i + 1];
+        if (segDist(a[0], a[1], b[0], b[1], x, y) <= q.w / 2) return true;
+      }
+      let sign = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = torso[i], b = torso[(i + 1) % 4], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+        if (sign === 0) sign = Math.sign(c); else if (Math.sign(c) !== sign) return false;
+      }
+      return true;
+    };
+    if (STY === 'b') {
+      const col = red ? PAL.b.zDot : PAL.b.dot;
+      for (let y = y0 - 2; y <= y1 + 2; y += 3.4) for (let x = x0 - 2; x <= x1 + 2; x += 3.4) {
+        const jx = x + (hash(x, y, 5) - 0.5) * 1.6, jy = y + (hash(y, x, 6) - 0.5) * 1.6;
+        if (inPart(jx, jy)) dot([jx, jy], 2, col, al * (0.45 + 0.55 * hash(x, y, 7)));
+      }
+      return;
+    }
+    if (STY === 'd') {
+      const rimC = mul(red ? PAL.d.zEdge : PAL.d.wEdge, al), rw2 = 2;
+      ctx.lineJoin = 'round';
+      if (st.detail >= 3) {
+        for (const q of parts) polyline(q.pl, q.w + 12, red ? [1, 0.25, 0.2] : PAL.d.glow, al * 0.05, 'round');
+      }
+      for (const q of parts) polyline(q.pl, q.w + 2 * rw2, rimC, 1, 'round');
+      ctx.lineWidth = 2 * rw2; ctx.strokeStyle = css(rimC);
+      ctx.beginPath(); torso.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+      disc(head, hr + rw2, rimC);
+      for (const q of parts) polyline(q.pl, q.w, [0, 0, 0], 1, 'round');
+      poly(torso, [0, 0, 0]);
+      disc(head, hr, [0, 0, 0]);
+      scanInside(inPart, x0 - 2, y0 - 2, x1 + 2, y1 + 2, st.detail >= 3 ? 4 : 6, red ? PAL.d.zStripe : PAL.d.wStripe, al * 0.9);
+      return;
+    }
+    if (isScan()) {
+      const col = red ? PAL.f.zLine : PAL.f.line, rw2 = 2;
+      ctx.lineJoin = 'round';
+      if (STY === 'g') {
+        const rimC = mul(red ? PAL.g.zEdge : PAL.g.wEdge, al);
+        for (const q of parts) polyline(q.pl, q.w + 2 * rw2, rimC, 1, 'round');
+        ctx.lineWidth = 2 * rw2; ctx.strokeStyle = css(rimC);
+        ctx.beginPath(); torso.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+        disc(head, hr + rw2, rimC);
+      }
+      for (const q of parts) polyline(q.pl, q.w, [0, 0, 0], 1, 'round');
+      poly(torso, [0, 0, 0]);
+      disc(head, hr, [0, 0, 0]);
+      scanInsideRows(inPart, x0 - 2, y0 - 2, x1 + 2, y1 + 2, rowAlpha(st, 1), col, STY === 'f', STY === 'f' ? 2 : 0);
+      return;
+    }
+    if (STY === 'e') {
+      const rimC = mul(red ? PAL.e.zEdge : PAL.e.wEdge, al), rw2 = 2;
+      ctx.lineJoin = 'round';
+      if (st.detail >= 3) for (const q of parts) polyline(q.pl, q.w + 12, red ? [1, 0.25, 0.2] : PAL.e.glow, al * 0.05, 'round');
+      for (const q of parts) polyline(q.pl, q.w + 2 * rw2, rimC, 1, 'round');
+      ctx.lineWidth = 2 * rw2; ctx.strokeStyle = css(rimC);
+      ctx.beginPath(); torso.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+      disc(head, hr + rw2, rimC);
+      for (const q of parts) polyline(q.pl, q.w, [0, 0, 0], 1, 'round');
+      poly(torso, [0, 0, 0]);
+      disc(head, hr, [0, 0, 0]);
+      billboardRings(inPart, x0 - 2, y0 - 2, x1 + 2, y1 + 2, [s.x, s.y, s.z], st, red ? PAL.e.zStripe : PAL.e.wStripe, RING_FIG);
+      return;
+    }
+  }
+  const pal = PAL[STY];
+  const rim = mul(red ? pal.zEdge : pal.wEdge, al), fill = STY === 'a' ? mul(red ? pal.zFill : pal.wFill, fillGain(st)) : [0, 0, 0];
+  const stripe = red ? pal.zStripe : pal.wStripe, rw = 2.2;
+  ctx.lineJoin = 'round';
+  if (STY === 'a' && st.detail >= 3) {
+    const halo = red ? [1.0, 0.25, 0.2] : PAL.a.glow;
+    for (const q of parts) polyline(q.pl, q.w + 14, halo, al * 0.06, 'round');
+    disc(head, hr + 7, halo, al * 0.06);
+  }
+  for (const q of parts) polyline(q.pl, q.w + 2 * rw, rim, 1, 'round');
+  ctx.lineWidth = 2 * rw; ctx.strokeStyle = css(rim);
+  ctx.beginPath(); torso.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+  disc(head, hr + rw, rim);
+  for (const q of parts) polyline(q.pl, q.w, fill, 1, 'round');
+  poly(torso, fill);
+  disc(head, hr, fill);
+  if (st.detail >= 3) {
+    for (let k = 1; k <= 4; k++) {
+      const t = k / 5, m = [lerp(neck[0], hip[0], t), lerp(neck[1], hip[1], t)], hw = lerp(sh, hp, t) - 2.5;
+      line([m[0] - px * hw, m[1] - py * hw], [m[0] + px * hw, m[1] + py * hw], 1.3, stripe, al * 0.75);
+    }
+    for (const q of [parts[0], parts[1]]) {
+      const a = q.pl[0], b = q.pl[q.pl.length - 1];
+      for (let k = 1; k <= 2; k++) {
+        const m = [lerp(a[0], b[0], k / 3), lerp(a[1], b[1], k / 3)], hw = q.w / 2 - 1.5;
+        line([m[0] - hw, m[1]], [m[0] + hw, m[1]], 1.1, stripe, al * 0.55);
+      }
+    }
+  }
+}
+// The pulse front: a ring on the floor where the wave is, only over squares the wave reached (walls stop it), with two
+// fainter ripples behind it.
+function drawRing(o, det, tl) {
+  const strength = tl.ring * tl.vis;
+  if (strength <= 0 || tl.front <= 0.05) return;
+  const [ox, oy] = ORIGIN, z = o.sc.player.z || 0, pal = PAL[STY];
+  for (const [r, m] of [[tl.front, 1], [tl.front - 0.35, 0.42], [tl.front - 0.75, 0.18]]) {
+    if (r <= 0.08) continue;
+    const n = Math.max(48, Math.ceil(r * 44));
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, am = (a0 + a1) / 2;
+      if (!det.isR(Math.floor(ox + Math.cos(am) * r), Math.floor(oy + Math.sin(am) * r))) continue;
+      const A = P(ox + Math.cos(a0) * r, oy + Math.sin(a0) * r, z), B = P(ox + Math.cos(a1) * r, oy + Math.sin(a1) * r, z);
+      if (STY === 'b') { if (i % 2 === 0) dot(A, 2.2, pal.ring, strength * m); continue; }
+      line(A, B, 8, pal.glow || pal.ring, 0.1 * strength * m);
+      line(A, B, 1.8, pal.ring, strength * m);
+    }
+  }
+}
+function drawNewScene(o, shapes, tl) {
+  const prims = buildPrims(shapes, MODE);
+  for (const p of prims) {
+    const s = p.s;
+    if (MODE === 'live' && s.dist > tl.front) continue;
+    const st = stateFor(s, o, tl);
+    if (MODE === 'memory' && st.str < 0.18) continue;
+    if (st.str * st.vis <= 0.01) continue;
+    if (p.t === 'prism') drawPrism(p, st);
+    else if (p.t === 'glass') drawGlass(p, st);
+    else if (p.t === 'tree') drawTree(s, st);
+    else if (p.t === 'figure') drawFigure(s, st);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ avatar
+// Stand-in for the game's own 3D model of the player (PlayerAvatar), which stays visible and lit as usual.
+function drawAvatar(o) {
+  const pl = o.sc.player, f = P(pl.x, pl.y, pl.z || 0), h = 0.7 * levelPx(), d = screenFacing(pl);
+  const X = (k) => f[0] + k * h * d, Y = (k) => f[1] - k * h;
+  const quad = (pts, col) => poly(pts.map(([a, b]) => [X(a), Y(b)]), col);
+  const jeans = [0.24, 0.34, 0.48], jeansD = [0.16, 0.23, 0.34], shoe = [0.16, 0.14, 0.13];
+  const hoodie = [0.4, 0.45, 0.35], hoodieD = [0.29, 0.33, 0.25], skin = [0.86, 0.66, 0.5], skinD = [0.7, 0.52, 0.39];
+  quad([[-0.065, 0.48], [0.005, 0.48], [-0.015, 0.03], [-0.07, 0.03]], jeansD);
+  quad([[-0.01, 0.48], [0.065, 0.48], [0.08, 0.03], [0.022, 0.03]], jeans);
+  poly([[X(-0.085), Y(0.035)], [X(-0.005), Y(0.035)], [X(0.0), Y(0.0)], [X(-0.09), Y(0.0)]], shoe);
+  poly([[X(0.015), Y(0.035)], [X(0.1), Y(0.035)], [X(0.11), Y(0.0)], [X(0.012), Y(0.0)]], shoe);
+  quad([[-0.1, 0.8], [-0.045, 0.8], [-0.065, 0.5], [-0.105, 0.5]], hoodieD);
+  quad([[-0.09, 0.82], [0.075, 0.82], [0.07, 0.47], [-0.075, 0.47]], hoodie);
+  quad([[-0.09, 0.82], [-0.03, 0.82], [-0.035, 0.47], [-0.075, 0.47]], hoodieD);
+  quad([[0.035, 0.81], [0.09, 0.8], [0.105, 0.51], [0.06, 0.5]], hoodie);
+  disc([X(-0.088), Y(0.485)], 0.026 * h, skinD);
+  disc([X(0.083), Y(0.49)], 0.028 * h, skin);
+  quad([[-0.02, 0.86], [0.025, 0.86], [0.025, 0.8], [-0.02, 0.8]], skinD);
+  ctx.fillStyle = css(skin);
+  ctx.beginPath(); ctx.ellipse(X(0.01), Y(0.905), 0.068 * h, 0.08 * h, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = css([0.23, 0.17, 0.12]);
+  ctx.beginPath(); ctx.ellipse(X(-0.005), Y(0.935), 0.07 * h, 0.06 * h, 0, Math.PI, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(X(-0.045), Y(0.9), 0.032 * h, 0.05 * h, 0, 0, TAU); ctx.fill();
+}
+
+// ------------------------------------------------------------------------------------------------ frame
+const STYLES = {
+  now: { title: 'Зараз у грі', sub: 'як закомічено (EchoPainter): лише лінії 1–2 px' },
+  a: { title: 'A · Об’ємне ехо', sub: 'темні об’єми з яскравими контурами, спалах там, куди дійшла хвиля' },
+  c: { title: 'C · Чиста графіка', sub: 'лише лінії, але без прихованих ребер і з легким світінням' },
+  b: { title: 'B · Точки луни', sub: 'поверхні з крапок, як сканер; ні ліній, ні заливок' },
+  f: { title: 'F · Рядки', sub: 'усе лише з горизонтальних ліній на одній сітці на весь екран; контури й кути — яскраві кінці рядків' },
+  g: { title: 'G · Рядки + контури', sub: 'ті самі горизонтальні рядки, плюс тонкі контури, як у C' },
+  e: { title: 'E · Лінії луни', sub: 'кільця хвилі обмальовують усе, чого торкнулись: контури, кути й тіло кожного предмета' },
+  d: { title: 'D · Смугасте ехо', sub: 'кожна поверхня з ліній: на стінах і боках — лінії висоти, на верхах — рівні; ближче густіше' },
+};
+const MOMENTS = { pulse: 'хвиля йде', full: 'повне розкриття', memory: 'пам’ять: 5–10 імпульсів тому', live: '' };
+
+function renderFrame(target, o) {
+  ctx = target;
+  ZOOM = o.zoom;
+  const sc = o.sc, pl = sc.player;
+  proj = makeProj(pl.x, pl.y, pl.z || 0, ZOOM, FW / 2, FH / 2 + 70);
+  ORIGIN = [pl.x, pl.y];
+  ORIGIN_Z = pl.z || 0;
+  ctx.save();
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, FW, FH);
+  STY = o.style; RED = o.red;
+  const tl = timeline(o.radius, o.t, o.speed, 1500, 1500, 0.6);
+  WAVE = { t: o.t, speed: o.speed, front: tl.front, done: o.t >= tl.growMs };
+  if (o.memory) {
+    const memR = Math.max(7, o.radius + 2), md = detect(sc, memR);
+    const memShapes = buildShapes(sc, md, (d) => clamp(1.05 - 0.55 * d / memR, 0.3, 1));
+    MODE = 'memory';
+    if (o.style === 'now') drawNowMemory(o, memShapes); else drawNewScene(o, memShapes, tl);
+  }
+  if (tl.vis > 0) {
+    const det = detect(sc, o.radius), shapes = buildShapes(sc, det);
+    MODE = 'live';
+    if (o.style === 'now') drawNowLive(o, shapes, tl);
+    else { drawRing(o, det, tl); drawNewScene(o, shapes, tl); }
+  }
+  MODE = 'live';
+  drawAvatar(o);
+  ctx.restore();
+}
+function label(target, x, y, title, sub, scale = 1) {
+  target.save();
+  target.font = `600 ${Math.round(24 * scale)}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
+  target.fillStyle = '#dde7f3';
+  target.fillText(title, x, y);
+  target.font = `${Math.round(15 * scale)}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
+  target.fillStyle = '#8d9bb0';
+  target.fillText(sub, x, y + Math.round(24 * scale));
+  target.restore();
+}
+const levelOf = (r) => Math.round((r - 4) / 1.2);
+function infoLine(o) {
+  return `Ехолокація ${levelOf(o.radius)} (радіус ${o.radius}) · зум ${Math.round(o.zoom * 100)}% · 1920×1200 · ${MOMENTS[o.moment] || ''}`;
+}
+function momentTime(o) {
+  const grow = o.radius / o.speed * 1000;
+  if (o.moment === 'pulse') return grow * 0.62;
+  if (o.moment === 'memory') return 1e9;
+  return grow + 900;
+}
+
+// ------------------------------------------------------------------------------------------------ shots and UI
+const canvas = document.getElementById('c');
+function options(over) {
+  const o = Object.assign({ style: Q.get('style') || 'a', scene: Q.get('scene') || 'room', radius: +(Q.get('radius') || 4),
+    zoom: +(Q.get('zoom') || 1), speed: +(Q.get('speed') || 18), moment: Q.get('moment') || 'full',
+    red: Q.has('red') ? Q.get('red') === '1' : null, memory: Q.has('memory') ? Q.get('memory') === '1' : null }, over);
+  if (o.red === null) o.red = o.style !== 'now';
+  if (o.memory === null) o.memory = o.moment === 'memory';
+  o.sc = SCENES[o.scene];
+  o.t = o.t ?? momentTime(o);
+  return o;
+}
+function offscreen() { const c = document.createElement('canvas'); c.width = FW; c.height = FH; return c; }
+
+function shot() {
+  const layout = Q.get('layout') || 'single';
+  if (layout === 'single') {
+    const o = options({});
+    canvas.width = FW; canvas.height = FH;
+    renderFrame(canvas.getContext('2d'), o);
+    if (!Q.has('nolabel')) label(canvas.getContext('2d'), 36, 52, `${STYLES[o.style].title} — ${STYLES[o.style].sub}`, infoLine(o) + ' · персонаж — заглушка замість справжньої 3D-моделі');
+  } else if (layout === 'grid') {
+    const styles = (Q.get('styles') || 'now,a,c,b').split(',');
+    canvas.width = FW; canvas.height = FH;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, FW, FH);
+    styles.forEach((st, i) => {
+      const o = options({ style: st }), off = offscreen();
+      renderFrame(off.getContext('2d'), o);
+      const x = (i % 2) * FW / 2, y = Math.floor(i / 2) * FH / 2;
+      g.drawImage(off, x, y, FW / 2, FH / 2);
+      label(g, x + 22, y + 40, STYLES[st].title, STYLES[st].sub, 0.95);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, FW / 2 - 2, FH / 2 - 2);
+    });
+  } else if (layout === 'pair') {
+    const styles = (Q.get('styles') || 'f,g').split(','), [x, y, w, h] = (Q.get('rect') || '540,250,840,680').split(',').map(Number);
+    const head = 62;
+    canvas.width = w * styles.length; canvas.height = h + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    styles.forEach((st, i) => {
+      const o = options({ style: st }), off = offscreen();
+      renderFrame(off.getContext('2d'), o);
+      g.drawImage(off, x, y, w, h, i * w, head, w, h);
+      label(g, i * w + 18, 28, STYLES[st].title, STYLES[st].sub, 0.82);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * w + 1, 1, w - 2, h + head - 2);
+    });
+  } else if (layout === 'crop') {
+    const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
+    renderFrame(off.getContext('2d'), o);
+    canvas.width = w * k; canvas.height = h * k;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(off, x, y, w, h, 0, 0, w * k, h * k);
+  } else if (layout === 'sequence') {
+    const moments = ['pulse', 'full', 'memory'], cw = 780, ch = 660, cx = Number(Q.get('cx') || 960), cy = Number(Q.get('cy') || 575);
+    canvas.width = cw * 3; canvas.height = ch;
+    const g = canvas.getContext('2d');
+    moments.forEach((m, i) => {
+      const o = options({ moment: m, memory: m === 'memory' }), off = offscreen();
+      renderFrame(off.getContext('2d'), o);
+      g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, i * cw, 0, cw, ch);
+      label(g, i * cw + 20, 38, `${i + 1}. ${MOMENTS[m]}`, i === 0 ? 'там, куди дійшла хвиля, усе спалахує' : i === 1 ? 'тримається 1.5 с, потім гасне 1.5 с' : (Q.get('style') === 'e' ? 'тьмяні контури без кілець; зомбі не пам’ятаються' : ['f', 'g'].includes(Q.get('style')) ? 'тьмяні рідкі рядки; зомбі не пам’ятаються' : 'тьмяні контури й рідкі лінії; зомбі не пам’ятаються'), 0.9);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, 1, cw - 2, ch - 2);
+    });
+  }
+  document.title = 'ready';
+}
+
+let ui = { style: 'g', scene: 'room', level: 0, zoom: 1, speed: 18, memory: true, red: true, auto: false };
+let lastClick = -1e9, lastAuto = 0;
+function buildUI() {
+  const el = document.getElementById('ui');
+  const groups = [
+    ['style', [['now', 'Зараз'], ['a', 'A · Об’ємне'], ['c', 'C · Графіка'], ['b', 'B · Точки'], ['d', 'D · Смуги'], ['e', 'E · Лінії луни'], ['f', 'F · Рядки'], ['g', 'G · Рядки+контури']]],
+    ['scene', [['room', 'Кімната'], ['yard', 'Двір']]],
+    ['zoom', [[0.75, '75%'], [1, '100%'], [1.5, '150%']]],
+    ['speed', [[18, 'хвиля 18'], [9, '9'], [5, '5 кл/с']]],
+  ];
+  el.innerHTML = '';
+  const btn = (text, cls, fn) => { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = fn; el.appendChild(b); return b; };
+  const sep = () => { const s = document.createElement('span'); s.className = 'sep'; el.appendChild(s); };
+  btn('Клацнути (K)', 'go', click);
+  sep();
+  for (const [key, opts] of groups) {
+    for (const [v, t] of opts) btn(t, ui[key] === v ? 'on' : '', () => { ui[key] = v; if (key === 'style') ui.red = v === 'a' ? ui.red : ui.red; buildUI(); click(); });
+    sep();
+  }
+  const lab = document.createElement('label');
+  lab.innerHTML = `рівень <input type="range" min="0" max="10" value="${ui.level}"> <b>${ui.level}</b>`;
+  lab.querySelector('input').oninput = (e) => { ui.level = +e.target.value; lab.querySelector('b').textContent = ui.level; };
+  lab.querySelector('input').onchange = () => click();
+  el.appendChild(lab);
+  sep();
+  btn('Пам’ять', ui.memory ? 'on' : '', () => { ui.memory = !ui.memory; buildUI(); });
+  btn('Червоні зомбі', ui.red ? 'on' : '', () => { ui.red = !ui.red; buildUI(); });
+  btn('Авто 4 с', ui.auto ? 'on' : '', () => { ui.auto = !ui.auto; buildUI(); });
+}
+function click() { lastClick = performance.now(); }
+function loop(now) {
+  if (ui.auto && now - lastClick > 4000) click();
+  const radius = Math.round((4 + 12 * ui.level / 10) * 10) / 10;
+  const o = options({ style: ui.style, scene: ui.scene, radius, zoom: ui.zoom, speed: ui.speed, red: ui.red,
+    memory: ui.memory, moment: 'live', t: now - lastClick });
+  renderFrame(canvas.getContext('2d'), o);
+  label(canvas.getContext('2d'), 36, 52, `${STYLES[o.style].title} — ${STYLES[o.style].sub}`,
+    `Ехолокація ${ui.level} (радіус ${radius}) · зум ${Math.round(o.zoom * 100)}% · хвиля ${o.speed} кл/с · K — клацнути`);
+  requestAnimationFrame(loop);
+}
+if (SHOT) shot();
+else {
+  buildUI();
+  addEventListener('keydown', (e) => {
+    if (e.key === 'k' || e.key === 'K' || e.key === 'л' || e.key === 'Л') click();
+    const map = { 1: 'now', 2: 'a', 3: 'c', 4: 'b', 5: 'd', 6: 'e', 7: 'f', 8: 'g' };
+    if (map[e.key]) { ui.style = map[e.key]; buildUI(); click(); }
+  });
+  click();
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

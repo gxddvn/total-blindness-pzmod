@@ -68,6 +68,34 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D8: Look G, the echo as solids made of level rows (owner, 2026-10-19)
+
+The owner looked at the V18 line drawings in the game (two short runs on 2026-09-30) and rejected their look before
+the full test. Before any code, a concept renderer ([concept/echo-concept.html](concept/echo-concept.html): the game's
+own projection, the owner's 1920×1200 screen, level 0 range, and only what the mod can draw) showed the committed look
+next to alternatives, round by round, until the owner chose **G**:
+- **Look.** Every detected object is a few simple solids drawn back to front. Each face the camera sees is black, so
+  nearer things hide what is behind, and carries **level rows**: 1-px lines every 5 screen pixels that line up across
+  the whole screen, so the whole picture reads as one image made of rows. Thin outlines trace every edge and corner,
+  with a soft glow near the player. Details (door panels, a fridge's doors, a stove's burners, book spines) are fine
+  lines cut into the rows. Zombies are solid **red** silhouettes with rows; people and animals white.
+- **Wave.** The front is a ring on the floor drawn only where the wave went (walls stop it), with two fainter ripples
+  behind it; surfaces flash as it reaches them, then the picture holds and fades. The owner: «як йде хвиля це гарно
+  ти зробив, так і зробимо».
+- **Memory** draws the same solids dimly: blue-grey outlines and rows every 10 px, no details, no door leaves, no
+  characters. Recognized sounds use the pulse's look.
+- **Rejected on the way:** the committed thin wireframe; A, dark shaded volumes with glowing edges; B, a point cloud;
+  C, outlines only; D, lines along each face's own direction; E, the wave's own rings drawn on every surface; F, rows
+  with no outlines at all (edges only as brighter row ends). «Всі лінії йдуть горизонтально, щоб малювалась загальна
+  картина» decided for rows; outlines (G over F) because the owner kept C's contours as half of the request.
+- **Technique.** A face's rows are one textured quad: a tall texture of 1-px rows, its v taken from the screen y
+  (`renderPoly` with a UV per corner, [game-api.md](game-api.md#drawing-primitives)); black faces are plain quads.
+  The text above a player's head is drawn before our overlay, so faces leave room for it while it shows.
+- **Workflow.** Visual changes are shown as a concept image before code. The owner: «перед тим як виправляти ти робиш
+  мені концепт скрін, щоб я не витрачав час на заход в гру».
+- Refines D7's look; D7's other points (the shader only paints black, everything is drawn per player, memory keeps
+  structure) still hold.
+
 ### D7: Spec v3, echolocation as abstract shapes of detected objects (owner, 2026-09-29)
 
 After first seeing the shader picture in the game, the owner rejected it: it was the real camera image revealed in

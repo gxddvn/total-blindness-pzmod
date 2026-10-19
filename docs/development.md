@@ -78,6 +78,23 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
   `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
 - Passing all of this proves nothing about in-game behaviour.
 
+### Concept screens before visual changes
+
+Visual changes are shown to the owner as concept images first (design D8). `docs/concept/echo-concept.html` draws a
+room and a yard in the game's projection, on a 1920×1200 screen, with only what the mod can draw; its `now` style
+ports the committed painter, `g` is the current look. Open it in a browser for the animated version (K clicks, 1–8
+switch styles), or render stills with headless Chrome:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+  --force-device-scale-factor=1 --window-size=1920,1200 --screenshot=out.png \
+  "file://$PWD/docs/concept/echo-concept.html?shot=1&style=g&scene=room&moment=full"
+```
+
+Query: `style` (now, a, b, c, d, e, f, g), `scene` (room, yard), `moment` (pulse, full, memory), `radius`, `zoom`,
+`speed`; `layout=pair&styles=f,g&rect=x,y,w,h` (side by side, 1:1 crops; window height + 62), `layout=sequence`
+(pulse, full, memory; 2340×660), `layout=crop&rect=…&k=1.5` (a zoomed detail).
+
 ## CI on GitHub
 
 `.github/workflows/checks.yml` runs on every push and pull request (master spec §33; nothing local depends on it):
