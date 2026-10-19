@@ -36,6 +36,16 @@ return M
     def test_extra_end(self):
         self.assertIn("'end' without an open function/if/do block", errors("local x = 1\nend\n"))
 
+    def test_remainder_that_may_go_negative(self):
+        hint = "'%' in the game's Lua (Kahlua) is Java's remainder"
+        for src in ("local d = math.floor(a / b + 0.5) % 8 + 1\n", "local j = (i - 2) % n + 1\n",
+                    "local k = obj:method() % 4\n", "local k = (math.floor(k) - 1) % #frames\n"):
+            self.assertTrue(any(m.startswith(hint) for m in errors(src)), src)
+        for src in ("local j = i % n + 1\n", "local p = (phase + moved * 2) % TWO_PI\n",
+                    "local b = ((k * 7 + 3) % 5) / 4\n", "if (a) % 2 == 0 then end\n",
+                    "local s = string.format('%d %%', 3)\n"):
+            self.assertEqual(errors(src), [], src)
+
     def test_brackets(self):
         self.assertIn("'(' is never closed", errors("print((1)\n"))
         self.assertIn("unmatched '}'", errors("local t = 1 }\n"))

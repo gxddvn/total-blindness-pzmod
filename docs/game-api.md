@@ -651,6 +651,11 @@ unless tagged otherwise.
   is written with a type byte per key and per value (0 string, 1 number as a double, 2 nested table,
   3 boolean) and read back with `rawset`. Numeric keys stay numbers after a save and load. Other value types
   are skipped (`canSave`).
+- **The remainder operator** `[bytecode]` (`se/krka/kahlua/vm/KahluaThread.primitiveMath`, `MOD`): `a % b` is Java's
+  remainder, `a - (int)(a / b) * b`, rounded towards zero, so it is negative for a negative `a` (`-1 % 8` is `-1`; in
+  Lua 5.1, which runs the tests, it is `7`). It once made every facing north of east find no figure frame. The mod
+  wraps such values with `FigureSprites.wrap(a, n)` (`a - math.floor(a / n) * n`), and `tools/validate.py` rejects a
+  `%` whose left side may go negative (a call's result, or a group with a minus).
 - **Squares for memory** `[install]`: `square:HasStairs()` (`server/RainBarrel/BuildingObjects/RainCollectorBarrel.lua:66`),
   `square:getFloor()` (86 uses), a sprite's `getName()` with street tiles named `blends_street_01_*`
   (`server/BuildingObjects/ISShovelGroundCursor.lua:109`), and `square:getZone():getType()`

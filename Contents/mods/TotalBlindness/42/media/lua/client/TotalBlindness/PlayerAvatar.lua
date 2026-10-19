@@ -70,7 +70,7 @@ end
 
 ---Pure: which frame of a stride (1..frames) the walk cycle's phase (radians) is at.
 function PlayerAvatar.strideFrame(phase, frames)
-    return math.floor(phase / TWO_PI * frames) % frames + 1
+    return FigureSprites.wrap(math.floor(phase / TWO_PI * frames), frames) + 1
 end
 
 local function walkerFor(playerIndex, player, now)

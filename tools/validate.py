@@ -33,6 +33,13 @@ BANNED_LUA_NAMES = {
     "loadstream": "removed in 42.20.4",
 }
 KAHLUA_UNSUPPORTED_OPS = {"//", "::", "<<", ">>", "&", "~", "|"}
+LUA_KEYWORDS = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil",
+                "not", "or", "repeat", "return", "then", "true", "until", "while"}
+# Kahlua's % is Java's remainder, a - (int)(a / b) * b (KahluaThread.primitiveMath): -1 % 8 is -1, not 7 as in Lua 5.1,
+# and the tests' Lua 5.1 cannot show it. A left side that may go negative (a call's result, or a group with a minus)
+# is an error: the mod wraps such values with FigureSprites.wrap.
+REMAINDER_HINT = ("'%' in the game's Lua (Kahlua) is Java's remainder, negative for a negative left side: "
+                  "use FigureSprites.wrap or keep the left side a plain name or a group without '-'")
 WRONG_CASE_DIRS = {"Common", "Media", "Lua", "Client", "Server", "Shared", "Scripts", "Textures", "Sound", "UI"}
 PHASE_STATUSES = {"TODO", "IN PROGRESS", "BLOCKED", "COMPLETE"}
 
@@ -168,18 +175,22 @@ def check_lua_source(src):
     errors, names = [], []
     blocks, brackets = [], []
     closing = {")": "(", "]": "[", "}": "{"}
+    tokens, opened = [], {}  # opened: index of a ')' -> index of its '('
     try:
         for kind, value, line in lua_tokens(src):
+            tokens.append((kind, value, line))
             if kind == "op":
                 if value in "([{":
-                    brackets.append((value, line))
+                    brackets.append((value, line, len(tokens) - 1))
                 elif value in closing:
                     if brackets and brackets[-1][0] == closing[value]:
-                        brackets.pop()
+                        opened[len(tokens) - 1] = brackets.pop()[2]
                     else:
                         errors.append((line, f"unmatched '{value}'"))
                 elif value in KAHLUA_UNSUPPORTED_OPS:
                     errors.append((line, f"operator '{value}' is not Lua 5.1 (Kahlua)"))
+                elif value == "%" and remainder_may_go_negative(tokens, opened):
+                    errors.append((line, REMAINDER_HINT))
             elif kind == "name":
                 names.append((value, line))
                 if value in ("function", "if", "do", "repeat"):
@@ -200,8 +211,21 @@ def check_lua_source(src):
         errors.append((e.line, e.message))
         return errors, names
     errors += [(line, f"'{kw}' is never closed") for kw, line in blocks]
-    errors += [(line, f"'{b}' is never closed") for b, line in brackets]
+    errors += [(line, f"'{b}' is never closed") for b, line, _ in brackets]
     return errors, names
+
+
+def remainder_may_go_negative(tokens, opened):
+    """Whether the left side of the '%' just read (the last token) is a call's result or a group with a minus."""
+    close = len(tokens) - 2
+    if close < 0 or tokens[close][:2] != ("op", ")") or close not in opened:
+        return False
+    start = opened[close]
+    if any(t[:2] == ("op", "-") for t in tokens[start + 1:close]):
+        return True
+    before = tokens[start - 1] if start > 0 else None
+    return before is not None and ((before[0] == "name" and before[1] not in LUA_KEYWORDS)
+                                   or before[:2] in (("op", ")"), ("op", "]")) or before[0] == "string")
 
 
 # --- checks ---------------------------------------------------------------------------------

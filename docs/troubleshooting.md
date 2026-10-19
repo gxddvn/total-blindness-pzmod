@@ -64,6 +64,8 @@ With `-debug`, Lua errors also show an on-screen error counter.
   / `(furniture) failed`, after which it no longer sits that way). Send the line.
 - **People and zombies are line figures, not the game's models.** Look for `figure frames not found`
   (`media/ui/TotalBlindness_Figures.png` is missing from the mod) or `without fills` (the game refused the quad call).
+  Line figures only when facing some ways (north, north-east, north-west, west) were the first V24 build's bug (the
+  game's `%`, docs/game-api.md §8), fixed since; if they come back, send a screenshot with the way the figure faced.
 - **Furniture in front of you does not cover you** (or covers you when it is behind you). Look for `drawing pulses
   again in front of the player failed` or `drawing memory again in front of the player failed`; otherwise send a
   screenshot with where you stood.

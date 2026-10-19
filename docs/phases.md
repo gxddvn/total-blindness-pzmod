@@ -788,3 +788,9 @@ around the player and also darkens the character. See design D4.
     `luac -l` over the changed modules shows they read only the game's and Lua's own globals.
 - Lua tests: 175, up from 161 (new: image quads, frame choice and placement, figures as frames, the stride frame,
   drawing again in front for pulses and memory, in split-screen and only after a whole frame, the dashboard check).
+- **After the owner's first look (2026-10-19 20:16: 95 pulses, no mod errors).** «Під деякими углами все одно бачимо
+  стару графіку» and zombies «іноді скаче до старого варіку»: the game's Lua takes `%` as Java's remainder (negative
+  for a negative left side; docs/game-api.md §8), so every facing north of east picked direction 0 or below, found no
+  frame and fell back to the line figure. `FigureSprites.wrap` now wraps directions and frame numbers; a vertical
+  edge of a solid took its crease from the wrong face for the same reason (`EchoPainter`). `tools/validate.py` rejects
+  a `%` whose left side may go negative, which the tests' Lua 5.1 cannot show. Lua tests: 176.

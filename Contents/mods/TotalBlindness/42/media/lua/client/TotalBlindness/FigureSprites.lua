@@ -64,13 +64,19 @@ function FigureSprites.available()
     return ready and LinePainter.quadsEnabled()
 end
 
+---Pure: a wrapped into 0..n-1 for any integer a. Not a % n: the game's Lua (Kahlua) takes the remainder as Java
+---does, a - (int)(a / b) * b, which is negative for a negative a (-1 % 8 is -1, not 7 as in Lua 5.1).
+function FigureSprites.wrap(a, n)
+    return a - math.floor(a / n) * n
+end
+
 ---Pure: which of the eight frame directions faces (fx, fy): 1 east, 2 south-east, 3 south ... clockwise on the map
 ---(y points south).
 function FigureSprites.direction(fx, fy)
     if fx == 0 and fy == 0 then
         return 3
     end
-    return math.floor(math.atan2(fy, fx) / EIGHTH + 0.5) % 8 + 1
+    return FigureSprites.wrap(math.floor(math.atan2(fy, fx) / EIGHTH + 0.5), 8) + 1
 end
 
 ---Pure: the frame { x, y, w, h, ax, ay } for a set (PERSON or ZOMBIE), a pose, a direction (1..8) and a frame number
@@ -82,7 +88,7 @@ function FigureSprites.frame(set, pose, direction, k)
     if frames == nil or #frames == 0 then
         return nil
     end
-    return frames[(math.floor(k or 1) - 1) % #frames + 1]
+    return frames[FigureSprites.wrap(math.floor(k or 1) - 1, #frames) + 1]
 end
 
 ---@return integer how many frames a pose has (a stride's frames for walk and run), 0 when none

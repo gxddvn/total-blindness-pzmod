@@ -284,7 +284,7 @@ local function prism(p)
                 line(bx[i], by[i], bx[j], by[j], BASE)
             end
         end
-        local prev = (i - 2) % n + 1
+        local prev = i > 1 and i - 1 or n
         if (seen[i] or seen[prev]) and not (skipV and skipV[i]) then
             line(bx[i], by[i], tx[i], ty[i], (seen[i] and seen[prev]) and CREASE or SILHOUETTE)
         end

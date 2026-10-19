@@ -17,6 +17,25 @@ function tests.eight_directions_clockwise_from_east()
     T.eq(FigureSprites.direction(0, 0), 3, "facing nowhere: towards the camera's left, as the game does")
 end
 
+-- The game's Lua takes % as Java's remainder (-1 % 8 is -1 there): facings north of east once found no frame, so the
+-- player and zombies turned back into line figures. These run in Lua 5.1, whose % is floored, so they check the
+-- wrap's own arithmetic; tools/validate.py rejects a % whose left side may go negative.
+function tests.wrap_keeps_negative_numbers_in_range_without_the_remainder_operator()
+    T.eq(FigureSprites.wrap(-1, 8), 7, "-1 -> 7")
+    T.eq(FigureSprites.wrap(-4, 8), 4, "-4 -> 4")
+    T.eq(FigureSprites.wrap(-8, 8), 0, "-8 -> 0")
+    T.eq(FigureSprites.wrap(-9, 8), 7, "-9 -> 7")
+    T.eq(FigureSprites.wrap(0, 8), 0, "0 stays")
+    T.eq(FigureSprites.wrap(9, 8), 1, "9 -> 1")
+    for k = 0, 7 do
+        local angle = -k * math.pi / 4
+        local d = FigureSprites.direction(math.cos(angle), math.sin(angle))
+        T.truthy(d >= 1 and d <= 8, "facing " .. k .. " eighths north of east is a direction (" .. tostring(d) .. ")")
+    end
+    T.eq(FigureSprites.direction(-1, -1), 6, "north-west")
+    T.eq(FigureSprites.direction(-1, -0.001), 5, "just north of west")
+end
+
 function tests.frames_wrap_around_their_pose()
     local strides = FigureSprites.frameCount(FigureSprites.PERSON, "walk")
     T.eq(strides, 8, "a stride of eight frames")
