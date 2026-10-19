@@ -607,21 +607,61 @@ function EchoSolids.cutLow(solid, x, y)
     return solid.cutV ~= nil and EchoShapes.facesCamera(solid.cutV, solid.cutLine, x, y)
 end
 
----Pure: how far from the origin solids may be drawn within `budget` draws, nearest first (math.huge: all of them).
-function EchoSolids.reach(solids, budget)
-    local byDistance = {}
+local function byDistance(a, b)
+    return a.dist < b.dist
+end
+
+---Pure: the solids' costs by distance, once per pulse, so a frame can plan how far each pulse it draws may go:
+---{ dists, sums }, distinct distances ascending and the cost of every solid up to each.
+function EchoSolids.costTable(solids)
+    local sorted = {}
     for i = 1, #solids do
-        byDistance[i] = solids[i]
+        sorted[i] = solids[i]
     end
-    table.sort(byDistance, function(a, b) return a.dist < b.dist end)
-    local spent = 0
-    for i = 1, #byDistance do
-        spent = spent + byDistance[i].cost
-        if spent > budget then
-            return i > 1 and byDistance[i - 1].dist or 0
+    table.sort(sorted, byDistance)
+    local dists, sums = {}, {}
+    local n, spent = 0, 0
+    for i = 1, #sorted do
+        local s = sorted[i]
+        spent = spent + s.cost
+        if n > 0 and dists[n] == s.dist then
+            sums[n] = spent -- the same distance: drawn together or not at all
+        else
+            n = n + 1
+            dists[n], sums[n] = s.dist, spent
         end
     end
-    return math.huge
+    return { dists = dists, sums = sums }
+end
+
+---Pure: how far from the origin solids may be drawn, nearest first, within `budget` draws and `limit` tiles (the
+---front): the farthest distance that fits (limit itself when all within it fit; -1 when none does), and what drawing
+---up to it costs.
+---@return number reach, number spent
+function EchoSolids.reachIn(costs, budget, limit)
+    local dists, sums = costs.dists, costs.sums
+    -- The last distance within the limit whose sum fits: sums only grow, so a binary search finds it.
+    local low, high = 0, #dists
+    while low < high do
+        local middle = math.floor((low + high + 1) / 2)
+        if dists[middle] <= limit and sums[middle] <= budget then
+            low = middle
+        else
+            high = middle - 1
+        end
+    end
+    if low == #dists or (dists[low + 1] > limit) then
+        return limit, low > 0 and sums[low] or 0 -- everything within the limit fits
+    end
+    if low == 0 then
+        return -1, 0
+    end
+    return dists[low], sums[low]
+end
+
+---Pure: how far from the origin solids may be drawn within `budget` draws, nearest first (math.huge: all of them).
+function EchoSolids.reach(solids, budget)
+    return (EchoSolids.reachIn(EchoSolids.costTable(solids), budget, math.huge))
 end
 
 return EchoSolids

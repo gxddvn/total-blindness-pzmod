@@ -11,6 +11,7 @@ local EcholocationController = require("TotalBlindness/EcholocationController")
 local JoypadEcho = require("TotalBlindness/JoypadEcho")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local Hearing = require("TotalBlindness/Hearing")
+local OwnSounds = require("TotalBlindness/OwnSounds")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 local MapBlock = require("TotalBlindness/MapBlock")
@@ -20,8 +21,8 @@ local SurgeryMenu = require("TotalBlindness/SurgeryMenu")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
-    EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, SpatialMemory, MemoryRenderer, MapBlock,
-    ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
+    EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, OwnSounds, SpatialMemory, MemoryRenderer,
+    MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -58,6 +59,7 @@ local function onCreatePlayer(playerIndex, player)
     EcholocationController.reset(playerIndex)
     EchoStore.clear(playerIndex)
     Hearing.reset(playerIndex)
+    OwnSounds.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
 end
@@ -72,9 +74,9 @@ end
 ---@param player IsoPlayer
 local function onPlayerUpdate(player)
     Darkness.update(player)
-    PlayerAvatar.update(player)
     EcholocationController.update(player)
     Hearing.update(player)
+    OwnSounds.update(player)
     SpatialMemory.update(player)
     MapBlock.update(player)
 end
@@ -85,6 +87,8 @@ local function onPlayerDeath(player)
     PlayerAvatar.onPlayerDeath(player)
     EcholocationRenderer.reset(playerIndex)
     EchoStore.clear(playerIndex)
+    Hearing.reset(playerIndex)
+    OwnSounds.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
 end
 
@@ -93,19 +97,23 @@ Events.OnCreatePlayer.Add(onCreatePlayer)
 Events.OnNewGame.Add(onNewGame)
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
 Events.OnPlayerDeath.Add(onPlayerDeath)
-Events.OnClothingUpdated.Add(PlayerAvatar.onClothingUpdated)
 Events.OnFillInventoryObjectContextMenu.Add(SerumMenu.onFillInventoryContextMenu)
 Events.OnFillWorldObjectContextMenu.Add(SurgeryMenu.onFillWorldObjectContextMenu)
 Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
 Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
-Events.OnKeyPressed.Add(PlayerAvatar.onKeyPressed)
+if Events.OnWeaponSwingHitPoint ~= nil then
+    Events.OnWeaponSwingHitPoint.Add(OwnSounds.onSwingHitPoint)
+else
+    Log.warn("Events.OnWeaponSwingHitPoint is not available; shots and blows will not echo")
+end
 -- Draw order before the UI, over the world the shader painted black: holding the black, remembered structure, pulse
--- shapes, sounds, debug numbers. The player's own body is a UI model and comes after.
+-- shapes, sounds, the player's own body, debug numbers.
 Events.OnPreUIDraw.Add(Darkness.render)
 Events.OnPreUIDraw.Add(MemoryRenderer.render)
 Events.OnPreUIDraw.Add(EcholocationRenderer.render)
 Events.OnPreUIDraw.Add(SoundRenderer.render)
+Events.OnPreUIDraw.Add(PlayerAvatar.render)
 Events.OnPreUIDraw.Add(DebugOverlay.render)
 if Events.OnWorldSound ~= nil then
     Events.OnWorldSound.Add(Hearing.onWorldSound)

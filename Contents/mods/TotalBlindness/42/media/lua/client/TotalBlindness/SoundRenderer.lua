@@ -4,8 +4,10 @@
 ---    rings that leave it one after another. Louder sounds send more rings and stay longer.
 ---  * partial: the same indicator with a small sign of the kind of source (Config.hearing.showSourceHints).
 ---  * recognized: the source in echolocation's language (look G: EchoSolids drawn by EchoPainter), frozen as it was
----    when heard: a character's silhouette in its pose, a vehicle, a doorway, a window, a barricade's planks, a piece
----    of furniture; with one faint ring, so it still reads as a sound. Its solids are built once per sound.
+---    when heard: a vehicle, a doorway, a window, a barricade's planks, a piece of furniture; with one faint ring, so it
+---    still reads as a sound. Its solids are built once per sound. A character (a zombie, an animal, a person) is its
+---    silhouette in its pose where it was last heard, and stays while it keeps being heard (HeardFigures, design D9),
+---    unless a pulse caught it later (EcholocationRenderer.shows).
 ---Nothing else of the world is drawn here.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
@@ -16,12 +18,15 @@ local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
 local EchoSolids = require("TotalBlindness/EchoSolids")
 local EchoPainter = require("TotalBlindness/EchoPainter")
+local EchoShapes = require("TotalBlindness/EchoShapes")
+local HeardFigures = require("TotalBlindness/HeardFigures")
+local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local Darkness = require("TotalBlindness/Darkness")
 
 local SoundRenderer = {}
 
 ---Numbers from the last frame, for DebugOverlay.
-SoundRenderer.stats = { markers = 0, dashes = 0, recognized = 0, partial = 0, unknown = 0 }
+SoundRenderer.stats = { markers = 0, dashes = 0, recognized = 0, partial = 0, unknown = 0, figures = 0 }
 
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
@@ -33,7 +38,7 @@ local RING_POINTS = 12
 local SHAPE_DETAIL = 3 -- recognized sources are drawn as finely as a pulse's middle distance
 
 -- Per-frame drawing state.
-local proj, now
+local proj, now, drawingPlayer
 
 local function dashedLine(ax, ay, bx, by)
     local style = Config.render
@@ -122,16 +127,18 @@ local function drawSound(event)
     end
     if recognition == SoundClassifier.RECOGNIZED then
         stats.recognized = stats.recognized + 1
-        local solids = event.solids
-        if solids == nil then
-            solids = EchoSolids.build({ event.reveal })
-            event.solids = solids
+        if event.reveal.kind ~= EchoShapes.FIGURE then -- a character's silhouette is HeardFigures'
+            local solids = event.solids
+            if solids == nil then
+                solids = EchoSolids.build({ event.reveal })
+                event.solids = solids
+            end
+            drawingKind = event.reveal.kind
+            for i = 1, #solids do
+                EchoPainter.solid(solids[i], fade, 0, SHAPE_DETAIL)
+            end
+            drawingKind = nil
         end
-        drawingKind = event.reveal.kind
-        for i = 1, #solids do
-            EchoPainter.solid(solids[i], fade, 0, SHAPE_DETAIL)
-        end
-        drawingKind = nil
         LinePainter.style(1, 1, 1, 1, Config.render.thickness)
         indicator(event.x, event.y, event.z, event, 1, age, strength * 0.4)
         return
@@ -147,10 +154,21 @@ local function drawSound(event)
     end
 end
 
+---A character the player still hears, where it was last heard, unless a pulse caught it since.
+local function drawFigure(record, alpha, flash)
+    if EcholocationRenderer.shows(drawingPlayer, record.source, record.heardAt) then
+        return
+    end
+    local figure = record.figure
+    SoundRenderer.stats.figures = SoundRenderer.stats.figures + 1
+    EchoPainter.figureAt(figure, alpha, flash, SHAPE_DETAIL, figure.x, figure.y, figure.z)
+end
+
 local function renderAll()
     now = getTimestampMs()
     local stats = SoundRenderer.stats
     stats.markers, stats.dashes, stats.recognized, stats.partial, stats.unknown = 0, 0, 0, 0, 0
+    stats.figures = 0
     for playerIndex = 0, 3 do
         local player = Darkness.isActive(playerIndex) and getSpecificPlayer(playerIndex) or nil
         if player ~= nil and not player:isDead() then
@@ -167,6 +185,12 @@ local function renderAll()
             EchoPainter.begin(proj, player:getX(), player:getY(), EchoPainter.LIVE)
             LinePainter.style(1, 1, 1, 1, Config.render.thickness)
             EchoStore.forEach(playerIndex, drawSound)
+            if not failedKinds[EchoShapes.FIGURE] then
+                drawingPlayer, drawingKind = playerIndex, EchoShapes.FIGURE
+                local settings = Config.hearing
+                HeardFigures.forEach(playerIndex, now, settings.figureHoldMs, settings.figureFadeMs, drawFigure)
+                drawingKind = nil
+            end
             stats.dashes = stats.dashes + (Config.render.maxDashesPerFrame - LinePainter.remaining())
         end
     end

@@ -75,4 +75,74 @@ function tests.zombie_activity_ranks_attack_approach_steps_idle()
     T.eq(stepsFar, 0, "steps are only heard close")
 end
 
+-- World sounds as Events.OnWorldSound brings them, for one blind player 0 standing at (10.5, 10.5).
+local function inWorld(test)
+    local BlindnessManager = require("TotalBlindness/BlindnessManager")
+    local EchoPulse = require("TotalBlindness/EchoPulse")
+    local EchoStore = require("TotalBlindness/EchoStore")
+    local HeardFigures = require("TotalBlindness/HeardFigures")
+    local OwnSounds = require("TotalBlindness/OwnSounds")
+    local real = { instanceof = instanceof, getSpecificPlayer = getSpecificPlayer, getTimestampMs = getTimestampMs,
+        getCell = getCell, isActive = BlindnessManager.isActive, multiplier = BlindnessManager.hearingMultiplier,
+        send = EchoPulse.send }
+    local sent = {}
+    local player = { classes = { IsoPlayer = true } }
+    function player:getPlayerNum() return 0 end
+    function player:getX() return 10.5 end
+    function player:getY() return 10.5 end
+    function player:getZ() return 0 end
+    function player:isDead() return false end
+    function player:isPlayerMoving() return false end
+    function player:isSpeaking() return false end
+    function player:isDoingActionThatCanBeCancelled() return true end
+    function player:getVehicle() return nil end
+    instanceof = function(object, class)
+        return type(object) == "table" and object.classes ~= nil and object.classes[class] == true
+    end
+    getSpecificPlayer = function(i) return i == 0 and player or nil end
+    getTimestampMs = function() return 100000 end
+    getCell = function() return { getGridSquare = function() return nil end } end
+    BlindnessManager.isActive = function() return true end
+    BlindnessManager.hearingMultiplier = function() return 1 end
+    EchoPulse.send = function(_, radius, _, kind) sent[#sent + 1] = { radius = radius, kind = kind } end
+    EchoStore.clear(0)
+    HeardFigures.clear(0)
+    OwnSounds.reset(0)
+    local ok, err = pcall(test, player, sent, EchoStore, HeardFigures, OwnSounds)
+    instanceof, getSpecificPlayer, getTimestampMs, getCell = real.instanceof, real.getSpecificPlayer,
+        real.getTimestampMs, real.getCell
+    BlindnessManager.isActive, BlindnessManager.hearingMultiplier = real.isActive, real.multiplier
+    EchoPulse.send = real.send
+    EchoStore.clear(0)
+    HeardFigures.clear(0)
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function tests.the_players_own_sound_echoes_and_is_no_marker()
+    inWorld(function(player, sent, EchoStore, _, OwnSounds)
+        Hearing.onWorldSound(10, 10, 0, 20, 10, player) -- hammering where they stand
+        T.eq(EchoStore.count(0), 0, "not a sound they hear")
+        OwnSounds.update(player)
+        T.eq(#sent, 1, "an echo of its own")
+    end)
+end
+
+function tests.a_zombie_heard_clearly_stays_as_a_silhouette()
+    inWorld(function(_, sent, EchoStore, HeardFigures)
+        local zombie = { classes = { IsoZombie = true } }
+        function zombie:getX() return 13.5 end
+        function zombie:getY() return 10.5 end
+        function zombie:getZ() return 0 end
+        function zombie:getDir() return { dx = function() return -1 end, dy = function() return 0 end } end
+        function zombie:isCrawling() return false end
+        function zombie:isAttacking() return false end
+        Hearing.onWorldSound(13, 10, 0, 20, 20, zombie)
+        T.eq(#sent, 0, "a zombie's sound is no echo of the player's")
+        T.eq(EchoStore.count(0), 1, "its ring shows")
+        T.truthy(HeardFigures.heardSince(0, zombie, 0), "and it stays as a silhouette while it is heard")
+    end)
+end
+
 return tests

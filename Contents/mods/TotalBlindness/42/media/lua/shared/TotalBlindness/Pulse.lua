@@ -41,42 +41,47 @@ function Pulse.timeline(snapshot, now, waveSpeed, holdMs, fadeMs, ringFadeFrom)
     return front, visibility, ring
 end
 
----Pure: what shows while a new pulse sweeps through the previous one (spec v2 §16, §66: a sequence of scans, like
----a beacon; a new ping never blanks the picture). Inside the new front the new snapshot shows; beyond it, measured
----from the new pulse's origin, the previous one, held as bright as it was when the new pulse began (it neither flashes
----back to full nor fades out from under the sweep), and never brighter than the new picture, so both fade out
----together. The previous picture is gone once the new front has covered all of it, even if the player moved.
----@param current table|nil the latest snapshot { time, radius, x, y }
----@param previous table|nil the one before it
----@param out table|nil filled and returned instead of a new table (the renderer reuses one per player)
----@return table view: currentFront, currentVisibility and currentRing of the latest pulse; previousFront and
----  previousVisibility of what still shows of the previous one (visibility 0 when nothing does); the latest pulse's
----  origin originX, originY
-function Pulse.sweep(current, previous, now, waveSpeed, holdMs, fadeMs, ringFadeFrom, out)
-    local view = out or {}
-    view.currentFront, view.currentVisibility, view.currentRing = 0, 0, 0
-    view.previousFront, view.previousVisibility = 0, 0
-    if current == nil then
-        current, previous = previous, nil
+---Pure: what shows of each pulse a player still sees (spec v2 §16, §66: a sequence of scans, like a beacon; a new ping
+---never blanks the picture; design D9: a sound the player makes sends a pulse of its own, often a small one beside a
+---larger picture). Pulses are newest first. Each shows inside its own front; where a newer pulse's front has come, the
+---newer one shows instead, measured from where each was sent. An older picture is held as bright as it was when the
+---pulse after it began (it neither flashes back to full nor fades out from under a sweep) and is never brighter than
+---that newer picture, so they fade out together. It is gone once a newer front has covered all of it (to within
+---`slack` tiles), even if the player moved.
+---@param pulses table snapshots { time, radius, x, y, supersededAt }, newest first. supersededAt is when the pulse after
+---  it began: kept on the snapshot, so its held brightness stays when a pulse between them goes.
+---@param views table|nil filled and returned instead of a new table (the renderer reuses one per player)
+---@return table views: views[i] = { front, visibility, ring, gone } for pulses[i]
+function Pulse.layers(pulses, now, waveSpeed, holdMs, fadeMs, ringFadeFrom, slack, views)
+    views = views or {}
+    for i = 1, #pulses do
+        local pulse = pulses[i]
+        local view = views[i]
+        if view == nil then
+            view = {}
+            views[i] = view
+        end
+        local front, visibility, ring = Pulse.timeline(pulse, now, waveSpeed, holdMs, fadeMs, ringFadeFrom)
+        view.front, view.ring, view.gone = front, ring, false
+        if i > 1 then
+            local _, held = Pulse.timeline(pulse, pulse.supersededAt or pulses[i - 1].time, waveSpeed, holdMs, fadeMs,
+                ringFadeFrom)
+            visibility = math.min(held, views[i - 1].visibility)
+            for j = 1, i - 1 do
+                local newer = pulses[j]
+                local dx, dy = (pulse.x or newer.x) - newer.x, (pulse.y or newer.y) - newer.y
+                if views[j].front + (slack or 0) >= front + math.sqrt(dx * dx + dy * dy) then
+                    view.gone = true -- a newer front has covered all of it
+                    break
+                end
+            end
+        end
+        view.visibility = visibility
+        if visibility <= 0 then
+            view.gone = true
+        end
     end
-    if current == nil then
-        return view
-    end
-    view.originX, view.originY = current.x, current.y
-    view.currentFront, view.currentVisibility, view.currentRing = Pulse.timeline(current, now, waveSpeed, holdMs,
-        fadeMs, ringFadeFrom)
-    if previous == nil then
-        return view
-    end
-    local _, heldVisibility = Pulse.timeline(previous, current.time, waveSpeed, holdMs, fadeMs, ringFadeFrom)
-    local previousFront = Pulse.timeline(previous, now, waveSpeed, holdMs, fadeMs, ringFadeFrom)
-    local dx, dy = (previous.x or current.x) - current.x, (previous.y or current.y) - current.y
-    if heldVisibility <= 0 or view.currentFront >= previousFront + math.sqrt(dx * dx + dy * dy) then
-        return view -- the previous picture was gone already, or the new front has covered it
-    end
-    view.previousFront = previousFront
-    view.previousVisibility = math.min(heldVisibility, view.currentVisibility)
-    return view
+    return views
 end
 
 ---Pure: how often automatic pulses come. The player chooses (mod option); a server may set a longer minimum

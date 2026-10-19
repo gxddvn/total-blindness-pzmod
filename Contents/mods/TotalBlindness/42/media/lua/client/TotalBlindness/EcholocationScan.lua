@@ -1,11 +1,14 @@
----Captures one echolocation snapshot (spec v3): what a pulse from the player detects at this moment, as data and
----never as a picture. Structure comes from GeometryScanner, so walls and closed doors hide what is behind them;
+---Captures one echolocation snapshot (spec v3): what a pulse detects at this moment, as data and never as a picture;
+---the pulse is the player's click, or a sound they made (design D9). Structure comes from GeometryScanner, so walls and
+---closed doors hide what is behind them;
 ---characters are kept with their pose, facing and size, vehicles as footprints. EchoShapes turns a snapshot into
 ---the abstract shapes the player sees. The world keeps running; a snapshot is never updated afterwards (§10, §65).
+local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local GeometryScanner = require("TotalBlindness/GeometryScanner")
 local VehicleShape = require("TotalBlindness/VehicleShape")
 local EchoShapes = require("TotalBlindness/EchoShapes")
+local EchoFloor = require("TotalBlindness/EchoFloor")
 
 local EcholocationScan = {}
 
@@ -81,29 +84,34 @@ local function collectVehicles(squares, px, py)
     return vehicles
 end
 
----@param player IsoPlayer
----@param radius number tiles the pulse reaches
----@param now number ms timestamp
----@param automatic boolean
 ---Pure: the key of square (x, y) in a snapshot's `reached` set.
 function EcholocationScan.reachedKey(x, y)
     return x * 131072 + y
 end
 
----@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, vehicles, automatic, reached },
----  table the squares the wave reached ({ x, y, z, square, dist }; for SpatialMemory, not kept). The snapshot keeps
----  only their keys (reached, EcholocationScan.reachedKey): the front is drawn only where the wave went.
-function EcholocationScan.capture(player, radius, now, automatic)
-    local x, y, z = player:getX(), player:getY(), player:getZ()
+---A pulse sent from (x, y, z), the player's position unless given (a sound the player made sends one from where it
+---was made, OwnSounds). The player is who perceives it: walls on the camera's side of them are cut low.
+---@param player IsoPlayer
+---@param radius number tiles the pulse reaches
+---@param now number ms timestamp
+---@param automatic boolean
+---@return table snapshot { time, x, y, z, viewX, viewY, radius, farthest, shapes, entities, vehicles, automatic,
+---  reached, floor, objects }, table the squares the wave reached ({ x, y, z, square, dist }; for SpatialMemory, not
+---  kept). The snapshot keeps only their keys (reached, EcholocationScan.reachedKey), so the front is drawn only where
+---  the wave went, and the floor's quads (EchoFloor); objects is the set of characters it caught.
+function EcholocationScan.capture(player, radius, now, automatic, x, y, z)
+    local viewX, viewY = player:getX(), player:getY()
+    x, y, z = x or viewX, y or viewY, z or player:getZ()
     local shapes, farthest, squares = GeometryScanner.scan(GeometryScanner.gameGrid(player), x, y, z, radius,
         { objects = true, characters = true, squares = true })
     squares = squares or {}
-    local entities = {}
+    local entities, objects = {}, {}
     for i = 1, #shapes do
         local shape = shapes[i]
         if CHARACTER_KINDS[shape.kind] and shape.object ~= nil then
             entities[#entities + 1] = EcholocationScan.character(shape.object, shape.kind, shape.x, shape.y, shape.z,
                 shape.dist)
+            objects[shape.object] = true
             if #entities >= MAX_ENTITIES then
                 break
             end
@@ -115,10 +123,14 @@ function EcholocationScan.capture(player, radius, now, automatic)
     end
     local snapshot = {
         reached = reached,
+        floor = EchoFloor.build(squares, Config.echo.maxFloorQuads),
+        objects = objects,
         time = now,
         x = x,
         y = y,
         z = z,
+        viewX = viewX,
+        viewY = viewY,
         radius = radius,
         farthest = farthest,
         shapes = shapes,

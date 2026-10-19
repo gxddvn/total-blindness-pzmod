@@ -171,6 +171,59 @@ function tests.a_crawler_lies_low()
     T.truthy(height(crawling) < height(standing) / 2, "a crawler is much lower than a walker")
 end
 
+function tests.a_walk_swings_opposite_limbs_and_lifts_the_foot_coming_through()
+    local skeleton = EchoPainter.newSkeleton()
+    local out = EchoPainter.walkSkeleton(skeleton, math.pi / 2, 1, 0) -- the first leg furthest forward
+    T.eq(out, skeleton, "filled in place: no tables per frame")
+    local arm1, arm2, leg1, leg2 = out.limbs[1], out.limbs[2], out.limbs[3], out.limbs[4]
+    T.truthy(leg1[5] > 0.1 and leg2[5] < -0.1, "one foot forward, the other back")
+    T.truthy(arm1[5] < 0 and arm2[5] > 0, "the arm opposite the forward leg swings forward")
+    T.near(leg1[6], 0, 1e-9, "a foot at the end of its swing is down")
+    EchoPainter.walkSkeleton(skeleton, 0, 1, 0) -- the legs pass each other, the first coming through
+    T.truthy(skeleton.limbs[3][6] > 0.03, "the foot coming through is lifted")
+    T.near(skeleton.limbs[4][6], 0, 1e-9, "the one under the body stays down")
+    EchoPainter.walkSkeleton(skeleton, math.pi, 1, 0)
+    T.truthy(skeleton.limbs[4][6] > 0.03 and skeleton.limbs[3][6] == 0, "half a cycle later, the other way round")
+    local walking = EchoPainter.walkSkeleton(EchoPainter.newSkeleton(), math.pi / 2, 1, 0).limbs[3][5]
+    local running = EchoPainter.walkSkeleton(EchoPainter.newSkeleton(), math.pi / 2, 1.3, 0.05)
+    T.truthy(running.limbs[3][5] > walking, "running strides further")
+    T.truthy(running.head[1] > 0.06, "and leans forward")
+end
+
+function tests.a_figure_with_its_own_skeleton_is_drawn_from_it()
+    local function feet(rec)
+        local lowest = -math.huge
+        for _, f in ipairs(rec.fills) do
+            for k = 1, 4 do
+                lowest = math.max(lowest, f.ys[k])
+            end
+        end
+        return lowest
+    end
+    local standing = start(0, 0)
+    EchoPainter.figureAt({ kind = "figure", character = "person", pose = "stand", fx = 1, fy = 0 }, 1, 0, 5, 0, 0, 0)
+    local skeleton = EchoPainter.walkSkeleton(EchoPainter.newSkeleton(), 0, 1, 0)
+    local walking = start(0, 0)
+    EchoPainter.figureAt({ kind = "figure", character = "person", pose = "walk", fx = 1, fy = 0, skeleton = skeleton },
+        1, 0, 5, 0, 0, 0)
+    T.truthy(#walking.rows > 0 and walking.rows[1].g > 0.9, "a white silhouette with rows")
+    T.truthy(math.abs(feet(walking) - feet(standing)) < 6, "standing on the same ground")
+    local differs = #walking.fills ~= #standing.fills
+    for i = 1, math.min(#walking.fills, #standing.fills) do
+        differs = differs or math.abs(walking.fills[i].xs[1] - standing.fills[i].xs[1]) > 0.5
+    end
+    T.truthy(differs, "in its own pose")
+end
+
+function tests.the_floor_is_rows_only_in_the_rows_colour()
+    local rec = start(0, 0)
+    EchoPainter.floor(0, 3, 0, 0, 0.3)
+    T.eq(#rec.fills, 0, "never filled: the world under it is black already")
+    T.eq(#rec.rows, 1, "one quad of rows")
+    T.near(rec.rows[1].a, 0.3, 1e-9, "as strong as asked")
+    T.near(rec.rows[1].b, Config.echo.rowsColor[3], 1e-9, "in the rows' colour")
+end
+
 function tests.the_front_is_drawn_only_where_the_wave_went()
     local everywhere = start(0, 0)
     EchoPainter.front(0.5, 0.5, 0, 3, 1, nil)

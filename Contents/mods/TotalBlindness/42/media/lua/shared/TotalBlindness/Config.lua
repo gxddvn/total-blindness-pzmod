@@ -9,14 +9,14 @@ local Config = {
     ---@type boolean|nil
     debugLogging = nil,
 
-    ---The player's own character drawn over the darkness (client/TotalBlindness/PlayerAvatar.lua).
-    ---Sizes are relative to the on-screen height of one floor level, so they follow the game zoom.
-    ---In -debug mode they can be tuned live (Shift + 9 0 ; ' , .) and read back from console.txt.
-    avatar = {
-        panelLevels = 1.0,  -- panel height, in floor-level heights
-        panelAspect = 0.75, -- panel width / height
-        feetAt = 0.92,      -- where the feet are inside the panel, from the top (0..1)
-        modelZoom = 0,      -- ISUI3DModel:setZoom; vanilla avatars use 0
+    ---The player's own body over the darkness: a white silhouette that walks with them (client/TotalBlindness/
+    ---PlayerAvatar.lua, design D9).
+    silhouette = {
+        walkStride = 1.5, -- tiles one full walk cycle (two steps) covers: the legs keep pace with the ground
+        runStride = 2.2,  -- running or sprinting
+        runSwing = 1.3,   -- how much further the limbs swing running
+        runLean = 0.05,   -- how far the upper body leans forward running (in the figure's units)
+        easeMs = 120,     -- how quickly the limbs start swinging or come to rest
     },
 
     ---The echolocation click (client/TotalBlindness/EcholocationController.lua). Key and automatic mode are mod options.
@@ -40,8 +40,32 @@ local Config = {
         rowsTexture = "media/ui/TotalBlindness_Rows5.png",        -- a row every 5 screen pixels (tools/gen_images.py)
         memoryRowsTexture = "media/ui/TotalBlindness_Rows10.png", -- memory: every 10
         flashMs = 260,                        -- how quickly a surface the wave just reached settles from its flash
+        floorAlpha = 0.38,                    -- the floor's rows next to where a pulse was sent (design D9)
+        floorFlash = 1.2,                     -- how much brighter the floor is as the wave arrives
+        floorFadeFrom = 0.5,                  -- share of the range from which the floor fades out...
+        floorFadeTo = 0.98,                   -- ...and where it is gone: the range's edge is never drawn
+        maxFloorQuads = 1200,                 -- a pulse's floor at most (the nearest): about a 30-tile open range
+        keptPulses = 4,                       -- pulses one player sees at once: a door's beside a click's picture
+        coverSlack = 0.5,                     -- tiles: an older picture this close to covered by a newer one goes
         maxDrawsPerFrame = 4000,              -- lines and quads per player: a pulse draws its nearest solids that fit,
-                                              -- the front's ring counted; the hard limit is half again as much
+                                              -- the front's ring and the floor counted; the hard limit is half again
+    },
+
+    ---Echoes of the player's own sounds (client/TotalBlindness/OwnSounds.lua, design D9): doors and windows they open,
+    ---close or smash, shots, blows, loud work. Steps and the voice send none.
+    ownSounds = {
+        pollMs = 150,          -- how often the doors and windows around the player are checked
+        doorRadius = 3,        -- tiles: a door or a window opened or closed
+        radiusShare = 0.3,     -- other sounds: this share of how far zombies hear them (a smashed window: 6)...
+        minRadius = 3,         -- ...but at least this far
+        maxRadius = 8,         -- and at most this far
+        nearTiles = 2,         -- an object's sound this close to the player, which they swung at or work on, is theirs
+        actionMs = 1500,       -- that long after a swing
+        clickMs = 1000,        -- the player's sounds this soon after a click are its noise (in multiplayer it comes back
+                               -- from the server)
+        voiceMs = 1000,        -- a sound of the player's waits a frame (speech then means it was the voice); older is dropped
+        cooldownMs = 500,      -- between two pulses from one player's sounds
+        sourceCooldownMs = 1000, -- one door, window or object sends at most one pulse this often
     },
 
     ---Passive hearing: world sounds and nearby zombies (client/TotalBlindness/Hearing.lua, SoundClassifier).
@@ -63,6 +87,9 @@ local Config = {
         chanceApproaching = 0.35, -- growls of a zombie coming towards you
         chanceAttacking = 0.8,
         zombieCooldownMs = 1300, -- one zombie is heard at most this often
+        figureHoldMs = 3000,     -- a recognized character stays this long after it was last heard (design D9)...
+        figureFadeMs = 1500,     -- ...then fades out over this
+        maxFigures = 16,         -- characters kept per player; the one heard longest ago goes first
         keenMultiplier = 1.25,   -- base:keenhearing: hear further
         hardMultiplier = 0.7,    -- base:hardofhearing: hear less far
     },

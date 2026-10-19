@@ -3,9 +3,10 @@
 ---(SoundClassifier): a clearly heard, known source is recognized and captured in echolocation's language as it was
 ---at that moment (a skeletal figure or an abstract shape, spec v3); a faint one only gets a sign of its kind; an
 ---unknown one only a pulsing indicator.
+---A recognized character (a zombie, an animal, a person) stays as long as it keeps being heard (HeardFigures, design D9).
 ---Two sources:
 ---  * world sounds: the engine's noise events (Events.OnWorldSound), e.g. doors, gunshots, breaking glass.
----    The player's own sounds, and their vehicle's, are ignored; the click has its own echo.
+---    The player's own sounds send echoes of their own instead (OwnSounds); their vehicle's are ignored.
 ---  * nearby zombies: Lua gets no event for zombie voices or steps, so zombies in range are polled a few
 ---    times a second, and a zombie is "heard" with a chance that depends on what it is doing. This is an
 ---    approximation, documented in docs/technical-research.md.
@@ -20,6 +21,8 @@ local GeometryScanner = require("TotalBlindness/GeometryScanner")
 local EcholocationScan = require("TotalBlindness/EcholocationScan")
 local EchoShapes = require("TotalBlindness/EchoShapes")
 local VehicleShape = require("TotalBlindness/VehicleShape")
+local HeardFigures = require("TotalBlindness/HeardFigures")
+local OwnSounds = require("TotalBlindness/OwnSounds")
 
 local Hearing = {}
 
@@ -149,6 +152,10 @@ local function addSound(player, x, y, z, intensity, confidence, category, source
         end
     end
     local recognition = SoundClassifier.recognition(category, confidence, settings.recognizeFrom, reveal ~= nil)
+    if recognition == SoundClassifier.RECOGNIZED and reveal.kind == EchoShapes.FIGURE then
+        -- A character stays where it was last heard while it keeps being heard; the marker below is only its ring.
+        HeardFigures.hear(player:getPlayerNum(), source, reveal, now, settings.maxFigures)
+    end
     local rings, duration = SoundClassifier.indicator(intensity, settings.markerMs, settings.maxRings)
     local jitter = recognition == SoundClassifier.RECOGNIZED and 0 or settings.maxJitter * (1 - confidence)
     local event = EchoEvent.new(EchoEvent.SOUND, x + ZombRandFloat(-jitter, jitter), y + ZombRandFloat(-jitter, jitter), z,
@@ -167,6 +174,7 @@ end
 
 local worldSoundSamples = 0
 local worldSoundFailed = false
+local ownFor = {} -- playerIndex -> whether the sound being handled is that player's own
 
 -- Sources heard lately, in two generations that swap, so the tables stay small without removing entries.
 local recent, older, swappedAt = {}, {}, 0
@@ -200,14 +208,21 @@ local function handleWorldSound(x, y, z, radius, volume, source)
     local settings = Config.hearing
     local loudness = math.min(1, math.max(0.25, volume / settings.loudVolume))
     local now = getTimestampMs()
+    -- A sound a player made sends their own echo (OwnSounds), before the per-source pause below: their steps would
+    -- otherwise hold back their next shot.
+    for playerIndex = 0, 3 do
+        local player = getSpecificPlayer(playerIndex)
+        ownFor[playerIndex] = player ~= nil and not player:isDead() and BlindnessManager.isActive(player)
+            and OwnSounds.fromWorldSound(player, x, y, z, radius, volume, source, category, now)
+    end
     if source ~= nil and heardLately(source, now) then
         return
     end
     for playerIndex = 0, 3 do
         local player = getSpecificPlayer(playerIndex)
         -- The player's own sounds, and those of the vehicle they sit in, are not news to them.
-        if player ~= nil and source ~= player and not player:isDead() and BlindnessManager.isActive(player)
-            and (source == nil or source ~= player:getVehicle()) then
+        if player ~= nil and source ~= player and not ownFor[playerIndex] and not player:isDead()
+            and BlindnessManager.isActive(player) and (source == nil or source ~= player:getVehicle()) then
             local dx, dy = x - player:getX(), y - player:getY()
             local intensity, confidence = Hearing.perceive(math.sqrt(dx * dx + dy * dy), radius, loudness,
                 BlindnessManager.hearingMultiplier(player), settings.minIntensity)
@@ -331,6 +346,7 @@ function Hearing.reset(playerIndex)
     lastPoll[playerIndex] = nil
     lastPositions[playerIndex] = nil
     lastHeard[playerIndex] = nil
+    HeardFigures.clear(playerIndex)
 end
 
 return Hearing

@@ -1,31 +1,27 @@
 ---Echolocation pulses (spec v2 §6, §14–17, §20–21). A pulse is the character clicking their tongue: it
----plays a click, makes a real world noise zombies may hear, captures a snapshot of what the wave reaches,
----hands it to the renderer, and awards Echolocation XP.
+---plays a click, makes a real world noise zombies may hear, sends a wave from the player (EchoPulse: what it reaches
+---is shown and remembered), and awards Echolocation XP. Sounds the player makes send waves of their own (OwnSounds).
 ---  * manual: the echolocation key (mod options, default K; the keyboard belongs to player 0) or, with a gamepad,
 ---    the D-pad wheel (JoypadEcho), with a short cooldown; full XP.
 ---  * automatic: optional, every N seconds as the player sets it in the mod options (0.5-15 s); a server may set
 ---    a longer minimum (EchoAutoMinInterval) against near-live tracking, and the player is told when it does.
 ---    The mod option is every local player's default; the D-pad wheel switches it for one player until their
 ---    character changes. Tiny XP, and every pulse makes noise. A new pulse sweeps through the previous picture
----    instead of blanking it (Pulse.sweep), so any interval shows a whole picture.
+---    instead of blanking it (Pulse.layers), so any interval shows a whole picture.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local EcholocationSkill = require("TotalBlindness/EcholocationSkill")
-local EcholocationScan = require("TotalBlindness/EcholocationScan")
-local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
+local EchoPulse = require("TotalBlindness/EchoPulse")
+local OwnSounds = require("TotalBlindness/OwnSounds")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Pulse = require("TotalBlindness/Pulse")
-local SpatialMemory = require("TotalBlindness/SpatialMemory")
 
 local EcholocationController = {}
 
 ---playerIndex -> ms timestamp of the last pulse
 local lastPulse = {}
-
----The last pulse, for DebugOverlay.
-EcholocationController.lastPulse = nil
 
 ---The click is a real noise (native zombie hearing through addSound). Its radius varies downwards per
 ---click, so zombies near the edge hear it only sometimes (spec §20's "40–50 %" as an approximation).
@@ -50,24 +46,15 @@ function EcholocationController.pulse(player, automatic)
     local playerIndex = player:getPlayerNum()
     lastPulse[playerIndex] = now
     player:getEmitter():playSound(Config.click.sound)
+    OwnSounds.clicked(player, now) -- the noise is the click's: it is not echoed again as a sound the player made
     local noise = emitNoise(player)
     local radius = EcholocationSkill.range(player)
-    local snapshot, reached = EcholocationScan.capture(player, radius, now, automatic)
-    EcholocationRenderer.show(playerIndex, snapshot)
-    SpatialMemory.learnFromPulse(player, snapshot, reached, automatic)
+    local snapshot = EchoPulse.send(player, radius, automatic, automatic and "auto" or "click")
     EcholocationSkill.award(player, automatic)
-    EcholocationController.lastPulse = {
-        automatic = automatic,
-        radius = radius,
-        noise = noise,
-        shapes = #snapshot.shapes,
-        entities = #snapshot.entities,
-        vehicles = #snapshot.vehicles,
-        ms = getTimestampMs() - now,
-    }
+    EchoPulse.last.noise = noise
     Log.debug("pulse (" .. (automatic and "auto" or "manual") .. "): radius " .. tostring(radius) .. ", "
         .. tostring(#snapshot.shapes) .. " shapes, " .. tostring(#snapshot.entities) .. " characters, noise "
-        .. tostring(noise) .. " tiles, " .. tostring(EcholocationController.lastPulse.ms) .. " ms")
+        .. tostring(noise) .. " tiles, " .. tostring(EchoPulse.last.ms) .. " ms")
 end
 
 local function canPulse(player)

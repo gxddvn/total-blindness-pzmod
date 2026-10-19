@@ -6,6 +6,7 @@ local Darkness = require("TotalBlindness/Darkness")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
 local EcholocationController = require("TotalBlindness/EcholocationController")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
+local EchoPulse = require("TotalBlindness/EchoPulse")
 local EcholocationSkill = require("TotalBlindness/EcholocationSkill")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
@@ -31,25 +32,27 @@ function DebugOverlay.render()
                 .. " (range " .. string.format("%.1f", EcholocationSkill.range(player)) .. ")"
                 .. "  sounds " .. tostring(SoundRenderer.stats.markers) .. " (recognized "
                 .. tostring(SoundRenderer.stats.recognized) .. ", partial " .. tostring(SoundRenderer.stats.partial)
-                .. ", unknown " .. tostring(SoundRenderer.stats.unknown) .. ")"
+                .. ", unknown " .. tostring(SoundRenderer.stats.unknown) .. ", "
+                .. tostring(SoundRenderer.stats.figures) .. " still heard)"
             local memory = SpatialMemory.map(playerIndex)
             if memory ~= nil then
                 text = text .. "  memory " .. tostring(memory:count()) .. " (" .. tostring(MemoryRenderer.stats.draws)
                     .. " draws)"
             end
             local echo = EcholocationRenderer.stats
-            text = text .. "  echo " .. tostring(echo.solids) .. " solids, " .. tostring(echo.draws) .. " draws, "
-                .. tostring(echo.ms) .. " ms"
+            text = text .. "  echo " .. tostring(echo.pulses) .. " pulses, " .. tostring(echo.solids) .. " solids, "
+                .. tostring(echo.draws) .. " draws, " .. tostring(echo.ms) .. " ms"
             local autoSeconds, autoLimited = EcholocationController.autoState(playerIndex)
             if autoSeconds ~= nil then
                 text = text .. "  auto every " .. string.format("%.1f", autoSeconds) .. " s"
                     .. (autoLimited and " (server minimum)" or "")
             end
-            local pulse = EcholocationController.lastPulse
+            local pulse = EchoPulse.last
             if pulse ~= nil then
-                text = text .. "  last pulse: " .. (pulse.automatic and "auto" or "manual") .. ", "
-                    .. tostring(pulse.shapes) .. " shapes, " .. tostring(pulse.entities) .. " characters, "
-                    .. tostring(pulse.vehicles) .. " vehicles, noise " .. tostring(pulse.noise) .. ", "
+                text = text .. "  last pulse: " .. tostring(pulse.kind) .. ", radius "
+                    .. string.format("%.1f", pulse.radius) .. ", " .. tostring(pulse.shapes) .. " shapes, "
+                    .. tostring(pulse.entities) .. " characters, " .. tostring(pulse.vehicles) .. " vehicles, "
+                    .. (pulse.noise ~= nil and ("noise " .. tostring(pulse.noise) .. ", ") or "")
                     .. tostring(pulse.ms) .. " ms"
             end
             getTextManager():DrawString(UIFont.Small, getPlayerScreenLeft(playerIndex) + 12,

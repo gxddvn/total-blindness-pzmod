@@ -5,7 +5,9 @@
 ---    rows), brighter on tops and on the sides that face the player;
 ---  * thin outlines trace every edge and corner, with a soft glow on near outlines; details (door panels, a fridge's
 ---    doors, a stove's burners, book spines) are fine lines cut into the rows;
----  * characters are solid silhouettes in their pose, outlined, with rows across the body; zombies in red;
+---  * characters are solid silhouettes in their pose, outlined, with rows across the body; zombies in red; a walking
+---    figure (the player's own, PlayerAvatar) can bring its own skeleton (walkSkeleton);
+---  * the floor a pulse went over carries the same rows, dimmer (floor, EchoFloor);
 ---  * the pulse front is a ring on the floor, drawn only where the wave really went (walls stop it), with two fainter
 ---    ripples behind it.
 ---Memory uses the same solids plainly: dim cool outlines and sparse rows, no details, no characters.
@@ -379,6 +381,46 @@ local ZOMBIE_POSES = {
     [EchoShapes.SIT] = SITTING,
 }
 
+---A skeleton for walkSkeleton to fill, one per walking figure: no tables are made per frame.
+function EchoPainter.newSkeleton()
+    return skeleton({ 0, 0 }, { 0, 0 }, { 0, 0 }, { { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 },
+        { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 } })
+end
+
+-- An arm from the shoulder, on the body's line, through the elbow to the hand; k from -1 (back) to 1 (forward).
+local function swingArm(limb, k, run, lean)
+    local shoulder = 0.7 * lean
+    limb[1], limb[2] = shoulder, 0.56
+    limb[3], limb[4] = shoulder + 0.02 + 0.06 * k, 0.45 + 0.02 * run
+    limb[5], limb[6] = shoulder + 0.1 * k + 0.05 * run, 0.35 + 0.02 * math.max(0, k) + 0.09 * run
+end
+
+-- A leg from the hip through the knee to the foot; the leg swinging forward lifts its foot and bends its knee.
+local function swingLeg(limb, k, lift)
+    limb[1], limb[2] = 0, 0.31
+    limb[3], limb[4] = 0.03 + 0.07 * k + 0.03 * lift, 0.16 + 0.025 * math.max(0, k) + 0.02 * lift
+    limb[5], limb[6] = 0.15 * k, 0.05 * lift
+end
+
+---Fills `out` (newSkeleton) with a walk cycle seen from the side, as the figures are: both hips and both shoulders on
+---the body's line, one leg and the opposite arm forward while the others are back, and the foot coming through lifted.
+---@param phase number radians along the cycle (a full turn is two steps)
+---@param amplitude number how far the limbs swing: 1 walking, more running, less starting or stopping
+---@param lean number how far the upper body leans forward (screen units of the figure, running)
+function EchoPainter.walkSkeleton(out, phase, amplitude, lean)
+    local sw, cw = math.sin(phase), math.cos(phase)
+    local run = math.max(0, math.min(1, (amplitude - 1) / 0.3))
+    out.head[1], out.head[2] = 0.025 + lean, 0.70 - 0.006 * math.abs(sw) * amplitude - 0.01 * run
+    out.neck[1], out.neck[2] = 0.02 + 0.8 * lean, 0.60 - 0.008 * run
+    out.hip[1], out.hip[2] = 0, 0.31
+    local limbs = out.limbs
+    swingArm(limbs[1], -sw * amplitude, run, lean)
+    swingArm(limbs[2], sw * amplitude, run, lean)
+    swingLeg(limbs[3], sw * amplitude, math.max(0, cw) * amplitude)
+    swingLeg(limbs[4], -sw * amplitude, math.max(0, -cw) * amplitude)
+    return out
+end
+
 -- An animal on four legs, in shares of its height: body, legs, neck, tail (u1, v1, u2, v2, width), head.
 local ANIMAL_PARTS = {
     { -0.5, 0.58, 0.38, 0.6, 0.32 },
@@ -417,7 +459,7 @@ local function buildParts(s, x, y, z)
     end
     local unit = level * 0.93
     local poses = s.character == EchoShapes.ZOMBIE and ZOMBIE_POSES or PERSON_POSES
-    local pose = poses[s.pose] or poses[EchoShapes.STAND]
+    local pose = s.skeleton or poses[s.pose] or poses[EchoShapes.STAND]
     local du = unit * facing
     local nx, ny = footX + pose.neck[1] * du, footY - pose.neck[2] * unit
     local hx, hy = footX + pose.hip[1] * du, footY - pose.hip[2] * unit
@@ -603,6 +645,18 @@ function EchoPainter.leaveRoomForText(player, projection)
         local head = y - 0.72 * Projection.levelHeight(projection)
         LinePainter.hole(x - TEXT_WIDTH / 2, head - TEXT_HEIGHT, TEXT_WIDTH, TEXT_HEIGHT + 20)
     end
+end
+
+---One quad of a pulse's floor (EchoFloor): squares x1 .. x2 - 1 of row y on level z, carrying the rows at opacity `a`.
+---It is not filled: the world under it is black already, and whatever stands on it is drawn after it.
+function EchoPainter.floor(x1, x2, y, z, a)
+    local colour = Config.echo.rowsColor
+    local x1s, y1s = project(x1, y, z)
+    local x2s, y2s = project(x2, y, z)
+    local x3s, y3s = project(x2, y + 1, z)
+    local x4s, y4s = project(x1, y + 1, z)
+    LinePainter.style(colour[1], colour[2], colour[3], math.min(1, a))
+    LinePainter.rows(x1s, y1s, x2s, y2s, x3s, y3s, x4s, y4s)
 end
 
 -- Unit circles by segment count, computed once.

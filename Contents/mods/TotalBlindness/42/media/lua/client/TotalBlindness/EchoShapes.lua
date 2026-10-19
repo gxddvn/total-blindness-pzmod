@@ -6,8 +6,9 @@
 ---  * vehicles: their footprints, drawn as wireframes;
 ---  * characters: skeletal silhouettes where and as they were at the pulse.
 ---A shape appears when the wave front reaches it: a run only up to where the front has come (visibleParts).
----Walls, doors and windows on the camera's side of the pulse (south or east of where it was sent) are marked `cut`:
----they are drawn low, as the game itself cuts away the walls in front of the player, so they never hide the view.
+---Walls, doors and windows on the camera's side of the player who perceives the pulse (south or east of them) are
+---marked `cut`: they are drawn low, as the game itself cuts away the walls in front of the player, so they never hide
+---the view.
 ---Pure Lua: no game calls.
 local ObjectKinds = require("TotalBlindness/ObjectKinds")
 
@@ -133,10 +134,12 @@ local function mergeRuns(edges)
 end
 
 ---The shapes of a snapshot, nearest first: { kind, dist, ... } with the geometry each kind needs.
----@param snapshot table { x, y, z, shapes, entities, vehicles } from EcholocationScan.capture
+---@param snapshot table { x, y, z, viewX, viewY, shapes, entities, vehicles } from EcholocationScan.capture:
+---  distances are measured from where the pulse was sent (x, y), cuts from who perceives it (viewX, viewY)
 ---@return table shapes
 function EchoShapes.build(snapshot)
     local ox, oy = snapshot.x, snapshot.y
+    local vx, vy = snapshot.viewX or ox, snapshot.viewY or oy
     local out = {}
     local runEdges = { wall = {}, fence = {} }
     local shapes = snapshot.shapes or {}
@@ -152,7 +155,7 @@ function EchoShapes.build(snapshot)
             local vertical = s.x1 == s.x2
             out[#out + 1] = { kind = EDGE_KINDS[s.kind], dist = s.dist, x1 = s.x1, y1 = s.y1, x2 = s.x2, y2 = s.y2,
                 z = s.z, open = s.open == true,
-                cut = EchoShapes.facesCamera(vertical, vertical and s.x1 or s.y1, ox, oy) }
+                cut = EchoShapes.facesCamera(vertical, vertical and s.x1 or s.y1, vx, vy) }
         elseif SQUARE_KINDS[s.kind] then
             out[#out + 1] = { kind = SQUARE_KINDS[s.kind], dist = s.dist, x = s.x, y = s.y, z = s.z,
                 category = s.category, facing = s.facing, detail = s.detail, stairs = s.stairs, piece = s.piece }
@@ -165,7 +168,7 @@ function EchoShapes.build(snapshot)
             -- A run appears from its nearest point: the distance to the closest point of its segment.
             local dist = EchoShapes.nearestDistance(r.x1, r.y1, r.x2, r.y2, ox, oy)
             out[#out + 1] = { kind = RUN_KINDS[kind], dist = dist, x1 = r.x1, y1 = r.y1, x2 = r.x2, y2 = r.y2,
-                z = r.z, cut = EchoShapes.facesCamera(r.vertical, r.line, ox, oy) }
+                z = r.z, cut = EchoShapes.facesCamera(r.vertical, r.line, vx, vy) }
         end
     end
     local vehicles = snapshot.vehicles or {}
@@ -229,7 +232,7 @@ end
 
 ---Pure: the parts of a segment to draw for one snapshot, as a flat list t0, t1, t0, t1 ... (0..1 along it): inside
 ---the snapshot's own front (from its origin), and with `swept`, outside the new pulse's front (from the new origin),
----where the previous picture still shows during a sweep (Pulse.sweep).
+---where an older picture still shows during a sweep (Pulse.layers).
 ---@param swept table|nil { originX, originY, currentFront }
 function EchoShapes.visibleParts(x1, y1, x2, y2, ox, oy, front, swept, out)
     out = out or {}

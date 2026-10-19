@@ -226,4 +226,23 @@ function tests.the_budget_keeps_the_nearest()
     T.eq(EchoSolids.reach(solids, 1e9), math.huge, "everything fits")
 end
 
+function tests.a_frame_plans_how_far_a_pulse_goes_from_its_costs()
+    local solids = {
+        { dist = 1, cost = 10 }, { dist = 2, cost = 10 }, { dist = 2, cost = 10 }, { dist = 4, cost = 10 },
+    }
+    local costs = EchoSolids.costTable(solids)
+    T.eq(#costs.dists, 3, "solids at one distance count together")
+    local reach, spent = EchoSolids.reachIn(costs, 25, math.huge)
+    T.eq(reach, 1, "both solids at 2 tiles do not fit 25: only the nearest is drawn")
+    T.eq(spent, 10, "and costs 10")
+    reach, spent = EchoSolids.reachIn(costs, 1000, 3)
+    T.eq(reach, 3, "all within the front fit: up to the front")
+    T.eq(spent, 30, "costing what is within it")
+    reach, spent = EchoSolids.reachIn(costs, 5, 3)
+    T.eq(reach, -1, "nothing fits: nothing is drawn")
+    T.eq(spent, 0, "for nothing")
+    reach = EchoSolids.reachIn(costs, 1000, 0.5)
+    T.eq(reach, 0.5, "a front short of every solid draws none, at no cost")
+end
+
 return tests
