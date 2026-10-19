@@ -5,6 +5,7 @@ local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local TraitSetup = require("TotalBlindness/TraitSetup")
 local Darkness = require("TotalBlindness/Darkness")
 local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
+local PlayerLook = require("TotalBlindness/PlayerLook")
 local EchoStore = require("TotalBlindness/EchoStore")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
 local EcholocationController = require("TotalBlindness/EcholocationController")
@@ -105,6 +106,7 @@ Events.OnFillWorldObjectContextMenu.Add(SurgeryMenu.onFillWorldObjectContextMenu
 Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
 Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
+Events.OnClothingUpdated.Add(PlayerLook.onClothingUpdated)
 if Events.OnWeaponSwingHitPoint ~= nil then
     Events.OnWeaponSwingHitPoint.Add(OwnSounds.onSwingHitPoint)
 else

@@ -1,9 +1,12 @@
----Shows the blind player's own body over the darkness (design D4: your own body is the only thing you see; D9, D10). It
----is the game's own model in black and white with a white outline (FigureSprites), standing where the character stands
----and facing as they face; walking and running go through the game's own stride frame by frame with the distance the
----character covers, so the feet never slide; it stands when they stop (or push against a wall), sits on a chair or in a
----car, and on the ground. When those frames cannot be had, it is the echo's white silhouette with swinging limbs.
----Nothing of the live world shows: the world, the character in it, is black (ScanShader).
+---Shows the blind player's own body over the darkness (design D4: your own body is the only thing you see; D9-D11). It
+---is the player's own look, as everyone sees them in the game (their body, skin, hair, beard and clothes), from the
+---game's own models in black and white with a white outline (PlayerLook, LookSprites), standing where the character
+---stands and facing as they face; walking, running and sneaking (crouched, low by a wall, running crouched) go through
+---the game's own animations frame by frame with the distance the character covers, so the feet never slide; it stands
+---when they stop (or push against a wall), sits on a chair or in a car, and on the ground. Until the look's textures
+---have loaded, or when it cannot be read, it is the default person (FigureSprites), and without frames the echo's
+---white silhouette with swinging limbs. Nothing of the live world shows: the world, the character in it, is black
+---(ScanShader).
 ---Drawn in OnPreUIDraw after everything perceived, then what stands in front of the character near them (a table, a
 ---low wall) is drawn again over it, inside its rectangle: remembered structure first, then the pulses
 ---(MemoryRenderer, EcholocationRenderer.redrawInFront). Sitting, the character is taken half a tile nearer the camera,
@@ -16,12 +19,14 @@ local LinePainter = require("TotalBlindness/LinePainter")
 local EchoShapes = require("TotalBlindness/EchoShapes")
 local EchoPainter = require("TotalBlindness/EchoPainter")
 local FigureSprites = require("TotalBlindness/FigureSprites")
+local LookSprites = require("TotalBlindness/LookSprites")
+local PlayerLook = require("TotalBlindness/PlayerLook")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 
 local PlayerAvatar = {}
 
-local DRAWS = 300     -- lines and quads per silhouette: a figure takes about 50
+local DRAWS = 500     -- lines and quads per figure: the player's own look takes up to about 150, six per layer
 local TELEPORT = 2    -- tiles in one frame: a jump (a new position, not a step), so the stride does not race
 local STILL = 0.05    -- below this much swing the silhouette stands
 local MOVING_MS = 200 -- walking while the character moved this recently: frames between the game's updates move it
@@ -42,6 +47,15 @@ local function onFurniture(player)
     return player:isSittingOnFurniture()
 end
 
+local function sneaking(player)
+    return player:isSneaking()
+end
+
+-- Crouched low by a wall or cover: no vanilla Lua calls it (IsoGameCharacter.isNearWallCrouching [bytecode]).
+local function nearWall(player)
+    return player:isNearWallCrouching()
+end
+
 local function reads(name, read, player)
     if postureFailed[name] then
         return false
@@ -51,7 +65,7 @@ local function reads(name, read, player)
         return result
     end
     postureFailed[name] = true
-    Log.warn("reading whether the player sits (" .. name .. ") failed; their figure no longer sits so: "
+    Log.warn("reading the player's posture (" .. name .. ") failed; their figure no longer shows it: "
         .. tostring(result))
     return false
 end
@@ -96,6 +110,28 @@ function PlayerAvatar.step(phase, motion, moved, dt, moving, stride, easeMs)
     return phase, motion
 end
 
+-- The default figure's pose for each of the look's (its frames have no crouching).
+local DEFAULT_POSE = { sneak = "stand", sneaklow = "stand", sneakwalk = "walk", sneaklowwalk = "walk",
+    sneakrun = "run" }
+
+---Pure: the look's pose and the stride (tiles a cycle) for how the character moves: standing still (`moving` false)
+---or not, running, sneaking, low by a wall.
+---@return string pose, number stride
+function PlayerAvatar.gait(moving, running, sneaking, low, settings)
+    if sneaking then
+        if low then
+            return moving and "sneaklowwalk" or "sneaklow", settings.sneakLowStride
+        elseif running then
+            return moving and "sneakrun" or "sneak", settings.sneakRunStride
+        end
+        return moving and "sneakwalk" or "sneak", settings.sneakStride
+    end
+    if running then
+        return moving and "run" or "stand", settings.runStride
+    end
+    return moving and "walk" or "stand", settings.walkStride
+end
+
 ---Sets the silhouette's facing and pose for this frame and moves its walk cycle on.
 local function pose(walker, player, now)
     local settings = Config.silhouette
@@ -109,8 +145,11 @@ local function pose(walker, player, now)
         walker.movedAt = now
     end
     local running = player:isRunning() or player:isSprinting()
+    local crouched = reads("sneaking", sneaking, player)
+    local low = crouched and reads("near a wall", nearWall, player)
+    local gaitPose, stride = PlayerAvatar.gait(true, running, crouched, low, settings)
     walker.phase, walker.motion = PlayerAvatar.step(walker.phase, walker.motion, moved, now - walker.time,
-        now - walker.movedAt < MOVING_MS, running and settings.runStride or settings.walkStride, settings.easeMs)
+        now - walker.movedAt < MOVING_MS, stride, settings.easeMs)
     walker.x, walker.y, walker.time = x, y, now
     local shape = walker.shape
     local dir = player:getDir()
@@ -119,11 +158,15 @@ local function pose(walker, player, now)
     local sitting = seat(player)
     walker.seated = sitting ~= nil
     if sitting ~= nil then
+        walker.lookPose, walker.lookFrame = sitting, 1
         shape.pose, shape.skeleton, shape.spritePose, shape.spriteFrame = EchoShapes.SIT, nil, sitting, 1
     elseif walker.motion < STILL then
+        walker.lookPose, walker.lookFrame = PlayerAvatar.gait(false, running, crouched, low, settings), 1
         shape.pose, shape.skeleton, shape.spritePose, shape.spriteFrame = EchoShapes.STAND, nil, "stand", 1
     else
-        local stride = running and "run" or "walk"
+        walker.lookPose = gaitPose
+        walker.lookFrame = PlayerAvatar.strideFrame(walker.phase, math.max(1, LookSprites.phases(gaitPose)))
+        local stride = DEFAULT_POSE[gaitPose] or gaitPose
         shape.spritePose = stride
         shape.spriteFrame = PlayerAvatar.strideFrame(walker.phase, math.max(1, FigureSprites.frameCount(
             FigureSprites.PERSON, stride)))
@@ -135,13 +178,12 @@ local function pose(walker, player, now)
     end
 end
 
--- What stands in front of the character near them is drawn again over them, inside the rectangle they were drawn in,
--- kept inside their own view.
-local function coverFromFront(playerIndex, player, walker, p, x, y, z)
+-- What stands in front of the character near them is drawn again over them, inside the rectangle they were drawn in
+-- (left ... bottom, or nil when drawn by line), kept inside their own view.
+local function coverFromFront(playerIndex, player, walker, p, x, y, z, left, top, right, bottom)
     if player:getVehicle() ~= nil then
         return -- in a car the car is all around them: they stay drawn over it
     end
-    local left, top, right, bottom = EchoPainter.lastFrameRect()
     if left == nil then -- drawn by line: the silhouette's own reach
         local footX, footY = Projection.toScreen(p, x, y, z)
         local level = Projection.levelHeight(p)
@@ -170,9 +212,19 @@ local function renderAll()
             local p = Projection.update(walker.projection, playerIndex, x, y, z)
             LinePainter.begin(DRAWS)
             LinePainter.clipTo(playerIndex)
-            EchoPainter.begin(p, x, y, EchoPainter.LIVE)
-            EchoPainter.figureAt(walker.shape, 1, 0, 5, x, y, z)
-            coverFromFront(playerIndex, player, walker, p, x, y, z)
+            local direction = FigureSprites.direction(walker.shape.fx, walker.shape.fy)
+            local look = LinePainter.quadsEnabled() and PlayerLook.forPlayer(playerIndex, player, direction, now)
+                or nil
+            local left, top, right, bottom
+            if look ~= nil and LookSprites.ready(look) then
+                left, top, right, bottom = LookSprites.draw(p, look, walker.lookPose, direction, walker.lookFrame,
+                    x, y, z)
+            else
+                EchoPainter.begin(p, x, y, EchoPainter.LIVE)
+                EchoPainter.figureAt(walker.shape, 1, 0, 5, x, y, z)
+                left, top, right, bottom = EchoPainter.lastFrameRect()
+            end
+            coverFromFront(playerIndex, player, walker, p, x, y, z, left, top, right, bottom)
         else
             walkers[playerIndex] = nil
         end
@@ -203,11 +255,13 @@ end
 ---@param playerIndex integer
 function PlayerAvatar.onPlayerCreated(playerIndex)
     walkers[playerIndex] = nil
+    PlayerLook.reset(playerIndex)
 end
 
 ---@param player IsoPlayer
 function PlayerAvatar.onPlayerDeath(player)
     walkers[player:getPlayerNum()] = nil
+    PlayerLook.reset(player:getPlayerNum())
 end
 
 return PlayerAvatar

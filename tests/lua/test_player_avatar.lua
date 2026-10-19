@@ -30,4 +30,26 @@ function tests.the_stride_frame_follows_the_walk_cycle()
     T.eq(PlayerAvatar.strideFrame(TWO_PI, 8), 1, "and round again")
 end
 
+function tests.crouching_has_its_own_poses_and_strides()
+    local settings = { walkStride = 1.2, runStride = 1.7, sneakStride = 0.96, sneakLowStride = 0.81,
+        sneakRunStride = 1.37 }
+    local pose, stride = PlayerAvatar.gait(true, false, false, false, settings)
+    T.eq(pose, "walk", "walking")
+    T.eq(stride, 1.2, "a walk's stride")
+    T.eq(PlayerAvatar.gait(false, false, false, false, settings), "stand", "standing")
+    T.eq(PlayerAvatar.gait(true, true, false, false, settings), "run", "running")
+    pose, stride = PlayerAvatar.gait(true, false, true, false, settings)
+    T.eq(pose, "sneakwalk", "sneaking")
+    T.eq(stride, 0.96, "a shorter stride")
+    T.eq(PlayerAvatar.gait(false, false, true, false, settings), "sneak", "crouched still")
+    pose, stride = PlayerAvatar.gait(true, false, true, true, settings)
+    T.eq(pose, "sneaklowwalk", "low by a wall")
+    T.eq(stride, 0.81, "shorter still")
+    T.eq(PlayerAvatar.gait(false, false, true, true, settings), "sneaklow", "low and still")
+    pose, stride = PlayerAvatar.gait(true, true, true, false, settings)
+    T.eq(pose, "sneakrun", "running crouched")
+    T.eq(stride, 1.37, "its own stride")
+    T.eq(PlayerAvatar.gait(true, true, true, true, settings), "sneaklowwalk", "low wins over running")
+end
+
 return tests
