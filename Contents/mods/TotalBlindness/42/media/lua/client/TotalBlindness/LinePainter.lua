@@ -9,6 +9,8 @@
 ---Rows (look G, design D8): every surface carries level lines that line up across the whole screen. They are one
 ---texture of level lines (media/ui/TotalBlindness_Rows*.png) drawn on a quad with UVs taken from the quad's own screen
 ---positions, so a face of any size is one call and the rows of all faces fall on the same screen rows.
+---Images (design D10): a piece of a texture over a screen rectangle (a figure's frame), its UVs also following the
+---screen, so a clipped part still shows its own piece.
 ---The game draws the text above heads (halo notes, speech) before OnPreUIDraw, so opaque quads could hide it: while a
 ---player's text shows, fills and rows leave a rectangle above their head empty (hole); lines still cross it.
 ---If a game call throws, the next way is used: callers run their frame in pcall and call LinePainter.fallBack() when
@@ -34,6 +36,11 @@ local holing, holeLeft, holeTop, holeRight, holeBottom = false, 0, 0, 0, 0
 -- The rows texture and how a screen y becomes its v (a tall texture of level lines, one texel per screen pixel).
 local rowsTexture, rowsU, rowsV0, rowsScale = nil, 0.5, 0, 0
 local rowsFor = nil -- the texture rowsU/rowsV0/rowsScale were read from
+
+-- What a quad carries: nothing (a fill in the colour), rows (true), or the image being drawn (IMAGE), whose UVs come
+-- from screen positions: u = imgU0 + (x - imgX) * imgUScale, v likewise.
+local IMAGE = "image"
+local imageTexture, imgX, imgY, imgU0, imgV0, imgUScale, imgVScale = nil, 0, 0, 0, 0, 0, 0
 
 -- Scratch polygons for clipping: no tables are made per call.
 local ax, ay, bx, by, sx, sy = {}, {}, {}, {}, {}, {}
@@ -201,7 +208,13 @@ end
 
 local function emit(textured, x1, y1, x2, y2, x3, y3, x4, y4)
     inDraw = "quad"
-    if textured then
+    if textured == IMAGE then
+        renderer:renderPoly(imageTexture, x1, y1, x2, y2, x3, y3, x4, y4, red, green, blue, alpha,
+            imgU0 + (x1 - imgX) * imgUScale, imgV0 + (y1 - imgY) * imgVScale,
+            imgU0 + (x2 - imgX) * imgUScale, imgV0 + (y2 - imgY) * imgVScale,
+            imgU0 + (x3 - imgX) * imgUScale, imgV0 + (y3 - imgY) * imgVScale,
+            imgU0 + (x4 - imgX) * imgUScale, imgV0 + (y4 - imgY) * imgVScale)
+    elseif textured then
         renderer:renderPoly(rowsTexture, x1, y1, x2, y2, x3, y3, x4, y4, red, green, blue, alpha,
             rowsU, rowsV0 + y1 * rowsScale, rowsU, rowsV0 + y2 * rowsScale, rowsU, rowsV0 + y3 * rowsScale,
             rowsU, rowsV0 + y4 * rowsScale)
@@ -288,7 +301,7 @@ end
 
 ---Draws the convex polygon already in (ax, ay, n), clipped to the viewport.
 local function convex(textured, n)
-    if budget <= 0 or not quadsOn or (textured and rowsTexture == nil) or n < 3 then
+    if budget <= 0 or not quadsOn or (textured == true and rowsTexture == nil) or n < 3 then
         return
     end
     local minX, maxX, minY, maxY = ax[1], ax[1], ay[1], ay[1]
@@ -328,6 +341,18 @@ end
 ---A convex quad's rows in the current colour (setRows).
 function LinePainter.rows(x1, y1, x2, y2, x3, y3, x4, y4)
     quad(true, x1, y1, x2, y2, x3, y3, x4, y4)
+end
+
+---The piece u0..u1, v0..v1 of `texture` over the screen rectangle (x, y, w, h), in the current colour, which
+---multiplies it: one quad, clipped and kept off the text above a head as fills are.
+function LinePainter.image(texture, x, y, w, h, u0, v0, u1, v1)
+    if texture == nil or w <= 0 or h <= 0 then
+        return
+    end
+    imageTexture, imgX, imgY = texture, x, y
+    imgU0, imgV0, imgUScale, imgVScale = u0, v0, (u1 - u0) / w, (v1 - v0) / h
+    quad(IMAGE, x, y, x + w, y, x + w, y + h, x, y + h)
+    imageTexture = nil
 end
 
 local function copy(xs, ys, n)

@@ -97,4 +97,60 @@ function tests.a_chunks_solids_are_built_once_and_kept_with_its_drawing()
     T.truthy(drawing.cost > 0, "with its cost, for the budget")
 end
 
+function tests.remembered_structure_in_front_of_the_player_is_drawn_again_over_them()
+    local Darkness = require("TotalBlindness/Darkness")
+    local SpatialMemory = require("TotalBlindness/SpatialMemory")
+    local real = { isActive = Darkness.isActive, map = SpatialMemory.map, player = getSpecificPlayer, isoX = isoToScreenX,
+        isoY = isoToScreenY, left = getPlayerScreenLeft, top = getPlayerScreenTop, w = getPlayerScreenWidth,
+        h = getPlayerScreenHeight, renderer = getRenderer }
+    local function run(objects, test)
+        local player = {}
+        function player:getX() return 4.5 end
+        function player:getY() return 4.5 end
+        function player:getZ() return 0 end
+        function player:isDead() return false end
+        function player:getHaloTimerCount() return 0 end
+        function player:isSpeaking() return false end
+        local drawings = {}
+        local map = {}
+        function map:drawing(cx, cy)
+            local key = cx * 1000 + cy
+            drawings[key] = drawings[key] or { edges = EMPTY, objects = (cx == 0 and cy == 0) and objects or EMPTY,
+                roads = EMPTY, routes = EMPTY }
+            return drawings[key]
+        end
+        Darkness.isActive = function() return true end
+        SpatialMemory.map = function() return map end
+        getSpecificPlayer = function(i) return i == 0 and player or nil end
+        isoToScreenX = function(_, x, y) return 960 + (x - y) * 64 end
+        isoToScreenY = function(_, x, y, z) return 600 + (x + y) * 32 - z * 192 end
+        getPlayerScreenLeft, getPlayerScreenTop = function() return 0 end, function() return 0 end
+        getPlayerScreenWidth, getPlayerScreenHeight = function() return 1920 end, function() return 1200 end
+        local draws = { n = 0 }
+        getRenderer = function()
+            return { renderlinef = function() draws.n = draws.n + 1 end, renderPoly = function() draws.n = draws.n + 1 end }
+        end
+        LinePainter._reset()
+        local ok, err = pcall(function()
+            MemoryRenderer.render()
+            draws.n = 0
+            MemoryRenderer.redrawInFront(0, player, 9.0, 0, 0, 1920, 1200)
+            test(draws)
+        end)
+        Darkness.isActive, SpatialMemory.map, getSpecificPlayer = real.isActive, real.map, real.player
+        isoToScreenX, isoToScreenY, getRenderer = real.isoX, real.isoY, real.renderer
+        getPlayerScreenLeft, getPlayerScreenTop, getPlayerScreenWidth, getPlayerScreenHeight = real.left, real.top,
+            real.w, real.h
+        if not ok then
+            error(err, 0)
+        end
+    end
+    run({ { 4, 6, 0, "crate", 0.9 } }, function(draws)
+        T.truthy(draws.n > 0, "a remembered crate in front of the player is drawn again over them")
+    end)
+    run({ { 4, 2, 0, "crate", 0.9 } }, function(draws)
+        T.eq(draws.n, 0, "one behind them is not")
+    end)
+end
+
 return tests

@@ -60,7 +60,8 @@ local function quadRecorder()
         return { renderPoly = function(_, first, ...)
             local v = { ... }
             if type(first) == "table" then
-                rec.rows[#rec.rows + 1] = { texture = first, ys = { v[2], v[4], v[6], v[8] },
+                rec.rows[#rec.rows + 1] = { texture = first, xs = { v[1], v[3], v[5], v[7] },
+                    ys = { v[2], v[4], v[6], v[8] }, r = v[9], us = { v[13], v[15], v[17], v[19] },
                     vs = { v[14], v[16], v[18], v[20] } }
             else
                 rec.fills[#rec.fills + 1] = { xs = { first, v[2], v[4], v[6] }, ys = { v[1], v[3], v[5], v[7] } }
@@ -112,6 +113,24 @@ function tests.rows_take_their_texture_coordinates_from_the_screen()
     LinePainter.setRows(nil)
     LinePainter.rows(0, 100, 10, 100, 10, 205, 0, 205)
     T.eq(#rec.rows, 1, "no texture, no rows")
+end
+
+function tests.an_image_shows_its_own_piece_even_where_it_is_clipped()
+    local rec = quadRecorder()
+    LinePainter.begin(10)
+    LinePainter.clip(0, 0, 100, 100)
+    LinePainter.style(0.5, 0.5, 0.5, 1)
+    -- the piece 0.25..0.5 x 0.5..1 of a texture over the rectangle (60, 20) 80 x 40: its right half is off the view
+    LinePainter.image(FAKE_TEXTURE, 60, 20, 80, 40, 0.25, 0.5, 0.5, 1)
+    T.eq(#rec.rows, 1, "one textured quad")
+    local q = rec.rows[1]
+    T.eq(q.texture, FAKE_TEXTURE, "of the image's texture")
+    for k = 1, 4 do
+        T.truthy(q.xs[k] <= 100 + 1e-9, "clipped at the view's edge")
+        T.near(q.us[k], 0.25 + (q.xs[k] - 60) / 80 * 0.25, 1e-9, "u follows the screen x")
+        T.near(q.vs[k], 0.5 + (q.ys[k] - 20) / 40 * 0.5, 1e-9, "v follows the screen y")
+    end
+    T.near(q.r, 0.5, 1e-9, "in the colour set before, which darkens it")
 end
 
 function tests.a_rows_texture_still_loading_draws_no_rows_until_it_has()

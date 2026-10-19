@@ -602,6 +602,20 @@ function EchoSolids.build(shapes, x, y, options)
     return solids
 end
 
+---Pure: where a solid stands on the floor: its middle (a prism's, a pane's), a crown's trunk, a figure's feet.
+---@return number x, number y
+function EchoSolids.anchor(s)
+    local kind = s.kind
+    if kind == EchoSolids.PRISM then
+        return s.cx, s.cy
+    elseif kind == EchoSolids.FIGURE then
+        return s.shape.x, s.shape.y
+    elseif kind == EchoSolids.GLASS then
+        return (s.ax + s.bx) / 2, (s.ay + s.by) / 2
+    end
+    return s.x, s.y
+end
+
 ---Pure: whether a solid standing on a wall line is on the camera's side of (x, y), and so cut low (or gone).
 function EchoSolids.cutLow(solid, x, y)
     return solid.cutV ~= nil and EchoShapes.facesCamera(solid.cutV, solid.cutLine, x, y)

@@ -226,4 +226,106 @@ function tests.a_player_sees_a_few_pulses_at_once_and_knows_whom_they_caught()
     T.eq(EcholocationRenderer.latest(0), nil, "reset")
 end
 
+-- One blind player 0 standing at (px, py), seen through a fake game: the renderer's whole frame runs.
+local function inGame(px, py, test)
+    local Darkness = require("TotalBlindness/Darkness")
+    local real = { isActive = Darkness.isActive, player = getSpecificPlayer, isoX = isoToScreenX, isoY = isoToScreenY,
+        left = getPlayerScreenLeft, top = getPlayerScreenTop, w = getPlayerScreenWidth, h = getPlayerScreenHeight,
+        now = getTimestampMs, renderer = getRenderer }
+    local player = {}
+    function player:getX() return px end
+    function player:getY() return py end
+    function player:getZ() return 0 end
+    function player:isDead() return false end
+    function player:getHaloTimerCount() return 0 end
+    function player:isSpeaking() return false end
+    Darkness.isActive = function() return true end
+    getSpecificPlayer = function(i) return i == 0 and player or nil end
+    isoToScreenX = function(_, x, y) return 960 + (x - y) * 64 end
+    isoToScreenY = function(_, x, y, z) return 600 + (x + y) * 32 - z * 192 end
+    getPlayerScreenLeft, getPlayerScreenTop = function() return 0 end, function() return 0 end
+    getPlayerScreenWidth, getPlayerScreenHeight = function() return 1920 end, function() return 1200 end
+    getTimestampMs = function() return 2000 end
+    local draws = { n = 0 }
+    getRenderer = function()
+        return { renderlinef = function() draws.n = draws.n + 1 end, renderPoly = function() draws.n = draws.n + 1 end }
+    end
+    LinePainter._reset()
+    local ok, err = pcall(test, player, draws)
+    Darkness.isActive, getSpecificPlayer, isoToScreenX, isoToScreenY = real.isActive, real.player, real.isoX, real.isoY
+    getPlayerScreenLeft, getPlayerScreenTop, getPlayerScreenWidth, getPlayerScreenHeight = real.left, real.top, real.w,
+        real.h
+    getTimestampMs, getRenderer = real.now, real.renderer
+    EcholocationRenderer.reset(0)
+    if not ok then
+        error(err, 0)
+    end
+end
+
+local function crateAt(x, y, px, py)
+    local snap = { time = 0, x = px, y = py, z = 0, radius = 8, vehicles = {}, entities = {}, floor = {},
+        shapes = { { kind = "object", x = x, y = y, z = 0, dist = math.sqrt((x + 0.5 - px) ^ 2 + (y + 0.5 - py) ^ 2) } } }
+    return snap
+end
+
+function tests.nothing_is_drawn_again_unless_it_was_drawn_this_frame()
+    inGame(0.5, 0.5, function(player, draws)
+        EcholocationRenderer.show(0, crateAt(0, 2, 0.5, 0.5))
+        EcholocationRenderer.redrawInFront(0, player, 1.0, 0, 0, 1920, 1200)
+        T.eq(draws.n, 0, "the pulse was not drawn this frame: nothing to draw again")
+    end)
+end
+
+function tests.in_split_screen_each_player_is_drawn_again_with_their_own_hearing()
+    inGame(0.5, 0.5, function(player, draws)
+        local other = {}
+        function other:getX() return 30.5 end
+        function other:getY() return 30.5 end
+        function other:getZ() return 0 end
+        function other:isDead() return false end
+        function other:getHaloTimerCount() return 0 end
+        function other:isSpeaking() return false end
+        getSpecificPlayer = function(i) return i == 0 and player or (i == 1 and other or nil) end
+        local zombie = {}
+        local snap = crateAt(0, 7, 0.5, 0.5)
+        snap.entities = { { kind = "zombie", x = 0.5, y = 2.5, z = 0, dist = 2, fx = -1, fy = 0, pose = "walk",
+            object = zombie } }
+        EcholocationRenderer.show(0, snap)
+        EcholocationRenderer.show(1, crateAt(30, 32, 30.5, 30.5)) -- player 1 is drawn last
+        HeardFigures.hear(1, zombie, { kind = "figure", character = "zombie", x = 31, y = 31, z = 0 }, 500, 16)
+        EcholocationRenderer.render()
+        draws.n = 0
+        EcholocationRenderer.redrawInFront(0, player, 1.0, 0, 0, 1920, 1200)
+        T.truthy(draws.n > 0, "the zombie in front of player 0 is drawn again over them")
+        T.eq(snap.superseded, nil, "player 1 hearing it changes nothing in player 0's pulse")
+        HeardFigures.clear(1)
+        EcholocationRenderer.reset(1)
+    end)
+end
+
+function tests.what_stands_in_front_of_the_player_is_drawn_again_over_them()
+    inGame(0.5, 0.5, function(player, draws)
+        EcholocationRenderer.show(0, crateAt(0, 2, 0.5, 0.5)) -- south: nearer the camera than the player
+        EcholocationRenderer.render()
+        T.truthy(draws.n > 0, "the pulse is drawn")
+        draws.n = 0
+        EcholocationRenderer.redrawInFront(0, player, 1.0, 0, 0, 1920, 1200)
+        T.truthy(draws.n > 0, "the crate in front is drawn again over the player")
+    end)
+    inGame(0.5, 0.5, function(player, draws)
+        EcholocationRenderer.show(0, crateAt(0, -2, 0.5, 0.5)) -- north: behind the player
+        EcholocationRenderer.render()
+        draws.n = 0
+        EcholocationRenderer.redrawInFront(0, player, 1.0, 0, 0, 1920, 1200)
+        T.eq(draws.n, 0, "what stands behind stays behind")
+    end)
+    inGame(0.5, 0.5, function(player, draws)
+        EcholocationRenderer.show(0, crateAt(0, 7, 0.5, 0.5)) -- far in front: cannot reach the player on screen
+        EcholocationRenderer.render()
+        draws.n = 0
+        EcholocationRenderer.redrawInFront(0, player, 1.0, 0, 0, 1920, 1200)
+        T.eq(draws.n, 0, "only what stands near")
+    end)
+end
+
 return tests

@@ -31,6 +31,11 @@ local failedKinds = {} -- shape kind -> true once drawing it failed; the other k
 local drawingKind = nil
 local proj -- the projection being drawn with
 local HARD_CAP = 1.5   -- the frame's hard limit, over the planned budget: a safety net, never what decides
+local NEAR = 3         -- tiles: how far from the player something can stand and still cover them on screen
+local REDRAW = 800     -- lines and quads for drawing again what stands in front of the player
+local redrawFailed = false
+local frame = 0        -- counts render calls
+local drawnAt = {}     -- playerIndex -> the frame their memory was drawn in: only then is it drawn again
 
 local CHUNK = MemoryMap.CHUNK
 
@@ -221,6 +226,7 @@ local function renderPlayer(playerIndex, player, map)
         drawStructure(chosen[i][4])
     end
     MemoryRenderer.stats.chunks = MemoryRenderer.stats.chunks + picked
+    drawnAt[playerIndex] = frame
     local structureDraws = budget - LinePainter.remaining()
     -- Then roads (one solid line per link) and walked routes (dotted), with their own smaller budget.
     LinePainter.begin(settings.maxPathLinesPerFrame)
@@ -243,6 +249,7 @@ local function renderPlayer(playerIndex, player, map)
 end
 
 local function renderAll()
+    frame = frame + 1
     local stats = MemoryRenderer.stats
     stats.chunks, stats.draws = 0, 0
     builtThisFrame = 0
@@ -252,6 +259,54 @@ local function renderAll()
         if map ~= nil and not player:isDead() then
             stats.draws = stats.draws + renderPlayer(playerIndex, player, map)
         end
+    end
+end
+
+-- The chunk the player is in and those around it, back to front.
+local AROUND = {}
+for dx = -1, 1 do
+    for dy = -1, 1 do
+        AROUND[#AROUND + 1] = { dx, dy }
+    end
+end
+table.sort(AROUND, function(a, b) return behind(a, b) end)
+
+local function redraw(player, map, p, depth, left, top, right, bottom)
+    local px, py, pz = player:getX(), player:getY(), player:getZ()
+    LinePainter.begin(REDRAW)
+    LinePainter.clip(left, top, right - left, bottom - top)
+    EchoPainter.leaveRoomForText(player, p)
+    EchoPainter.begin(p, px, py, EchoPainter.MEMORY)
+    local z = math.floor(pz)
+    local cx, cy = math.floor(px / CHUNK), math.floor(py / CHUNK)
+    for k = 1, #AROUND do
+        local solids = map:drawing(cx + AROUND[k][1], cy + AROUND[k][2], z, Config.memory.showFrom).solids
+        if solids ~= nil then -- only chunks drawn already: nothing is built here
+            for i = 1, #solids do
+                local s = solids[i]
+                if s.depth > depth and not failedKinds[s.from] then
+                    local x, y = EchoSolids.anchor(s)
+                    if math.abs(x - px) < NEAR and math.abs(y - py) < NEAR then
+                        EchoPainter.solid(s, s.fam or 1)
+                    end
+                end
+            end
+        end
+    end
+end
+
+---Draws again, over the player's own figure, the remembered structure that stands in front of them near them
+---(design D10), only inside the rectangle the figure was drawn in. `depth` as EchoSolids counts it. A failure switches
+---only this off, logged once.
+function MemoryRenderer.redrawInFront(playerIndex, player, depth, left, top, right, bottom)
+    local map, p = SpatialMemory.map(playerIndex), projections[playerIndex]
+    if failed or redrawFailed or map == nil or p == nil or drawnAt[playerIndex] ~= frame then
+        return -- their memory was not drawn this frame: nothing to draw again
+    end
+    local ok, err = pcall(redraw, player, map, p, depth, left, top, right, bottom)
+    if not ok then
+        redrawFailed = true
+        Log.error("drawing memory again in front of the player failed and is switched off: " .. tostring(err))
     end
 end
 

@@ -12,8 +12,9 @@ local Config = {
     ---The player's own body over the darkness: a white silhouette that walks with them (client/TotalBlindness/
     ---PlayerAvatar.lua, design D9).
     silhouette = {
-        walkStride = 1.5, -- tiles one full walk cycle (two steps) covers: the legs keep pace with the ground
-        runStride = 2.2,  -- running or sprinting
+        walkStride = 1.2, -- tiles one full walk cycle (two steps) covers, the game's own stride (Bob_Walk): the feet
+                          -- keep pace with the ground
+        runStride = 1.7,  -- running or sprinting (Bob_Run)
         runSwing = 1.3,   -- how much further the limbs swing running
         runLean = 0.05,   -- how far the upper body leans forward running (in the figure's units)
         easeMs = 120,     -- how quickly the limbs start swinging or come to rest

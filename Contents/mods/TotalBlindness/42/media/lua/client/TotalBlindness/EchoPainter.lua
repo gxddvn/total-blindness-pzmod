@@ -5,8 +5,10 @@
 ---    rows), brighter on tops and on the sides that face the player;
 ---  * thin outlines trace every edge and corner, with a soft glow on near outlines; details (door panels, a fridge's
 ---    doors, a stove's burners, book spines) are fine lines cut into the rows;
----  * characters are solid silhouettes in their pose, outlined, with rows across the body; zombies in red; a walking
----    figure (the player's own, PlayerAvatar) can bring its own skeleton (walkSkeleton);
+---  * people and zombies are the game's own models in black and white with an outline, white for people and red for
+---    zombies (FigureSprites, design D10), darker as the echo weakens; animals, and everyone when those frames cannot
+---    be had, are solid silhouettes in their pose, outlined, with rows across the body (zombies red); a walking figure
+---    (the player's own, PlayerAvatar) can bring its own frame or skeleton (walkSkeleton);
 ---  * the floor a pulse went over carries the same rows, dimmer (floor, EchoFloor);
 ---  * the pulse front is a ring on the floor, drawn only where the wave really went (walls stop it), with two fainter
 ---    ripples behind it.
@@ -18,6 +20,7 @@ local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
 local EchoShapes = require("TotalBlindness/EchoShapes")
 local EchoSolids = require("TotalBlindness/EchoSolids")
+local FigureSprites = require("TotalBlindness/FigureSprites")
 
 local EchoPainter = {}
 
@@ -32,6 +35,7 @@ local TOP_LIGHT, GLASS_LIGHT = 0.95, 0.32
 local MEMORY_WIDTH = 1.2
 
 local proj           -- the projection of the player being drawn
+local glowOn = true  -- the soft glow under near outlines (off while drawing again what was drawn once already)
 local ox, oy = 0, 0  -- who looks: walls on the camera's side of them are cut low; faces turned to them are brighter
 local look = EchoPainter.LIVE
 local rows, memoryRows
@@ -104,7 +108,7 @@ local function line(x1, y1, x2, y2, kind)
         return
     end
     local width = kind == SILHOUETTE and SILHOUETTE or (kind == BASE and BASE or CREASE)
-    if kind ~= CREASE and detail >= 3 then
+    if glowOn and kind ~= CREASE and detail >= 3 then
         local glow = Config.echo.glowColor
         LinePainter.style(glow[1], glow[2], glow[3], edgeA * GLOW, width + GLOW_WIDTH)
         LinePainter.line(x1, y1, x2, y2)
@@ -558,7 +562,46 @@ local function outlineBody()
     end
 end
 
+-- The game's own frames (FigureSprites): which pose a figure's pose is drawn with, per set.
+local FRAME_POSES = {
+    person = { stand = "stand", walk = "walk", sit = "sit", attack = "stand", crawl = "sitground" },
+    zombie = { stand = "stand", walk = "walk", attack = "attack", crawl = "crawl", sit = "stand" },
+}
+local FADE_OUT = 0.15 -- below this strength a frame also fades out, as solids stop being drawn
+
+-- Where the last figure drawn as a frame went on screen, for the player's own figure (PlayerAvatar).
+local frameLeft, frameTop, frameRight, frameBottom = 0, 0, 0, 0
+
+---A person or a zombie as a frame of the game's own model; false when it cannot be (an animal, no frames). A figure
+---can choose its frame (spritePose, spriteFrame: the player's own); others take their pose's, the stride's frame
+---varying from figure to figure.
+local function frameFigure(s, x, y, z)
+    if s.character == EchoShapes.ANIMAL or look ~= EchoPainter.LIVE or not FigureSprites.available() then
+        return false
+    end
+    local set = s.character == EchoShapes.ZOMBIE and FigureSprites.ZOMBIE or FigureSprites.PERSON
+    local pose = s.spritePose or FRAME_POSES[set][s.pose] or "stand"
+    local k = s.spriteFrame
+    if k == nil then
+        k = math.floor(math.abs(x * 7.13 + y * 3.71)) + 1 -- a figure standing still keeps its frame
+        if set == FigureSprites.PERSON and pose == "walk" then
+            k = 3 -- a person caught walking: mid-stride
+        end
+    end
+    local frame = FigureSprites.frame(set, pose, FigureSprites.direction(s.fx or 0, s.fy or 1), k)
+    if frame == nil then
+        return false
+    end
+    local b = s.self and 1 or math.min(1, strength ^ 0.6 * (1 + 0.25 * flash))
+    LinePainter.style(b, b, b, s.self and 1 or math.min(1, strength / FADE_OUT))
+    frameLeft, frameTop, frameRight, frameBottom = FigureSprites.draw(proj, frame, x, y, z)
+    return true
+end
+
 local function figure(s, x, y, z)
+    if frameFigure(s, x, y, z) then
+        return
+    end
     buildParts(s, x, y, z)
     local zombie = s.character == EchoShapes.ZOMBIE
     local echo = Config.echo
@@ -568,7 +611,7 @@ local function figure(s, x, y, z)
         outlineBody()
         return
     end
-    if detail >= 3 then
+    if glowOn and detail >= 3 then
         local glow = zombie and echo.zombieGlowColor or echo.glowColor
         LinePainter.style(glow[1], glow[2], glow[3], edgeA * 0.06)
         body(false, 6)
@@ -612,7 +655,22 @@ end
 ---living character: sandbox FreezeMovingEntities off).
 function EchoPainter.figureAt(shape, a, f, d, x, y, z)
     strength, flash, detail = a, f or 0, d or 5
+    frameLeft = nil
     figure(shape, x, y, z)
+end
+
+---Switches the soft glow under near outlines on or off (off while drawing again what was drawn once already).
+function EchoPainter.setGlow(on)
+    glowOn = on
+end
+
+---@return number|nil left, number top, number right, number bottom: where the last figureAt drew its frame on screen,
+---  nil when it drew a silhouette by line instead
+function EchoPainter.lastFrameRect()
+    if frameLeft == nil then
+        return nil
+    end
+    return frameLeft, frameTop, frameRight, frameBottom
 end
 
 -- Room for text above a head ------------------------------------------------------------------------------------

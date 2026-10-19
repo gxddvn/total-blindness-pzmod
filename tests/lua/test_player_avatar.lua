@@ -23,4 +23,11 @@ function tests.the_swing_starts_and_settles_smoothly()
     T.near(motion, 0.75, 1e-9, "stopping: settles the same way")
 end
 
+function tests.the_stride_frame_follows_the_walk_cycle()
+    T.eq(PlayerAvatar.strideFrame(0, 8), 1, "the cycle's start: the first frame")
+    T.eq(PlayerAvatar.strideFrame(math.pi, 8), 5, "half way: the fifth of eight")
+    T.eq(PlayerAvatar.strideFrame(TWO_PI - 0.01, 8), 8, "the end: the last")
+    T.eq(PlayerAvatar.strideFrame(TWO_PI, 8), 1, "and round again")
+end
+
 return tests

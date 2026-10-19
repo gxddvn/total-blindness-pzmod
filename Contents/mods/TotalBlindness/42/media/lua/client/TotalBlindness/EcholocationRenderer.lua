@@ -46,12 +46,15 @@ local MIN_ALPHA = 0.03 -- fainter solids are not drawn
 local MIN_FLOOR = 0.01 -- nor fainter floor
 local FLASH_TAIL = 6   -- a flash is over after this many flashMs
 local HARD_CAP = 1.5   -- the frame's hard limit, over the planned budget: a safety net, never what decides
+local NEAR = 3         -- tiles: how far from a character something can stand and still cover it on screen
+local REDRAW = 1500    -- lines and quads for drawing again what stands in front of the player (redrawInFront)
 
 local stacks = {}      -- playerIndex -> the pulses still shown, newest first
 local views = {}       -- playerIndex -> Pulse.layers views, reused every frame
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failedKinds = {} -- solid kind -> true once drawing it failed; the other kinds go on
 local failed = false   -- everything stops only when the frame itself fails
+local drawnAt = {}     -- playerIndex -> the time their pulses were last drawn whole: only then are they drawn again
 
 ---@param snapshot table from EcholocationScan.capture; its shapes and solids are built here, once per pulse, with
 ---  their costs by distance, so each frame can plan how far each pulse it draws may go (plan).
@@ -76,7 +79,7 @@ end
 
 ---Forgets the player's pulses (death, new character).
 function EcholocationRenderer.reset(playerIndex)
-    stacks[playerIndex], views[playerIndex] = nil, nil
+    stacks[playerIndex], views[playerIndex], drawnAt[playerIndex] = nil, nil, nil
 end
 
 ---@return table|nil the player's latest snapshot
@@ -103,21 +106,14 @@ function EcholocationRenderer.shows(playerIndex, object, since)
     return false
 end
 
----Where a solid stands, for the sweep.
-local function anchor(s)
-    local kind = s.kind
-    if kind == EchoSolids.PRISM then
-        return s.cx, s.cy
-    elseif kind == EchoSolids.FIGURE then
-        return s.shape.x, s.shape.y
-    elseif kind == EchoSolids.GLASS then
-        return (s.ax + s.bx) / 2, (s.ay + s.by) / 2
-    end
-    return s.x, s.y
-end
+local anchor = EchoSolids.anchor -- where a solid stands, for the sweep
 
 -- Per-frame state.
 local frozen = true
+local frameNow = 0      -- this frame's time, for drawing again in front of the player
+local redrawFailed = false
+-- While drawing again in front of the player: only solids nearer the camera than this depth, near (nearX, nearY).
+local inFrontOf, nearX, nearY = nil, 0, 0
 local drawingKind = nil -- the kind being drawn, to know which one failed
 local drawingPlayer = 0
 local reachedSet = nil  -- the drawn pulse's reached squares, for its front
@@ -175,6 +171,10 @@ local function drawSnapshot(snapshot, front, visibility, now, reach)
         if dist <= reach and not failedKinds[s.from] then
             local a = visibility * EchoPainter.strength(dist, radius)
             local shown = a >= MIN_ALPHA
+            if shown and inFrontOf ~= nil then
+                local x, y = anchor(s)
+                shown = s.depth > inFrontOf and math.abs(x - nearX) < NEAR and math.abs(y - nearY) < NEAR
+            end
             if shown and occluders > 0 then
                 local x, y = anchor(s)
                 shown = not hidden(x, y)
@@ -371,6 +371,7 @@ local function renderPlayer(playerIndex, player, now)
         end
     end
     occluders = 0
+    drawnAt[playerIndex] = now
     local stats = EcholocationRenderer.stats
     stats.pulses = stats.pulses + kept
     stats.draws = stats.draws + budget - LinePainter.remaining()
@@ -379,6 +380,7 @@ end
 
 local function renderAll()
     local now = getTimestampMs()
+    frameNow = now
     local stats = EcholocationRenderer.stats
     stats.pulses, stats.solids, stats.draws = 0, 0, 0
     frozen = Settings.get("FreezeMovingEntities")
@@ -391,6 +393,43 @@ local function renderAll()
         end
     end
     stats.ms = getTimestampMs() - now
+end
+
+local function redraw(playerIndex, player, stack, layers, p, depth, left, top, right, bottom)
+    LinePainter.begin(REDRAW)
+    LinePainter.clip(left, top, right - left, bottom - top)
+    EchoPainter.leaveRoomForText(player, p)
+    -- Drawn once already under the figure: a second glow there would be brighter than elsewhere.
+    EchoPainter.setGlow(false)
+    drawingPlayer = playerIndex
+    inFrontOf, nearX, nearY = depth, player:getX(), player:getY()
+    for i = #stack, 1, -1 do
+        local snapshot, view = stack[i], layers[i]
+        occluders = i - 1
+        for j = 1, i - 1 do
+            occluderX[j], occluderY[j], occluderFront[j] = stack[j].x, stack[j].y, layers[j].front
+        end
+        EchoPainter.begin(p, snapshot.viewX or snapshot.x, snapshot.viewY or snapshot.y, EchoPainter.LIVE)
+        drawSnapshot(snapshot, view.front, view.visibility, frameNow, view.reach)
+    end
+end
+
+---Draws again, over the player's own figure, the solids of this frame's pulses that stand in front of them near them
+---(design D10), only inside the rectangle (left, top, right, bottom) the figure was drawn in: a table in front of the
+---player covers their legs, while what stands behind them stays behind. `depth` is the player's, as EchoSolids
+---counts it (level * 1000 + x + y). A failure switches only this off, logged once.
+function EcholocationRenderer.redrawInFront(playerIndex, player, depth, left, top, right, bottom)
+    local stack, layers, p = stacks[playerIndex], views[playerIndex], projections[playerIndex]
+    if failed or redrawFailed or stack == nil or layers == nil or p == nil or drawnAt[playerIndex] ~= frameNow then
+        return -- nothing of theirs was drawn whole this frame: nothing to draw again
+    end
+    local ok, err = pcall(redraw, playerIndex, player, stack, layers, p, depth, left, top, right, bottom)
+    inFrontOf, occluders, drawingKind = nil, 0, nil
+    EchoPainter.setGlow(true)
+    if not ok then
+        redrawFailed = true
+        Log.error("drawing pulses again in front of the player failed and is switched off: " .. tostring(err))
+    end
 end
 
 ---OnPreUIDraw, after remembered structure. A failing game call switches LinePainter to its next way of drawing

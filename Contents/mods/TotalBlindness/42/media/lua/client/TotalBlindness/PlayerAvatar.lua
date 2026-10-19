@@ -1,9 +1,13 @@
----Shows the blind player's own body over the darkness (design D4: your own body is the only thing you see; design D9:
----in the echo's own language). It is a white silhouette with rows, as echolocation draws people (EchoPainter), standing
----where the character stands and facing as they face. Its legs and arms swing with the distance the character covers,
----so the feet never slide: a walk, a longer and leaning stride when running; it stands when they stop (or push against
----a wall) and sits when they sit. Nothing of the game's own model shows: the world, the character in it, is black (ScanShader). Drawn in
----OnPreUIDraw after everything perceived, so it is never hidden, and before the UI.
+---Shows the blind player's own body over the darkness (design D4: your own body is the only thing you see; D9, D10). It
+---is the game's own model in black and white with a white outline (FigureSprites), standing where the character stands
+---and facing as they face; walking and running go through the game's own stride frame by frame with the distance the
+---character covers, so the feet never slide; it stands when they stop (or push against a wall), sits on a chair or in a
+---car, and on the ground. When those frames cannot be had, it is the echo's white silhouette with swinging limbs.
+---Nothing of the live world shows: the world, the character in it, is black (ScanShader).
+---Drawn in OnPreUIDraw after everything perceived, then what stands in front of the character near them (a table, a
+---low wall) is drawn again over it, inside its rectangle: remembered structure first, then the pulses
+---(MemoryRenderer, EcholocationRenderer.redrawInFront). Sitting, the character is taken half a tile nearer the camera,
+---so the chair under them stays under them.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Darkness = require("TotalBlindness/Darkness")
@@ -11,6 +15,9 @@ local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
 local EchoShapes = require("TotalBlindness/EchoShapes")
 local EchoPainter = require("TotalBlindness/EchoPainter")
+local FigureSprites = require("TotalBlindness/FigureSprites")
+local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
+local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 
 local PlayerAvatar = {}
 
@@ -20,14 +27,50 @@ local STILL = 0.05    -- below this much swing the silhouette stands
 local MOVING_MS = 200 -- walking while the character moved this recently: frames between the game's updates move it
                       -- nothing, and pushing against a wall (still "moving" to the game) is standing
 local TWO_PI = 2 * math.pi
+local SEATED_NEARER = 0.5 -- tiles: a seated character is drawn in front of the seat under them
 
 ---playerIndex -> { player, x, y, time, movedAt, phase, motion, shape, skeleton, projection }
 local walkers = {}
 local failed = false
-local postureFailed = false
+local postureFailed = {} -- "ground", "furniture" -> true once reading it failed: that way of sitting is not shown
 
-local function seated(player)
-    return player:getVehicle() ~= nil or player:isSitOnGround() or player:isSittingOnFurniture()
+local function onGround(player)
+    return player:isSitOnGround()
+end
+
+local function onFurniture(player)
+    return player:isSittingOnFurniture()
+end
+
+local function reads(name, read, player)
+    if postureFailed[name] then
+        return false
+    end
+    local ok, result = pcall(read, player)
+    if ok then
+        return result
+    end
+    postureFailed[name] = true
+    Log.warn("reading whether the player sits (" .. name .. ") failed; their figure no longer sits so: "
+        .. tostring(result))
+    return false
+end
+
+-- How the character sits: "sitground" on the ground, "sit" in a vehicle or on furniture, nil when not.
+local function seat(player)
+    if player:getVehicle() ~= nil then
+        return "sit"
+    elseif reads("ground", onGround, player) then
+        return "sitground"
+    elseif reads("furniture", onFurniture, player) then
+        return "sit"
+    end
+    return nil
+end
+
+---Pure: which frame of a stride (1..frames) the walk cycle's phase (radians) is at.
+function PlayerAvatar.strideFrame(phase, frames)
+    return math.floor(phase / TWO_PI * frames) % frames + 1
 end
 
 local function walkerFor(playerIndex, player, now)
@@ -35,7 +78,8 @@ local function walkerFor(playerIndex, player, now)
     if walker == nil or walker.player ~= player then
         walker = { player = player, x = player:getX(), y = player:getY(), time = now, movedAt = -MOVING_MS,
             phase = 0, motion = 0,
-            shape = { kind = EchoShapes.FIGURE, character = EchoShapes.PERSON, pose = EchoShapes.STAND, fx = 0, fy = 1 },
+            shape = { kind = EchoShapes.FIGURE, character = EchoShapes.PERSON, pose = EchoShapes.STAND, fx = 0, fy = 1,
+                self = true, x = 0, y = 0 },
             skeleton = EchoPainter.newSkeleton(), projection = {} }
         walkers[playerIndex] = walker
     end
@@ -71,27 +115,48 @@ local function pose(walker, player, now)
     local shape = walker.shape
     local dir = player:getDir()
     shape.fx, shape.fy = dir and dir:dx() or 0, dir and dir:dy() or 1
-    local sitting = false
-    if not postureFailed then
-        local ok, result = pcall(seated, player)
-        if ok then
-            sitting = result
-        else
-            postureFailed = true
-            Log.warn("reading whether the player sits failed; their silhouette stands from now on: "
-                .. tostring(result))
-        end
-    end
-    if sitting then
-        shape.pose, shape.skeleton = EchoShapes.SIT, nil
+    shape.x, shape.y = x, y
+    local sitting = seat(player)
+    walker.seated = sitting ~= nil
+    if sitting ~= nil then
+        shape.pose, shape.skeleton, shape.spritePose, shape.spriteFrame = EchoShapes.SIT, nil, sitting, 1
     elseif walker.motion < STILL then
-        shape.pose, shape.skeleton = EchoShapes.STAND, nil
+        shape.pose, shape.skeleton, shape.spritePose, shape.spriteFrame = EchoShapes.STAND, nil, "stand", 1
     else
+        local stride = running and "run" or "walk"
+        shape.spritePose = stride
+        shape.spriteFrame = PlayerAvatar.strideFrame(walker.phase, math.max(1, FigureSprites.frameCount(
+            FigureSprites.PERSON, stride)))
+        -- The echo's silhouette, when the game's frames cannot be drawn.
         local amplitude = walker.motion * (running and settings.runSwing or 1)
         shape.pose = EchoShapes.WALK
         shape.skeleton = EchoPainter.walkSkeleton(walker.skeleton, walker.phase, amplitude,
             running and settings.runLean * walker.motion or 0)
     end
+end
+
+-- What stands in front of the character near them is drawn again over them, inside the rectangle they were drawn in,
+-- kept inside their own view.
+local function coverFromFront(playerIndex, player, walker, p, x, y, z)
+    if player:getVehicle() ~= nil then
+        return -- in a car the car is all around them: they stay drawn over it
+    end
+    local left, top, right, bottom = EchoPainter.lastFrameRect()
+    if left == nil then -- drawn by line: the silhouette's own reach
+        local footX, footY = Projection.toScreen(p, x, y, z)
+        local level = Projection.levelHeight(p)
+        left, top, right, bottom = footX - 0.3 * level, footY - 0.85 * level, footX + 0.3 * level, footY + 0.1 * level
+    end
+    local viewLeft, viewTop = getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)
+    left, top = math.max(left, viewLeft), math.max(top, viewTop)
+    right = math.min(right, viewLeft + getPlayerScreenWidth(playerIndex))
+    bottom = math.min(bottom, viewTop + getPlayerScreenHeight(playerIndex))
+    if right <= left or bottom <= top then
+        return
+    end
+    local depth = math.floor(z) * 1000 + x + y + (walker.seated and SEATED_NEARER or 0)
+    MemoryRenderer.redrawInFront(playerIndex, player, depth, left, top, right, bottom)
+    EcholocationRenderer.redrawInFront(playerIndex, player, depth, left, top, right, bottom)
 end
 
 local function renderAll()
@@ -107,6 +172,7 @@ local function renderAll()
             LinePainter.clipTo(playerIndex)
             EchoPainter.begin(p, x, y, EchoPainter.LIVE)
             EchoPainter.figureAt(walker.shape, 1, 0, 5, x, y, z)
+            coverFromFront(playerIndex, player, walker, p, x, y, z)
         else
             walkers[playerIndex] = nil
         end
