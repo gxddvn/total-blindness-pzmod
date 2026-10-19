@@ -109,31 +109,40 @@ afterwards before Claude has read `console.txt`.
 
 5. Everything is black except your character and the UI. The bottom-left debug line shows
    `Echolocation 0 (range 4.0)`.
-6. Press **K** indoors and outdoors near trees, a car and a fence. You hear a double click, and a dashed cyan
-   ring runs out from you. What it passes appears as **white line drawings, never the game's own picture**
-   (spec v3):
-   - walls are planes with horizontal stripes (more stripes near you, fewer far away);
-   - doorways are frames, windows frames with a cross, fences rows of posts;
-   - furniture is an outlined box of its kind, trees a trunk under canopy rings, cars a wireframe with a cabin.
+6. Press **K** indoors and outdoors near trees, a car and a fence. You hear a double click, and a soft white ring
+   runs out from you along the floor, only where the wave can go: walls stop it, so indoors it takes the room's
+   shape. What it passes appears in **look G** (design D8, the [concept](concept/concept-fg-room.png)), never the
+   game's own picture:
+   - every object is a simple solid: its faces black and covered with **level white rows** that line up across the
+     whole screen, with thin outlines along every edge and corner (a soft glow on the near ones); nearer objects
+     hide what is behind them;
+   - walls are slabs; doorways have posts and the wall over them; windows a pane with a cross; fences posts and two
+     rails;
+   - furniture is of its kind (a table on legs, a chair with its back, a fridge with its doors, a stove with burners,
+     a bookcase with books); trees a trunk under a crown; cars a body on wheels under a glass cabin;
+   - surfaces **flash** as the wave reaches them, then settle.
 
-   A wall appears as the ring passes along it. Walls between you and the camera (south and east of you) are
-   drawn low, so they never hide you. The ring **fades before it stops**: nothing marks the edge of the range.
-   The drawing stays about 3 s, then fades. There are no colours, no textures and no circle of the real world.
+   A wall appears tile by tile as the ring passes along it. Walls between you and the camera (south and east of you)
+   are drawn low, so they never hide you. The ring **fades before it stops**: nothing marks the edge of the range.
+   The picture holds about 1.5 s, then fades over 1.5 s. No textures, no colours but white (and red zombies), no
+   circle of the real world.
    - *Screenshots: mid-pulse and at full reveal.*
    - When blindness starts, the screen goes straight to black, never a dark vignette with a clear circle.
    - Seeing **the real world in normal colours** (in a circle or anywhere) means the mod's shader did not load:
      note it and send `console.txt`. There is no fallback picture any more.
+   - **Only thin outlines, no black faces or rows** means the game refused the quad call or the rows texture
+     ([troubleshooting.md](troubleshooting.md#the-echolocation-picture-looks-wrong)). Note it; the rest still works.
 7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again. Press K again
    while a picture is still up: the new wave sweeps through it instead of blanking the screen.
 
 **C. Zombies (snapshot rule)**
 
-8. Pulse near zombies. Each appears as a **skeletal, striped silhouette**: a head circle, a spine with ribs
-   across it, arms reaching forward the way it faced. It stands **where it was at the click** and stays there
-   while fading, even though the real zombie keeps moving. A crawler lies low; an attacking one leans in. The
-   real zombies must **not** be visible, not even flickering. Pulse again: the silhouettes jump to the new
-   positions. Zombies nearby may hear the click and come. *Screenshot.*
-   - If there are animals nearby (a farm), pulse at them too: four-legged silhouettes at roughly their size
+8. Pulse near zombies. Each appears as a **solid red silhouette** with red rows across it: head, body, arms
+   reaching forward the way it faced. It stands **where it was at the click** and stays there while fading, even
+   though the real zombie keeps moving. A crawler lies low; an attacking one leans in. The real zombies must **not**
+   be visible, not even flickering. Pulse again: the silhouettes jump to the new positions. Zombies nearby may hear
+   the click and come. *Screenshot.*
+   - If there are animals nearby (a farm), pulse at them too: white four-legged silhouettes at roughly their size
      (a chicken small, a cow tall). Note what you see.
 
 **D. Skill, automatic mode, furniture**
@@ -147,34 +156,35 @@ afterwards before Claude has read `console.txt`.
     "k" in the chat: no pulse. Pause the game (Esc) and press K: no pulse. Switch automatic mode off again.
 11. In a furnished house, pulse in a kitchen, a living room and a bedroom. Check the shapes against what is
     really there (switch the trait off in debug, or look at a sighted save):
-    - tables stand on four legs with stripes across the top;
+    - tables stand on four legs;
     - chairs and couches have their back on the side away from where they face;
-    - a bed is low and long, a fridge or wardrobe tall, shelves show shelf lines;
-    - a closed door shows planks across its frame, an open one its leaf standing into the room;
+    - a bed is a low long block; a fridge or wardrobe tall, with its doors and handles; a stove shows four burners
+      (a washer does not); a bookcase shows its shelves and books;
+    - a closed door shows panels and a handle in its frame, an open one its leaf standing into the room;
     - stairs are steps rising the way the stairs go.
 
-    *Screenshot.* The debug line's `echo N shapes, M lines, T ms` should stay around a few ms.
+    *Screenshot.* The debug line's `echo N solids, M draws, T ms` should stay around a few ms.
 
 **E. Sounds**
 
 12. Sounds (stand still, don't press K):
-    - A zombie growling **close** to you: its skeletal silhouette appears where it was, then fades. A zombie
-      far away: only pulsing rings with a short upright line, not a silhouette.
+    - A zombie growling **close** to you: its red silhouette appears where it was, then fades. A zombie far away:
+      only pulsing rings with a short upright line, not a silhouette.
     - Knock on / break a window or a door nearby (or let a zombie thump one): its frame appears on the wall
       where it is, for a moment (a door open or closed as it is). Zombies beating on a barricade: its planks.
       From far away: pulsing rings with a short bar.
-    - A car horn or engine nearby (a car with a key, or one another player drives): a wireframe car with a
-      cabin, pointing the way the car stood. *Screenshot.*
+    - A car horn or engine nearby (a car with a key, or one another player drives): a car's body and glass cabin,
+      pointing the way the car stood. *Screenshot.*
     - A sound whose source the game does not name (e.g. thunder, if it comes): only pulsing rings, no shape.
     - Louder sounds send more rings and last longer. Your own footsteps and your own car make nothing.
 
 **F. Memory (spec v2 §28–38)**
 
-13. In a small house, pulse (K) 5–10 times from the same rooms. Then stop pulsing: faint **blue-grey
-    outlines** stay, in the same shapes as a pulse but plain: walls as outlined planes without stripes, doorways
-    without their doors, windows with their cross, furniture of its kind, stairs as steps. They are much dimmer
-    than a pulse, and zombies are never remembered. After a single pulse in a new place nothing stays.
-    *Screenshot after some pulses.*
+13. In a small house, pulse (K) 5–10 times from the same rooms. Then stop pulsing: dim **blue-grey** shapes stay,
+    the same solids as a pulse but plain: faint outlines and sparser rows, doorways without their doors, windows with
+    their cross, furniture of its kind, stairs as steps. They are much dimmer than a pulse, and zombies are never
+    remembered. After a single pulse in a new place nothing stays. Text above your character (an XP note, something
+    it says) stays readable over the walls behind you. *Screenshot after some pulses.*
 14. Walk the same way (e.g. door → kitchen → door) 5–6 times: a faint dotted path appears along it. Walk on a
     road for a while: a warmer, wider line appears along it.
 15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty.
@@ -258,6 +268,7 @@ machine ([development.md → Packaging](development.md#packaging)):
 - `avatar on`;
 - `exclusion with base:deaf is mutual`;
 - in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`;
+- no `without fills`, no `echo rows textures not found` (look G draws its black faces and rows);
 - in `-debug`, up to 8 `DEBUG: OnWorldSound sample: … source=… category=…` lines: they show which sources the
   game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown;
 - `spatial memory for player 0: N entries` when a blind character starts; after a reload N is the same as

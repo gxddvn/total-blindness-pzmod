@@ -379,10 +379,24 @@ This is the closest vanilla analogue to our click.
     each end, so the visible width is about 2w (up to 2.8w on a diagonal). The mod draws its lines with it.
   - `renderlinef(tex, x1, y1, x2, y2, r, g, b, a, int w)`
   - `renderline(tex, int x1, int y1, int x2, int y2, r, g, b, a[, w])`: coordinates rounded down to whole pixels.
-  - `renderPoly(x1..y4, r, g, b, a)`; `renderRect(int x, int y, int w, int h, r, g, b, a)`.
+  - `renderPoly(x1..y4, r, g, b, a)`: one quad in one colour (a null texture, as `renderlinef(nil, …)`).
+  - `renderPoly(tex, x1..y4, r, g, b, a)`: the whole texture on the quad.
+  - `renderPoly(tex, x1..y4, r, g, b, a, u1, v1, u2, v2, u3, v3, u4, v4)`: the texture with a UV per corner, in corner
+    order (`GenericSpriteRenderState.renderPoly` sets `TextureDraw.u0..u3`, `v0..v3`); skipped while the texture is
+    not ready (`isReady`). Look G (design D8) draws every face's rows with it: one 8×4096 texture of 1-px rows, v taken
+    from the screen y, so a face is one call and all rows fall on the same screen rows.
+  - A texture's UVs run from `getXStart()`/`getYStart()` to `getXEnd()`/`getYEnd()`; a power-of-two image has 0..1.
+  - `renderRect(int x, int y, int w, int h, r, g, b, a)`.
 - The only vanilla `renderPoly` call is in a WIP file whose event hook is commented out
-  (`server/ISBuildingBlueprintManager.lua:1,52`). It proves nothing about runtime use. Treat as `[unverified]`.
-- Plan: a dashed line is many short segments, one draw call per dash. Cap the dash count per frame.
+  (`server/ISBuildingBlueprintManager.lua:1,52`), so no vanilla code proves it at run time. The mod guards it: if it
+  throws, faces and rows switch off, outlines stay (`LinePainter.fallBack`, logged once). Not yet seen in the game.
+- UI textures load with `getTexture("media/ui/<file>.png")` (625 vanilla uses); a mod's own `media/ui` files are found
+  the same way. `[install]`
+- **Text above heads** `[bytecode]`: `IsoGameCharacter.getHaloTimerCount()` is the halo note's clock
+  (`haloNote.getInternalClock()`, 0 when none shows; HaloTextHelper texts end up there), and `isSpeaking()` calls
+  `IsSpeaking()`. No vanilla Lua caller; the mod reads them in pcall. That text is drawn before `OnPreUIDraw` (frame
+  order, §8), so the echo's black faces leave room above the player's head while it shows.
+- A dashed line is many short segments, one draw call per dash. Every overlay caps its lines and quads per frame.
 
 ### World → screen projection `[vanilla]`
 

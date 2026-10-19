@@ -57,6 +57,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V19 | Recognized sounds in the same language: characters as skeletal silhouettes, objects as shapes, vehicles as wireframes | IN PROGRESS |
 | V20 | Memory in the same visual language, furniture remembered by kind | IN PROGRESS |
 | V21 | Spec v3 cleanup: docs, tests, final test plan, review | IN PROGRESS |
+| V22 | Look G (design D8), chosen from a concept: black solids carrying level rows with thin outlines, the front stopped by walls, memory and sounds in the same look | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -656,3 +657,40 @@ around the player and also darkens the character. See design D4.
     - circles use precomputed tables.
 - Lua tests: 110, up from 82 before V17. They cover the painter, line clipping, the renderer's reveal and sweep,
   memory drawing, shapes and memory codes.
+
+**V22 look G (2026-10-19, design D8), awaiting the final test:**
+- The owner looked at the V18 line drawings in the game and rejected their look. A concept renderer,
+  [concept/echo-concept.html](concept/echo-concept.html), draws a room and a yard in the game's projection on the
+  owner's screen with only what the mod can draw; its "now" style ports the committed painter. The owner chose look G
+  after four rounds (A, C, B; then D; E; then F and G).
+- `EchoSolids` (new, pure): shapes → solids. A wall run is one slab per tile, so a chair in front of a wall sorts in
+  front of the part behind it; doorways, windows with a pane, fences, barricades, furniture by kind and facing, trunks
+  under crowns, steps, a vehicle's body and glass cabin, character silhouettes. Each knows which faces the camera sees,
+  its depth, its cost, and whether it stands on a wall line (cut low, or gone, on the camera's side, decided while
+  drawing, so memory's solids can be cached and still follow the player).
+- `EchoPainter` (rewritten): solids back to front; every face seen is a black quad plus one rows quad (a texture of
+  1-px rows, `media/ui/TotalBlindness_Rows5.png`, v from the screen y), so the rows of all faces line up into one
+  picture; outlines with a soft glow near the player; details cut into the rows; characters as solid silhouettes
+  (rim, black body, rows), zombies red; the front ring drawn only over squares the wave reached (snapshots keep their
+  keys), with two ripples; surfaces flash when the wave reaches them (`Config.echo.flashMs`).
+- `LinePainter`: solid and textured quads through `renderPoly` (signatures from the bytecode, no vanilla caller),
+  clipped to the viewport (Sutherland–Hodgman, fans of quads), one budget for lines and quads, a hole that keeps faces
+  off the text above a head (halo notes and speech are drawn before `OnPreUIDraw`), and quads that switch off alone.
+- Memory: a chunk's solids are kept with its cached drawing; the nearest chunks that fit the budget are drawn back to
+  front, dim (rows every 10 px). Recognized sounds build their solids once. A stove (from its tile names) shows burners.
+- Budgets: 4000 lines and quads a frame for pulses, 2500 for memory; a pulse precomputes how far its solids fit.
+- An independent review found no crash-class errors. Fixed after it:
+  - **The budget.** Drawn back to front, a frame that runs out midway loses the solids *nearest* the camera. Each
+    solid's cost is now an upper bound (decals, burners, wheels and glow counted; a test checks every kind), a pulse
+    plans its solids without the front's ring, and the hard limit is half again the plan, only a safety net.
+  - **Vehicles** are three slices along their length (body and cabin), so a wall or a zombie beside one end sorts
+    right; one prism sorted by the middle hid what stood in front of the other end.
+  - **A stove** is found by either of its names; a microwave is not a stove.
+  - **The rows texture** is measured only once loaded (a texture still loading has no height); its UV getters are
+    read in pcall.
+  - **Memory** builds at most four chunks' solids a frame and keeps them for 150 chunks.
+  - **Failures** switch off one kind of shape (wall, box, vehicle…), not every solid; a recognized sound whose
+    drawing fails shows as partly recognized instead of switching sounds off.
+  - Not changed: your character is the UI avatar, drawn after the echo, so black faces never hide it.
+- Lua tests: 130, up from 110 (new: solids, costs against real drawing, quads, clipping, the text hole, rows UVs,
+  the front's clipping, memory's cache and caps, vehicle slices).

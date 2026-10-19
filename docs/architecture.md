@@ -60,8 +60,9 @@ Status: ✅ exists · ⏳ planned (phase).
 | `Pulse` | shared | Pure pulse timeline: front, hold, fade, ring strength (rings dissipate before the front stops); the sweep of a new pulse through the previous picture | ✅ v2 |
 | `ObjectKinds` | shared | Pure: furniture category from a tile's names (table, seat, couch, bed, counter, tall, shelf, appliance, fixture, crate) and how each is drawn | ✅ V17 |
 | `EchoShapes` | client | Pure: a snapshot → the abstract shapes a blind player perceives (wall and fence runs, doorways, windows, boxes by kind, trees, stairs, vehicles, figures), nearest first; which planes face the camera; the parts of a run inside a front | ✅ V17 |
-| `EchoPainter` | client | Draws shapes as lines in one player's projection: striped planes, frames, volumes, steps, wireframes, skeletal figures in their pose; the front's dashed ring. Pulses, sounds and memory all use it | ✅ V18 |
-| `EcholocationRenderer` | client | Draws each blind player's pulses in their own viewport: shapes appear as the front reaches them, stay, fade; a new pulse sweeps through the previous picture; the front's dashed ring; figures frozen or following their characters (sandbox); a failing kind of shape is switched off alone | ✅ v2, V18 |
+| `EchoSolids` | client | Pure: shapes → the solids of look G (design D8): a slab per wall tile, doorways, windows with a pane, fences, barricades, furniture by kind and facing, trunks under crowns, steps, a vehicle's body and glass cabin, character silhouettes; the faces the camera sees, back-to-front order, what is cut low on the camera's side (decided while drawing), each one's cost for the frame budget | ✅ V22 |
+| `EchoPainter` | client | Draws look G in one player's projection: solids back to front as black faces carrying level rows (one textured quad a face) with thin outlines and a soft glow; details cut into the rows; characters as solid silhouettes with rows, zombies red; crowns, panes, wheels; the front's ring only over squares the wave reached, with ripples; room for text above the player's head. Pulses, sounds and memory all use it | ✅ V18, V22 |
+| `EcholocationRenderer` | client | Draws each blind player's pulses in their own viewport: solids appear tile by tile as the front reaches them, flash, stay, fade; a new pulse sweeps through the previous picture; the front's ring; figures frozen or following their characters (sandbox); a failing kind of solid is switched off alone | ✅ v2, V18, V22 |
 | `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1), which paints the world black | ✅ v2, V18 |
 | `VehicleShape` | client | A vehicle's footprint taken from its transform (pulses and recognized vehicle sounds) | ✅ v2 |
 | `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, confidence, category, recognition, ring count, captured reveal; the fade curve | ✅ Phase 5, v2 |
@@ -70,12 +71,12 @@ Status: ✅ exists · ⏳ planned (phase).
 | `GeometryScanner` | client | Flood fill from the player within a radius that stops at walls/closed doors/windows; returns shapes (edges with door states, objects with furniture kind and facing, trees, stairs with their part of the flight, vehicles, characters with their object and kind) and optionally the reached squares | ✅ Phases 7–8, v2, V17 |
 | `Projection` | client | Affine iso projection per frame from 8 probe calls | ✅ Phase 7 |
 | `Dashes` | client | Splits screen lines into dashes, counting only those drawn (pure) | ✅ Phase 7 |
-| `SoundRenderer` | client | Heard sounds: pulsing indicator (unknown), plus a sign of the kind (partial), or the source drawn by `EchoPainter` (recognized: a skeletal figure, a doorway, a window, planks, a box, a vehicle wireframe) with one faint ring | ✅ v2, V19 |
+| `SoundRenderer` | client | Heard sounds: pulsing indicator (unknown), plus a sign of the kind (partial), or the source in look G (recognized: its solids, built once per sound: a silhouette, a doorway, a window, planks, furniture, a vehicle) with one faint ring | ✅ v2, V19, V22 |
 | `Hearing` | client | World noises (`OnWorldSound`) and polled nearby zombies → classified sounds (`SoundClassifier`) with distance, intensity, position error and, when recognized, the source captured as a shape record | ✅ Phases 9–11, v2, V19 |
 | `MemoryMap` | shared | Pure spatial memory: chunked per floor, edges (walls/doors/windows/fences), objects (furniture by kind and facing, trees, stairs by their part), walked routes, roads; gradual familiarity, contradictions, pruning; merged drawing data per chunk, cached. Kind codes are only appended | ✅ v2, V20 |
 | `SpatialMemory` | client | Learns memory from pulses (structure reached, roads nearby, contradictions where the wave passed) and from walking (routes, roads); keeps it in the character's modData | ✅ v2 |
-| `MemoryRenderer` | client | Draws remembered structure around the player on their floor with `EchoPainter`, plainly: outlines only, dim and blue-grey, weaker than any live scan; nearest chunks first within a line budget | ✅ v2, V20 |
-| `LinePainter` | client | Shared screen lines for overlays: one budget per frame, clipped to the player's viewport, `renderlinef` with `renderline` and `renderPoly` fallbacks | ✅ v2, V18 |
+| `MemoryRenderer` | client | Draws remembered structure around the player on their floor in look G, plainly: dim blue-grey outlines and rows every 10 px, no details, weaker than any live scan; a chunk's solids are kept with its cached drawing; the nearest chunks that fit the budget, drawn back to front | ✅ v2, V20, V22 |
+| `LinePainter` | client | Shared screen drawing for overlays: one budget of lines and quads per frame, clipped to the player's viewport; lines (`renderlinef`, with `renderline` and `renderPoly` fallbacks), solid quads and rows quads (`renderPoly`, rows UVs from the screen), polygons as fans; a hole for text above a head; quads switch off alone if the game refuses them | ✅ v2, V18, V22 |
 | `LearningData` | shared | Generated (`tools/gen_learning_items.py`): the 120 vanilla skill books with braille editions, the 23 audiobooks and their line codes | ✅ v2 |
 | `BrailleReading` | shared | Blind readers cannot read print; braille editions need no light and only blind readers can read them (wraps `ISReadABook.isValid` on client and server) | ✅ v2 |
 | `ReadingMenu` | client | The inventory "Read"/"Inspect" entries under those rules (wraps `doLiteratureMenu`, `doPrintMediaMenu`) | ✅ v2 |
@@ -100,9 +101,10 @@ Status: ✅ exists · ⏳ planned (phase).
 
 ```
  key / automatic timer ──▶ EcholocationController ──▶ EcholocationScan (GeometryScanner, once per pulse)
-                                   │ XP ▶ EcholocationSkill                 │ snapshot (data)
+                                   │ XP ▶ EcholocationSkill                 │ snapshot (data, reached squares)
                                    ▼                                        ▼
-                         addSound (zombies hear)            EcholocationRenderer ── EchoShapes.build (once)
+                         addSound (zombies hear)            EcholocationRenderer ── EchoShapes.build ─▶ EchoSolids.build
+                                                                           │          (once per pulse)
                                                                            └──────▶ EchoPainter (per frame)
  OnWorldSound, nearby zombies (polled) ──▶ Hearing ──▶ EchoEvent ──▶ EchoStore ──▶ SoundRenderer (indicators,
                   (SoundClassifier: category,          (recognition,                   signs; EchoPainter for
@@ -115,7 +117,8 @@ Status: ✅ exists · ⏳ planned (phase).
 
  BlindnessManager.isActive(player) gates every step for every player.
  Screen stack for a blind player: world → screen.frag (black) → text (name tags, halo texts)
-   → OnPreUIDraw: remembered structure, pulse shapes, sounds, debug numbers, each clipped to the player's viewport
+   → OnPreUIDraw: remembered structure, pulse solids, sounds, debug numbers, each clipped to the player's viewport
+     (black faces leave room above the player's head while text shows there)
    → UI: own body (PlayerAvatar) → the rest of the UI.
 ```
 

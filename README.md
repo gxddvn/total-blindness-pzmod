@@ -1,13 +1,14 @@
 # Total Blindness: a Project Zomboid mod
 
 A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes dark, and the character
-perceives it only through sound. At the press of a key the character clicks, a wave spreads out, and what it
-reaches appears for a moment as white line drawings: striped wall planes, door and window frames, furniture,
-trees, and zombies as skeletal silhouettes. It is a frozen snapshot of what the wave detected, never the game's
+perceives it only through sound. At the press of a key the character clicks, a wave spreads out along the floor,
+and what it reaches appears for a moment as simple solids drawn in level white lines: walls, door and window frames,
+furniture, trees, and zombies as red silhouettes. It is a frozen snapshot of what the wave detected, never the game's
 own picture, while the real world goes on. The click is a real noise, so zombies hear it.
 
-> **Status: prototype.** All of spec v2 and the spec v3 picture are built and statically checked (unit tests, the
-> game's own files and bytecode, code reviews). Only the first spec v2 picture has been seen in the game so far.
+> **Status: prototype.** All of spec v2 and the spec v3 picture in its look G are built and statically checked (unit
+> tests, the game's own files and bytecode, code reviews); look G was chosen from a concept and is not yet seen in
+> the game.
 > See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays
@@ -15,15 +16,16 @@ own picture, while the real world goes on. The click is a real noise, so zombies
 - Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
   character and the UI are visible. Maps and the minimap are unavailable.
 - Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
-  wheel, to click your tongue. A ring spreads from you, and what it passes appears as abstract shapes for a few
-  seconds: walls as striped planes, doorways, windows, fences, furniture of its kind (a table on legs, a chair
-  with its back), stairs, trees, cars as wireframes. It is a **snapshot**: zombies are skeletal silhouettes
-  frozen where and as they were at the click, not where they are now. Zombies can hear the clicks.
+  wheel, to click your tongue. A ring spreads from you along the floor, stopped by walls, and what it passes appears
+  for a few seconds as simple black solids covered in level white lines, with thin outlines: walls, doorways,
+  windows, fences, furniture of its kind (a table on legs, a chair with its back, a stove with burners), stairs,
+  trees, cars. It is a **snapshot**: zombies are red silhouettes frozen where and as they were at the click, not
+  where they are now. Zombies can hear the clicks.
 - The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic
   echolocation** (mod option) clicks for you, but teaches almost nothing and keeps making noise.
 - Between clicks you hear the world: a familiar sound heard clearly shows its source in the same style (a
-  zombie's silhouette, a car's wireframe, a door in its frame); a faint or unknown one shows only as pulsing rings.
-- Places you pulse and walk through again and again stay as faint remembered outlines in the same shapes: walls,
+  zombie's silhouette, a car, a door in its frame); a faint or unknown one shows only as pulsing rings.
+- Places you pulse and walk through again and again stay as faint remembered shapes in the same look: walls,
   doorways, furniture by kind, your usual routes and the roads. Small loot is never remembered.
 - Printed books are closed to you. Braille editions of every skill book, audiobooks on CDs, and a friend reading
   aloud still teach you.
