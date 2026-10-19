@@ -252,7 +252,8 @@ class Canvas:
 LIGHT = (0.25, 0.45, 0.86)  # towards the light: from above, a little from the camera's left
 
 
-def draw_mesh(canvas, points, normals, triangles, uvs, texture, facing, scale):
+def draw_mesh(canvas, points, normals, triangles, uvs, texture, facing, scale, flat=None):
+    """flat: a grey for each vertex that replaces the texture (a triangle takes its first vertex's)."""
     fx, fy = facing
     n = math.hypot(fx, fy) or 1
     fx, fy = fx / n, fy / n
@@ -298,12 +299,32 @@ def draw_mesh(canvas, points, normals, triangles, uvs, texture, facing, scale):
                 k = py * w + px
                 if depth >= canvas.depth[k]:
                     continue
-                g, alpha = texture.brightness(l0 * ua + l1 * ub + l2 * uc, l0 * va + l1 * vb + l2 * vc)
-                if alpha < 0.5:
-                    continue
+                if flat is not None:
+                    g = flat[a]
+                else:
+                    g, alpha = texture.brightness(l0 * ua + l1 * ub + l2 * uc, l0 * va + l1 * vb + l2 * vc)
+                    if alpha < 0.5:
+                        continue
                 canvas.depth[k] = depth
                 canvas.gray[k] = g * (l0 * la + l1 * lb + l2 * lc)
                 canvas.alpha[k] = 1.0
+
+
+# Body regions by the bone that moves a vertex most: clothes cover regions, so a region takes one tone.
+REGIONS = (("Head", "head"), ("Neck", "head"), ("Spine", "torso"), ("Clavicle", "torso"), ("BackPack", "torso"),
+           ("UpperArm", "upperarms"), ("Forearm", "forearms"), ("Hand", "hands"), ("Finger", "hands"),
+           ("Pelvis", "hips"), ("Dress", "hips"), ("Thigh", "thighs"), ("Calf", "calves"), ("Foot", "feet"),
+           ("Toe", "feet"))
+
+
+def vertex_regions(mesh):
+    best = [(0.0, "torso")] * len(mesh["vertices"])
+    for s in mesh["skins"]:
+        region = next((r for key, r in REGIONS if key in s["bone"]), "torso")
+        for vi, w in zip(s["indices"], s["weights"]):
+            if w > best[vi][0]:
+                best[vi] = (w, region)
+    return [r for _, r in best]
 
 
 def vertex_normals(points, triangles):
@@ -374,8 +395,12 @@ def texture(rel, tint=None):
 
 
 def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trousers=None, hair=None,
-           outline=(1, 1, 1), width=2, zoom=1.0, size=(220, 260), levels=(0.12, 1.0), gap=0):
-    body = load("models_X/Skinned/MaleBody.x")
+           outline=(1, 1, 1), width=2, zoom=1.0, size=(220, 260), levels=(0.12, 1.0), gap=0, body_name="MaleBody",
+           meshes=(), statics=(), tones=None):
+    """meshes: skinned clothes, bags, hair or beards as (model under models_X, texture under textures, tint or None);
+    statics: things a bone carries (a hat on Bip01_Head) as (model, bone, texture, tint), their model in the bone's
+    own space; tones: a grey for each body region (REGIONS) in place of the skin and the clothes laid on it."""
+    body = load(f"models_X/Skinned/{body_name}.x")
     animation = load(f"anims_X/{anim}.x")
     tracks = next(iter(animation["animations"].values()))
     last = max(v[-1][0] for keys in tracks.values() for v in keys.values() if v)
@@ -390,8 +415,9 @@ def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trouse
     skin_tex = texture("Body/" + skin_name)
     for rel in overlays:
         skin_tex.over(texture("clothes/" + rel))
+    flat = [tones[r] for r in vertex_regions(mesh)] if tones else None
     draw_mesh(canvas, posed, vertex_normals(posed, mesh["triangles"]), mesh["triangles"], mesh["uvs"], skin_tex,
-              facing, scale)
+              facing, scale, flat)
     extras = []
     if trousers:
         extras.append(("models_X/Skinned/Clothes/Bob_Trousers.x", "Bob_Trousers",
@@ -400,13 +426,26 @@ def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trouse
         style, shade = hair
         extras.append((f"models_X/Skinned/Hair/Bob_Hair_{style}.x", None,
                        texture("F_Hair_White", (shade, shade, shade))))
+    for rel, tex_rel, tint in meshes:
+        extras.append(("models_X/" + rel + ".x", "*", texture(tex_rel, tint)))
     for rel, mesh_name, tex in extras:
         model = load(rel)
-        piece = next(m for m in model["meshes"] if mesh_name is None or m["name"] == mesh_name)
+        pieces = [m for m in model["meshes"] if mesh_name in (None, "*") or m["name"] == mesh_name]
+        if mesh_name is None:
+            pieces = pieces[:1]
         piece_worlds = bone_worlds(model, tracks, t)
-        points = skin(model, piece, piece_worlds)
-        draw_mesh(canvas, points, vertex_normals(points, piece["triangles"]), piece["triangles"], piece["uvs"], tex,
-                  facing, scale)
+        for piece in pieces:
+            points = skin(model, piece, piece_worlds)
+            draw_mesh(canvas, points, vertex_normals(points, piece["triangles"]), piece["triangles"], piece["uvs"],
+                      tex, facing, scale)
+    for rel, bone, tex_rel, tint in statics:
+        m = worlds[bone]
+        tex = texture(tex_rel, tint)
+        for piece in load("models_X/" + rel + ".x")["meshes"]:
+            points = [[x * m[0] + y * m[4] + z * m[8] + m[12], x * m[1] + y * m[5] + z * m[9] + m[13],
+                       x * m[2] + y * m[6] + z * m[10] + m[14]] for x, y, z in piece["vertices"]]
+            draw_mesh(canvas, points, vertex_normals(points, piece["triangles"]), piece["triangles"], piece["uvs"],
+                      tex, facing, scale)
     write_png(out, size[0], size[1], finish(canvas, outline, width, levels, gap))
 
 
