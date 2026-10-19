@@ -8,21 +8,22 @@ own picture, while the real world goes on. The click is a real noise, so zombies
 
 > **Status: prototype.** All of spec v2 and the spec v3 picture in its look G are built and statically checked (unit
 > tests, the game's own files and bytecode, code reviews). Look G was chosen from a concept and seen in the game once;
-> the floor, the echoes of your own sounds, characters you keep hearing and your own silhouette (design D9) are built
-> from concepts and not yet seen in the game.
+> the floor, the echoes of your own sounds, characters you keep hearing (design D9) and people and zombies as the
+> game's own models in black and white (design D10) are built from concepts and not yet seen in the game.
 > See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays
 
 - Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
-  character, a white silhouette that walks and runs with you, and the UI are visible. Maps and the minimap are
-  unavailable.
+  character, the game's own model in black and white walking with you, and the UI are visible. Maps and the minimap
+  are unavailable.
 - Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
   wheel, to click your tongue. A ring spreads from you along the floor, stopped by walls, and what it passes appears
   for a few seconds as simple black solids covered in level white lines, with thin outlines: walls, doorways,
   windows, fences, furniture of its kind (a table on legs, a chair with its back, a stove with burners), stairs,
-  trees, cars, and the floor in dimmer lines. It is a **snapshot**: zombies are red silhouettes frozen where and as
-  they were at the click, not where they are now. Zombies can hear the clicks.
+  trees, cars, and the floor in dimmer lines. It is a **snapshot**: zombies, the game's own zombies in black and white
+  with a red outline, stand frozen where and as they were at the click, not where they are now. Zombies can hear the
+  clicks.
 - Your own loud sounds echo too: a door or a window you open, close or smash, hammering, a shot or a blow send a
   smaller wave from where they were made. Steps and your voice do not.
 - The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic

@@ -467,6 +467,21 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   `AnimatedModel` (`UI3DModel` has no getter for it) to tint it, so the body is now the echo's own silhouette
   (design D9). Sitting: `isSitOnGround()` (`ISHandcraftAction.lua:42`), `isSittingOnFurniture()`
   (`ISMoveableCursor.lua:518`), `getVehicle()` `[install]`.
+- **The game's character files** `[install]` (read by `tools/xmodel.py`, design D10): models and animations are text
+  DirectX files (`xof 0303txt`): `media/models_X/Skinned/MaleBody.x` (617 vertices, 916 triangles, 28 skinned bones,
+  y up, about 0.98 units tall, facing -z: the toes point that way, the left side +x), clothes that are meshes in
+  `models_X/Skinned/Clothes/` (`Bob_Trousers.x`) and hair in `models_X/Skinned/Hair/`; animations in `media/anims_X/Bob`
+  and `/Zombie` (4800 ticks a second; `Bob_Walk` and `Bob_Run` cycles 3200 ticks, a walk about 1.2 tiles, a run about
+  1.6). Animation keys are scale, rotation (w x y z) and translation; the rotation is the conjugate of what
+  `D3DXMatrixRotationQuaternion` takes (a frame's bind matrix and its key agree only so). Clothes that are textures
+  (`m_BaseTextures` in `media/clothing/clothingItems/*.xml`: T-shirts, shirts, shoes) are laid over the skin texture.
+  UI images live in texture packs: `media/texturepacks/*.pack` start with `PZPK`, a version (1) and a page count, then
+  per page its name, entries (name, x, y, w, h, offset x, offset y, full w, full h) and a PNG of the page.
+- **The car's dashboard** `[install]`: `ISVehicleDashboard` is created for every player (`ISPlayerDataObject.lua:124`)
+  and shown when its driver gets in (`ISVehicleDashboard.onEnterVehicle`, `Events.OnEnterVehicle`), only for the driver
+  (`vehicle:isDriver(character)`), at the bottom middle of the player's view; its panel is the dark-grey `dashboard`
+  of `UI2.pack` with gauges and icons. Nothing in it reads the lighting or the screen shader. `vehicle:getSeat(player)`
+  `[install]`, `getPlayerVehicleDashboard(playerNum)`, `ISUIElement:isReallyVisible()` `[install]`.
 - UI elements: `setWantMouseEvents(false)` becomes `setConsumeMouseEvents(false)` (`ISUIElement.lua:1837`).
   The other methods are `addToUIManager` (`:1365`), `removeFromUIManager` (`:1373`) and `backMost`
   (`:1381`). `[install]`

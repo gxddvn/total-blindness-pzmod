@@ -59,6 +59,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V21 | Spec v3 cleanup: docs, tests, final test plan, review | IN PROGRESS |
 | V22 | Look G (design D8), chosen from a concept: black solids carrying level rows with thin outlines, the front stopped by walls, memory and sounds in the same look | IN PROGRESS |
 | V23 | Design D9 from concepts: the floor a pulse went over, pulses from the player's own sounds, characters that stay while heard, the player as a walking white silhouette | IN PROGRESS |
+| V24 | Design D10 from concepts: people and zombies as the game's own models in black and white, the player among the furniture, the car's dashboard | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -748,3 +749,42 @@ around the player and also darkens the character. See design D4.
 - Lua tests: 161, up from 130 (new: the floor's quads, order and fade, pulse layers with small pulses, own sounds,
   heard characters, the walk cycle, the renderer's floor, plan and newer news, cost tables, hearing routes the
   player's own sounds).
+
+**V24 the game's own figures (2026-10-19, design D10), awaiting the final test:**
+- The owner played D9 (2026-10-19 18:39: 137 pulses, 3 to 10 ms, no mod errors) and found the line figures crude;
+  sitting, their figure was drawn over the table, and the car's dashboard did not show. Concepts first, rendered from
+  the game's own model files (`concept-d10-*.png`); the owner took all three as shown.
+- **Figure frames.** `tools/xmodel.py` reads the game's text `.x` models and animations; `tools/render_figure.py`
+  skins the body to a pose, lays the clothes that are textures over the skin, adds the trousers and hair meshes, and
+  draws it in the game's isometric camera in black and white with an outline (pure Python: its own PNG reader and
+  rasterizer); `tools/gen_figures.py` renders 192 frames (people stand, walk 8, run 8, sit, sit on the ground;
+  zombies stand, walk 2, lunge, crawl; eight directions each) into `media/ui/TotalBlindness_Figures.png` (2048×2048,
+  0.9 MB) and `FigureFrames.lua` (each frame's place and feet). Found on the way: the model faces -z, and the
+  animation keys hold the conjugate rotation of D3DX's convention.
+- **Drawing them.** `FigureSprites` (new) picks a frame (who, pose, one of eight directions, the stride's frame) and
+  draws it as one textured quad, its feet where the character stands, scaled with the zoom; `LinePainter.image` (new)
+  takes UVs from the screen, so a clipped frame still shows its own piece. `EchoPainter` draws people and zombies of
+  pulses and sounds so (zombies keep their pose at the click; a weaker echo is a darker figure, never a see-through
+  one); animals, and everyone when the texture is missing or quads are off, stay line silhouettes.
+- **Own figure.** `PlayerAvatar` shows the game's model walking with the game's own stride (`Config.silhouette`:
+  1.2 tiles a walk cycle, 1.7 running, measured from `Bob_Walk` and `Bob_Run`), its frame from the distance covered;
+  standing when it has not moved for 200 ms, sitting on furniture or in a car, on the ground.
+- **You among the furniture.** After the player's figure, what stands in front of them near them is drawn again over
+  it, inside the figure's rectangle: memory first, then the pulses (`MemoryRenderer` and
+  `EcholocationRenderer.redrawInFront`, with their own failure switches). Seated, the player counts half a tile nearer
+  the camera, so the seat under them stays under them.
+- **Dashboard.** Vanilla shows it only to the driver and nothing in it depends on the darkness; the game's own panel
+  reads well on black. `DashboardCheck` (new) logs the seat and whether it shows a second after a blind player sits
+  down, and asks vanilla to show it again for a driver whose dashboard is hidden. The rest of the HUD is UI drawn after
+  the echo; what the game draws in the world (aim outlines, build ghosts) stays black.
+- An independent review found no crash-class errors. Fixed after it:
+  - **Split-screen hearing.** Drawing again in front of player 0 asked whether *player 1* had heard a zombie (the
+    renderer's current player was left from the main pass), so a zombie could vanish from the wrong player's pulse.
+  - **A driver hidden by their car.** In a vehicle nothing is drawn again over the player: the car is all around them.
+  - **Stale frames.** Pulses and memory are drawn again only if they were drawn whole in the same frame.
+  - **Smaller.** No second glow where solids are drawn again; sitting on the ground and on furniture each have their
+    own failure switch; the dashboard is not shown again while a gamepad has the inventory open (vanilla hides it).
+  - A test also caught a module table used before its declaration (`reset` would have thrown on a new character);
+    `luac -l` over the changed modules shows they read only the game's and Lua's own globals.
+- Lua tests: 175, up from 161 (new: image quads, frame choice and placement, figures as frames, the stride frame,
+  drawing again in front for pulses and memory, in split-screen and only after a whole frame, the dashboard check).

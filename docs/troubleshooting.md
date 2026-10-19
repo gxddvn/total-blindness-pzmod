@@ -59,9 +59,16 @@ With `-debug`, Lua errors also show an on-screen error counter.
   and windows for the player's own sounds failed` or `echoes of weapon swings failed`: that part switched itself off.
   In `-debug` the debug line's `last pulse:` names what sent the last wave (`door`, `window`, `action`, `swing`).
   Steps and the voice never send one (design D9).
-- **Your character is missing, or stands still while walking.** It is drawn by the mod as a white silhouette; look
-  for `drawing the player's silhouette failed` (or `reading whether the player sits failed`, after which it never
-  sits). Send the line.
+- **Your character is missing, or stands still while walking.** It is drawn by the mod (the game's model in black and
+  white, design D10); look for `drawing the player's silhouette failed` (or `reading whether the player sits (ground)`
+  / `(furniture) failed`, after which it no longer sits that way). Send the line.
+- **People and zombies are line figures, not the game's models.** Look for `figure frames not found`
+  (`media/ui/TotalBlindness_Figures.png` is missing from the mod) or `without fills` (the game refused the quad call).
+- **Furniture in front of you does not cover you** (or covers you when it is behind you). Look for `drawing pulses
+  again in front of the player failed` or `drawing memory again in front of the player failed`; otherwise send a
+  screenshot with where you stood.
+- **No dashboard in a car.** Vanilla shows it only to the driver. `console.txt` says `player N in a vehicle: seat …,
+  driver …, dashboard …` a second after you sit down; send that line.
 
 ## Known log noise and limitations (observed 2026-09-28, 42.21.0)
 
@@ -95,8 +102,13 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: watching doors and windows for the player's own sounds failed and is switched off: …` | Checking the doors and windows around the player threw: opening one sends no wave any more | Send the line. |
 | `ERROR: echoes of weapon swings failed and are switched off: …` | Handling a weapon swing threw: shots and blows on the move send no wave | Send the line. |
 | `ERROR: drawing the player's silhouette failed and is switched off: …` | Drawing your own character threw: it is not shown any more | Send the line. |
+| `WARN: figure frames not found (…); figures are drawn by line` | `media/ui/TotalBlindness_Figures.png` did not load: people and zombies are the echo's line silhouettes | Check the file is in the mod; send the line. |
+| `ERROR: drawing pulses again in front of the player failed and is switched off: …` (also `drawing memory again …`) | Drawing what stands in front of you over your figure threw: you are drawn over everything again | Send the line. |
+| `player N in a vehicle: seat S, driver true/false, dashboard shown/hidden/missing` | A second after a blind player takes a seat: where they sit and whether the dashboard shows | Informational; send it if the dashboard is missing. |
+| `dashboard for player N shown again: true/false` | The driver's dashboard was hidden, and the mod asked vanilla to show it | Send the line (false means it still did not show). |
+| `WARN: checking the vehicle dashboard failed and is switched off: …` | The seat or dashboard check threw | Send the line. |
 | `WARN: drawing the player's silhouette with … failed (…); switching to …` | A drawing call failed for the silhouette; the next way of drawing took over | Send the line. |
-| `WARN: reading whether the player sits failed; their silhouette stands from now on: …` | A posture check threw; the silhouette never sits | Send the line. |
+| `WARN: reading whether the player sits (ground) failed; their figure no longer sits so: …` (or `(furniture)`) | A posture check threw; the figure no longer sits that way | Send the line. |
 | `WARN: reading furniture kinds failed; objects are plain blocks from now on: …` | Tile properties could not be read; furniture is drawn and remembered as plain blocks | Send the line. |
 | `WARN: echolocation drawing with renderlinef with fills failed (…); switching to renderline with fills` (also `sound drawing`, `memory drawing`) | A drawing call has a different signature than documented; the next way of drawing lines took over | Send the line. Nothing else to do if the picture looks right. |
 | `WARN: … switching to renderlinef without fills` | The game refused the quad call: black faces and rows are off, outlines stay | Send the line. |

@@ -68,6 +68,29 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D10: People and zombies as the game's own models in black and white; you among the furniture (owner, 2026-10-19)
+
+After playing D9 the owner found the line figures crude: «дуже шакально виглядає головний герой та зомбі, ти можеш
+взяти просто оригінальний образ зомбі та зробити їх чорнобілими їх контур обвести, так і головного героя»; also «коли
+ми щось використовуємо, текстура гг сідає поверх всього» (sitting, the figure was drawn over the table) and the car's
+dashboard did not show. Concept screens came first, made from the game's own model files
+([concept/concept-d10-1-figures.png](concept/concept-d10-1-figures.png), `-2-sitting`, `-3-dashboard`); the owner:
+«Беру всі три пункти як на концептах»:
+- **Figures are the game's own models in black and white**, outlined: white for people (you included, with a dark gap),
+  red for zombies. They are frames rendered from the installed game's files (the body model, vanilla animations,
+  clothes as the game lays them) by `tools/gen_figures.py`, in eight directions: people stand, walk and run (a stride
+  of eight frames each), sit on furniture and on the ground; zombies stand, walk, lunge and crawl. A pulse's zombie
+  still stands frozen in its pose and facing at the click; a weaker echo is a darker figure, never a see-through one.
+  Everyone of a kind wears the same (the echo shows shapes, not clothes). Animals stay the echo's silhouettes.
+- **Rejected:** showing the live model through the screen shader (the engine's outline highlight as a mask). It would
+  always lie under the echo's solids, so a zombie could not stand in front of a table and behind a chair, and it would
+  move in real time, which breaks the snapshot.
+- **You stand among the furniture**: what stands in front of you near you (a table, a counter, a low wall) is drawn
+  again over your figure; what is behind you stays behind; sitting, the seat under you stays under you.
+- **The dashboard**: nothing in vanilla's code ties it to the darkness and the game's own panel reads well on black, so
+  the mod checks a moment after you take a seat, logs what it found, and shows it again for a driver if it is hidden.
+- Refines D9's own figure (now the game's model, walking with the game's own stride) and D8's characters.
+
 ### D9: The floor, echoes of your own sounds, characters you keep hearing, your own silhouette (owner, 2026-10-19)
 
 After the first look at G in the game the owner asked for four changes: «ехолокація коли кидає імпульси не підсвічує

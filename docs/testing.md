@@ -104,12 +104,18 @@ afterwards before Claude has read `console.txt`.
 
 **B. Darkness and pulse**
 
-5. Everything is black except your character and the UI. Your character is a **white silhouette with rows**, the
-   echo's own figure of a person, not the game's coloured model (design D9). Walk: its legs and arms swing, one leg
-   and the opposite arm forward, and its feet keep pace with the ground (they do not slide). Run: a longer stride,
-   leaning forward. Stop: it stands. Turn: it faces the other way. Sit on the ground (or on a chair, or get into a
-   car): it sits. *Screenshot standing and one mid-stride.* The bottom-left debug line shows
+5. Everything is black except your character and the UI. Your character is **the game's own model in black and
+   white** with a white outline (design D10, the [concept](concept/concept-d10-1-figures.png)): in a checked shirt,
+   jeans and short hair whatever you really wear (the echo shows shapes, not clothes). Walk: it walks with the game's own
+   stride and its feet keep pace with the ground (they do not slide). Run: the running stride. Stop, or push against a
+   wall: it stands. Turn: it faces the other way (eight directions). Sit on a chair, get into a car, sit on the
+   ground: it sits. *Screenshot standing, one mid-stride, one sitting.* The bottom-left debug line shows
    `Echolocation 0 (range 4.0)`.
+5a. **You among the furniture** (the [concept](concept/concept-d10-2-sitting.png)): pulse in a kitchen, then sit at
+   the table on its far side (north or west of it) or stand behind a counter: the table or counter in front of you
+   covers your legs, the chair's back behind you does not cover you. Sit on a couch: its back, when it is between you
+   and the camera, covers you; its seat does not. Walk past a low (cut) wall south of you: it covers your feet. In a
+   car you stay drawn over the car. *Screenshot sitting at the table.*
 6. Press **K** indoors and outdoors near trees, a car and a fence. You hear a double click, and a soft white ring
    runs out from you along the floor, only where the wave can go: walls stop it, so indoors it takes the room's
    shape. What it passes appears in **look G** (design D8, the [concept](concept/concept-fg-room.png)), never the
@@ -156,11 +162,12 @@ afterwards before Claude has read `console.txt`.
 
 **C. Zombies (snapshot rule)**
 
-8. Pulse near zombies. Each appears as a **solid red silhouette** with red rows across it: head, body, arms
-   reaching forward the way it faced. It stands **where it was at the click** and stays there while fading, even
-   though the real zombie keeps moving. A crawler lies low; an attacking one leans in. The real zombies must **not**
-   be visible, not even flickering. Pulse again: the silhouettes jump to the new positions. Zombies nearby may hear
-   the click and come. *Screenshot.*
+8. Pulse near zombies. Each appears as **the game's zombie model in black and white with a red outline**: hunched,
+   walking, standing, lunging with its arms out or crawling, facing the way it faced. Every zombie wears the same
+   (a white T-shirt and jeans). It stands **where it was at the click** and stays there while fading, darker the
+   farther it is, never see-through; a table or a car in front of it covers it. The real zombies must **not** be
+   visible, not even flickering. Pulse again: the figures jump to the new positions. Zombies nearby may hear the
+   click and come. *Screenshot.*
    - If there are animals nearby (a farm), pulse at them too: white four-legged silhouettes at roughly their size
      (a chicken small, a cow tall). Note what you see.
 
@@ -187,7 +194,8 @@ afterwards before Claude has read `console.txt`.
 **E. Sounds**
 
 12. Sounds (stand still, don't press K):
-    - A zombie growling **close** to you: its red silhouette appears where you heard it, with a faint ring. While
+    - A zombie growling **close** to you: its figure (the game's zombie, red outline) appears where you heard it, with
+      a faint ring. While
       you keep hearing it, it **stays** and moves to each place it is heard (a short flash each time), turned the
       way it then stood; about 3 s after you last heard it, it fades out over 1.5 s
       ([concept](concept/concept-g2-heard-zombie.png)). Pulse while it is there: the pulse's silhouette of it
@@ -282,8 +290,14 @@ machine ([development.md → Packaging](development.md#packaging)):
     the wheel now says "turn off". In split-screen, a blind player 2 can do all of this while player 1 keeps the
     keyboard's K. A sighted character's wheel stays vanilla.
 
+- **In a car** (design D10): get in **as the driver** (the left front door). The game's dashboard shows at the bottom
+  of the screen as in a normal game: fuel, engine, speed, the ignition and the lights. As a passenger there is none,
+  in vanilla too. `console.txt` says `player 0 in a vehicle: seat N, driver true/false, dashboard shown/hidden`, and
+  `dashboard … shown again` if the mod had to show it. Also look at the hotbar, the clock, the moodles and the
+  action bar over your head while you do something: all must show over the black.
+
 **Send:**
-- the screenshots from steps 1, 5, 6, 7a, 8, 11, 12 and 13;
+- the screenshots from steps 1, 5, 5a, 6, 7a, 8, 11, 12 and 13, and one from the driver's seat;
 - the step number of anything that looked wrong;
 - rough FPS while pulsing (step 6) and in automatic mode (step 10), and the debug line's `echo … ms` there.
 
@@ -293,6 +307,9 @@ machine ([development.md → Packaging](development.md#packaging)):
 - in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`;
 - no `echoes of the player's own sounds failed`, `watching doors and windows … failed`, `echoes of weapon swings
   failed` or `drawing the player's silhouette failed`;
+- no `figure frames not found` (the figures would be drawn by line), no `drawing pulses again in front of the player
+  failed` or `drawing memory again in front of the player failed`;
+- `player 0 in a vehicle: seat …` each time you take a seat;
 - no `without fills`, no `echo rows textures not found` (look G draws its black faces and rows);
 - in `-debug`, up to 8 `DEBUG: OnWorldSound sample: … source=… category=…` lines: they show which sources the
   game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown;

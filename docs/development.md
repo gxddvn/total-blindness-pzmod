@@ -95,7 +95,22 @@ switch styles), or render stills with headless Chrome:
 
 Query: `style` (now, a, b, c, d, e, f, g), `scene` (room, yard), `moment` (pulse, full, memory), `radius`, `zoom`,
 `speed`; `layout=pair&styles=f,g&rect=x,y,w,h` (side by side, 1:1 crops; window height + 62), `layout=sequence`
-(pulse, full, memory; 2340×660), `layout=crop&rect=…&k=1.5` (a zoomed detail).
+(pulse, full, memory; 2340×660), `layout=crop&rect=…&k=1.5` (a zoomed detail). Design D9's and D10's screens:
+`layout=floor`, `flooryard`, `soundecho`, `heard`, `self`, `d10figures`, `d10sit`, `d10dash`.
+
+**The game's own characters in a concept** (design D10): `figs=/absolute/folder` loads figure sprites rendered from
+the installed game's models (`tools/render_figure.py OUT.png --anim Zombie/Zombie_Walk --phase 0.3 --facing=1,0 …`,
+see its `--help`); `real=1&selfSprite=self_walk` draws them instead of the echo's line figures, in their place among the
+solids. `dash=/absolute/folder` loads the car dashboard's images cut out of the game's `UI2.pack`.
+
+### Figure frames from the game's models
+
+`tools/gen_figures.py` renders the figures the mod draws for people and zombies (design D10) from the installed game:
+the body (`media/models_X/Skinned/MaleBody.x`), vanilla animations (`media/anims_X`), clothes as the game lays them
+(textures over the skin, trousers and hair as meshes), in black and white with an outline, in eight directions. It
+writes `media/ui/TotalBlindness_Figures.png` and `client/TotalBlindness/FigureFrames.lua` (a few minutes, pure Python).
+Run it again after a game update that changes characters. `tools/xmodel.py` reads the game's text `.x` files and
+`tools/render_figure.py` poses and draws one figure; both are pure Python, no image libraries.
 
 ## CI on GitHub
 

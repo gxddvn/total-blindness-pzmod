@@ -26,7 +26,8 @@ TotalBlindness/                     repo root = Zomboid/Workshop/TotalBlindness
 │               ├── shared/Translate/EN/, UA/ texts in English and Ukrainian (UA mirrors EN key for key)
 │               └── client/TotalBlindness/   wiring, darkness, detection, rendering
 ├── docs/                           design, API evidence, phases, how-tos
-├── tools/                          validate.py, package.py, generators, check_shaders.py, disasm_class.py
+├── tools/                          validate.py, package.py, generators (gen_figures.py: figure frames from the game's
+│                                   models via xmodel.py, render_figure.py), check_shaders.py, disasm_class.py
 ├── build/                          (git-ignored) package.py output: TotalBlindness/ and TotalBlindness.zip
 ├── tests/                          unit tests for the tools
 ├── workshop.txt, preview.png       Workshop upload metadata
@@ -49,7 +50,10 @@ Status: ✅ exists · ⏳ planned (phase).
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
 | `Darkness` | client | Blind baseline per player: the world painted black by the screen shader (`ScanShader`), held every frame; keeps foraging search mode off | ✅ v2, V18 |
-| `PlayerAvatar` | client | The player's own body over the darkness (design D9): a white silhouette in the echo's language, facing as they face, its limbs swinging with the distance covered (walk, a leaning run), standing or sitting; drawn last in `OnPreUIDraw` | ✅ Phase 4, V23 |
+| `PlayerAvatar` | client | The player's own body over the darkness (design D9, D10): the game's own model in black and white with a white outline (`FigureSprites`), facing as they face, walking or running frame by frame with the distance covered, standing, sitting on furniture, in a car or on the ground (the echo's silhouette when frames cannot be had); drawn last in `OnPreUIDraw`, then what stands in front of them near them is drawn again over them (`MemoryRenderer` and `EcholocationRenderer.redrawInFront`) | ✅ Phase 4, V23, V24 |
+| `FigureSprites` | client | Figures as frames of the game's own models (design D10): picks a frame by person or zombie, pose, one of eight directions and the stride's frame, and draws it as one textured quad with its feet where the character stands, scaled with the zoom | ✅ V24 |
+| `FigureFrames` | client | Generated (`tools/gen_figures.py`): where each frame lies in `media/ui/TotalBlindness_Figures.png` and where its feet are | ✅ V24 |
+| `DashboardCheck` | client | A second after a blind player takes a seat in a vehicle, logs the seat and whether the dashboard shows, and asks vanilla to show it again for a driver whose dashboard is hidden | ✅ V24 |
 | `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval | ✅ v2 |
 | `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
@@ -63,8 +67,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `ObjectKinds` | shared | Pure: furniture category from a tile's names (table, seat, couch, bed, counter, tall, shelf, appliance, fixture, crate) and how each is drawn | ✅ V17 |
 | `EchoShapes` | client | Pure: a snapshot → the abstract shapes a blind player perceives (wall and fence runs, doorways, windows, boxes by kind, trees, stairs, vehicles, figures), nearest first; which planes face the camera; the parts of a run inside a front | ✅ V17 |
 | `EchoSolids` | client | Pure: shapes → the solids of look G (design D8): a slab per wall tile, doorways, windows with a pane, fences, barricades, furniture by kind and facing, trunks under crowns, steps, a vehicle's body and glass cabin, character silhouettes; the faces the camera sees, back-to-front order, what is cut low on the camera's side (decided while drawing), each one's cost for the frame budget | ✅ V22 |
-| `EchoPainter` | client | Draws look G in one player's projection: solids back to front as black faces carrying level rows (one textured quad a face) with thin outlines and a soft glow; details cut into the rows; characters as solid silhouettes with rows, zombies red, with a walk cycle for a walking figure (`walkSkeleton`); crowns, panes, wheels; the floor's rows; the front's ring only over squares the wave reached, with ripples; room for text above the player's head. Pulses, sounds, memory and the player's own silhouette all use it | ✅ V18, V22, V23 |
-| `EcholocationRenderer` | client | Draws each blind player's pulses in their own viewport, up to four at once (`Pulse.layers`): each frame plans the budget, newest pulse first (ring, solids up to its front, then the floors), from each pulse's costs by distance; floors first, then the fronts' rings, then solids, the oldest pulse first and each only where no newer front has come; solids appear tile by tile as the front reaches them, flash, stay, fade; figures frozen or following their characters (sandbox), or not drawn (from then on) once heard since (`HeardFigures`); a failing kind of solid (or the floor) is switched off alone | ✅ v2, V18, V22, V23 |
+| `EchoPainter` | client | Draws look G in one player's projection: solids back to front as black faces carrying level rows (one textured quad a face) with thin outlines and a soft glow; details cut into the rows; people and zombies as the game's own models in black and white, outlined white or red, darker as the echo weakens (`FigureSprites`), animals (and everyone without frames) as solid silhouettes with rows; crowns, panes, wheels; the floor's rows; the front's ring only over squares the wave reached, with ripples; room for text above the player's head. Pulses, sounds, memory and the player's own figure all use it | ✅ V18, V22, V23, V24 |
+| `EcholocationRenderer` | client | Draws each blind player's pulses in their own viewport, up to four at once (`Pulse.layers`): each frame plans the budget, newest pulse first (ring, solids up to its front, then the floors), from each pulse's costs by distance; floors first, then the fronts' rings, then solids, the oldest pulse first and each only where no newer front has come; solids appear tile by tile as the front reaches them, flash, stay, fade; figures frozen or following their characters (sandbox), or not drawn (from then on) once heard since (`HeardFigures`); draws again, over the player's own figure, its solids in front of them near them (`redrawInFront`); a failing kind of solid (or the floor) is switched off alone | ✅ v2, V18, V22, V23, V24 |
 | `ScanShader` | client | SearchMode override values → the mod's `screen.frag` branch (signature desat 1 + darkness 1), which paints the world black | ✅ v2, V18 |
 | `VehicleShape` | client | A vehicle's footprint taken from its transform (pulses and recognized vehicle sounds) | ✅ v2 |
 | `EchoEvent` | shared | The heard-sound record: kind, position, time, intensity, radius, duration, confidence, category, recognition, ring count, captured reveal; the fade curve | ✅ Phase 5, v2 |
@@ -78,8 +82,8 @@ Status: ✅ exists · ⏳ planned (phase).
 | `HeardFigures` | client | Pure: characters a player keeps hearing (design D9): one silhouette per character, moved to each new sound with a flash, held 3 s after the last one, then fading; at most 16, the one heard longest ago goes first | ✅ V23 |
 | `MemoryMap` | shared | Pure spatial memory: chunked per floor, edges (walls/doors/windows/fences), objects (furniture by kind and facing, trees, stairs by their part), walked routes, roads; gradual familiarity, contradictions, pruning; merged drawing data per chunk, cached. Kind codes are only appended | ✅ v2, V20 |
 | `SpatialMemory` | client | Learns memory from pulses (structure reached, roads nearby, contradictions where the wave passed) and from walking (routes, roads); keeps it in the character's modData | ✅ v2 |
-| `MemoryRenderer` | client | Draws remembered structure around the player on their floor in look G, plainly: dim blue-grey outlines and rows every 10 px, no details, weaker than any live scan; a chunk's solids are kept with its cached drawing; the nearest chunks that fit the budget, drawn back to front | ✅ v2, V20, V22 |
-| `LinePainter` | client | Shared screen drawing for overlays: one budget of lines and quads per frame, clipped to the player's viewport; lines (`renderlinef`, with `renderline` and `renderPoly` fallbacks), solid quads and rows quads (`renderPoly`, rows UVs from the screen), polygons as fans; a hole for text above a head; quads switch off alone if the game refuses them | ✅ v2, V18, V22 |
+| `MemoryRenderer` | client | Draws remembered structure around the player on their floor in look G, plainly: dim blue-grey outlines and rows every 10 px, no details, weaker than any live scan; a chunk's solids are kept with its cached drawing; the nearest chunks that fit the budget, drawn back to front; draws again, over the player's own figure, what of it stands in front of them near them (`redrawInFront`) | ✅ v2, V20, V22, V24 |
+| `LinePainter` | client | Shared screen drawing for overlays: one budget of lines and quads per frame, clipped to the player's viewport; lines (`renderlinef`, with `renderline` and `renderPoly` fallbacks), solid quads, rows quads and images (`renderPoly`, UVs following the screen), polygons as fans; a hole for text above a head; quads switch off alone if the game refuses them | ✅ v2, V18, V22, V24 |
 | `LearningData` | shared | Generated (`tools/gen_learning_items.py`): the 120 vanilla skill books with braille editions, the 23 audiobooks and their line codes | ✅ v2 |
 | `BrailleReading` | shared | Blind readers cannot read print; braille editions need no light and only blind readers can read them (wraps `ISReadABook.isValid` on client and server) | ✅ v2 |
 | `ReadingMenu` | client | The inventory "Read"/"Inspect" entries under those rules (wraps `doLiteratureMenu`, `doPrintMediaMenu`) | ✅ v2 |
@@ -123,9 +127,9 @@ Status: ✅ exists · ⏳ planned (phase).
 
  BlindnessManager.isActive(player) gates every step for every player.
  Screen stack for a blind player: world → screen.frag (black) → text (name tags, halo texts)
-   → OnPreUIDraw: remembered structure, pulses (floors, rings, solids), sounds, the player's own silhouette
-     (PlayerAvatar), debug numbers, each clipped to the player's viewport (black faces leave room above the
-     player's head while text shows there)
+   → OnPreUIDraw: remembered structure, pulses (floors, rings, solids), sounds, the player's own figure
+     (PlayerAvatar) and what stands in front of them near them again over it, debug numbers, each clipped to the
+     player's viewport (black faces leave room above the player's head while text shows there)
    → the UI.
 ```
 
