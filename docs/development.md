@@ -75,7 +75,9 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
   method and class names resolved, and string concatenations shown as templates (`"media/textures/{}"`). The game ships no Java sources and its runtime has no `javap`. Use it
   when vanilla Lua does not show what the engine does with a value, e.g. which uniform a SearchMode value
   becomes, or in which order events fire. Answers go into `game-api.md` tagged `[bytecode]`. Nested classes:
-  `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`.
+  `python3 tools/disasm_class.py zombie/iso/SearchMode '$PlayerSearchMode' update`. Switches are decoded
+  (`value->target`), so a method's listing goes on past them; a string switch is a lookupswitch on `hashCode`
+  followed by `equals` checks.
 - Passing all of this proves nothing about in-game behaviour.
 
 ### Concept screens before visual changes

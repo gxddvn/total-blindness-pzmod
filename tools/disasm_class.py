@@ -13,8 +13,8 @@ Usage:
     python3 tools/disasm_class.py --jar path/to/projectzomboid.jar zombie/ui/UI3DModel
 
 The class name is the path inside the jar without ".class"; nested classes are "Outer$Inner" (quote
-the "$" in the shell). With no method names, every method is printed. Switch instructions end the
-listing of their method (their operands are not decoded).
+the "$" in the shell). With no method names, every method is printed. A switch lists its cases as
+`value->target` (a string switch is a lookupswitch on hashCode followed by equals checks).
 """
 import argparse
 import os
@@ -232,9 +232,32 @@ def disassemble(classfile, code):
     while pc < len(code):
         opcode = code[pc]
         name, size = OPCODES.get(opcode, (f"op_{opcode:#04x}", 0))
-        if name in ("tableswitch", "lookupswitch", "wide"):
-            lines.append(f"{pc:5} {name} (not decoded; listing stops)")
-            break
+        if name in ("tableswitch", "lookupswitch"):
+            # Operands start at the next multiple of 4 from the method's start; targets are relative to pc.
+            at = pc + 1 + (-(pc + 1)) % 4
+            default = pc + struct.unpack(">i", code[at:at + 4])[0]
+            if name == "tableswitch":
+                low, high = struct.unpack(">ii", code[at + 4:at + 12])
+                targets = struct.unpack(f">{high - low + 1}i", code[at + 12:at + 12 + 4 * (high - low + 1)])
+                cases = [f"{low + k}->{pc + t}" for k, t in enumerate(targets)]
+                end = at + 12 + 4 * len(targets)
+            else:
+                (pairs,) = struct.unpack(">i", code[at + 4:at + 8])
+                cases = []
+                for k in range(pairs):
+                    match, target = struct.unpack(">ii", code[at + 8 + 8 * k:at + 16 + 8 * k])
+                    cases.append(f"{match}->{pc + target}")
+                end = at + 8 + 8 * pairs
+            lines.append(f"{pc:5} {name} {' '.join(cases)} default->{default}")
+            pc = end
+            continue
+        if name == "wide":
+            widened = OPCODES.get(code[pc + 1], ("?", 0))[0]
+            operand_size = 4 if widened == "iinc" else 2
+            raw = code[pc + 2:pc + 2 + operand_size]
+            lines.append(f"{pc:5} wide {widened} {' '.join(str(b) for b in raw)}")
+            pc += 2 + operand_size
+            continue
         raw = code[pc + 1:pc + 1 + size]
         operand = ""
         if name == "ldc":
