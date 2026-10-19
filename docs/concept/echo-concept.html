@@ -192,8 +192,8 @@ function unitEdges(e) {
 }
 const ekey = (u) => (u.h ? 'h' : 'v') + u.x + ',' + u.y;
 
-function detect(sc, radius) {
-  const ox = sc.player.x, oy = sc.player.y;
+function detect(sc, radius, fromX, fromY) {
+  const ox = fromX ?? sc.player.x, oy = fromY ?? sc.player.y;
   const blocked = new Set();
   for (const w of sc.walls) for (const u of unitEdges(w)) blocked.add(ekey(u));
   for (const w of sc.windows) for (const u of unitEdges(w)) blocked.add(ekey(u));
@@ -242,8 +242,9 @@ function mergeRuns(units) {
 }
 
 // The shapes a pulse (or memory) holds, nearest first, like EchoShapes.build. famAt gives memory's familiarity.
-function buildShapes(sc, det, famAt) {
+function buildShapes(sc, det, famAt, viewX, viewY) {
   const { ox, oy } = det, z = sc.player.z || 0, out = [];
+  const vx = viewX ?? ox, vy = viewY ?? oy; // walls on the camera's side of the viewer are cut low
   const fam = (d) => famAt ? famAt(d) : 1;
   const runShapes = (edges, kind) => {
     const units = [];
@@ -257,7 +258,7 @@ function buildShapes(sc, det, famAt) {
         const d = segDist(u.x, u.y, ux2, uy2, ox, oy);
         u.shape = { dist: d, fam: fam(d) };
       }
-      out.push({ kind, x1, y1, x2, y2, z, h: r.h, cut: kind === 'wall' && facesCamera(!r.h, r.line, ox, oy), dist,
+      out.push({ kind, x1, y1, x2, y2, z, h: r.h, cut: kind === 'wall' && facesCamera(!r.h, r.line, vx, vy), dist,
         fam: fam(dist), units: r.units });
     }
   };
@@ -266,7 +267,7 @@ function buildShapes(sc, det, famAt) {
   const edgeShape = (kind, u, extra) => {
     const x2 = u.h ? u.x + 1 : u.x, y2 = u.h ? u.y : u.y + 1;
     const dist = segDist(u.x, u.y, x2, y2, ox, oy);
-    return Object.assign({ kind, x1: u.x, y1: u.y, x2, y2, z, h: u.h, cut: facesCamera(!u.h, u.h ? u.y : u.x, ox, oy),
+    return Object.assign({ kind, x1: u.x, y1: u.y, x2, y2, z, h: u.h, cut: facesCamera(!u.h, u.h ? u.y : u.x, vx, vy),
       dist, fam: fam(dist) }, extra);
   };
   for (const w of sc.windows) for (const u of unitEdges(w)) if (det.edgeSeen(u)) out.push(edgeShape('window', u));
@@ -1340,7 +1341,7 @@ function drawTree(s, st) {
 // body shows; stripes across the torso. Zombies are red when RED is on.
 function drawFigure(s, st) {
   const foot = P(s.x, s.y, s.z), unit = levelPx() * 0.93, f = screenFacing(s);
-  const pose = posesOf(s)[s.pose] || posesOf(s).stand;
+  const pose = s.poseData || posesOf(s)[s.pose] || posesOf(s).stand;
   const pt = (u, v) => [foot[0] + u * unit * f, foot[1] - v * unit];
   const neck = pt(pose.neck[0], pose.neck[1]), hip = pt(pose.hip[0], pose.hip[1]);
   let sx = hip[0] - neck[0], sy = hip[1] - neck[1];
@@ -1490,10 +1491,63 @@ function drawNewScene(o, shapes, tl) {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ floor, self
+// The floor the wave went over: the same screen rows, dimmer than anything standing on it, fading towards the edge of
+// the range so nothing marks where it ends. floor = 2 adds the tiles' seams, faintly.
+function drawFloor(o, det, tl) {
+  if (!isScan() || !o.floor) return;
+  const z = o.sc.player.z || 0, [ox, oy] = ORIGIN;
+  for (const key of det.reached) {
+    const [x, y] = key.split(',').map(Number);
+    const d = Math.hypot(x + 0.5 - ox, y + 0.5 - oy);
+    if (d > tl.front) continue;
+    const fall = 1 - smoothstep(o.radius * 0.5, o.radius * 0.98, d);
+    const hit = d / o.speed * 1000, fl = o.t >= hit ? Math.exp(-(o.t - hit) / 260) : 0;
+    let al = clamp(0.38 * strengthFor(d, o.radius) * tl.vis * fall * (1 + 1.2 * fl), 0, 1);
+    if (o.floor === 3) al = clamp(0.55 * strengthFor(d, o.radius) * fall * Math.exp(-(o.t - hit) / 350), 0, 1); // only under the wave
+    const q = [P(x, y, z), P(x + 1, y, z), P(x + 1, y + 1, z), P(x, y + 1, z)];
+    scanRows(q, al, PAL.f.line, false);
+    if (o.floor === 2) for (let i = 0; i < 4; i++) line(q[i], q[(i + 1) % 4], 1, PAL.g.edge, al * 0.45);
+  }
+}
+// A walk cycle for the player's own figure, as in the game (EchoPainter.walkSkeleton): phase in radians (-1 stands),
+// amplitude 1 walking (more running), lean forward when running.
+function walkPose(phase, amplitude = 1, lean = 0) {
+  if (phase == null || phase < 0) return PERSON_POSES.stand;
+  // Seen from the side: both hips and both shoulders on the body's line, one leg and the opposite arm forward while
+  // the others are back; the foot coming through lifts and its knee bends.
+  const sw = Math.sin(phase), cw = Math.cos(phase), run = clamp((amplitude - 1) / 0.3, 0, 1), s = 0.7 * lean;
+  const arm = (k) => [s, 0.56, s + 0.02 + 0.06 * k, 0.45 + 0.02 * run, s + 0.1 * k + 0.05 * run,
+    0.35 + 0.02 * Math.max(0, k) + 0.09 * run];
+  const leg = (k, lift) => [0, 0.31, 0.03 + 0.07 * k + 0.03 * lift, 0.16 + 0.025 * Math.max(0, k) + 0.02 * lift,
+    0.15 * k, 0.05 * lift];
+  const a = amplitude;
+  return sk([0.025 + lean, 0.70 - 0.006 * Math.abs(sw) * a - 0.01 * run], [0.02 + 0.8 * lean, 0.60 - 0.008 * run],
+    [0, 0.31], [arm(-sw * a), arm(sw * a), leg(sw * a, Math.max(0, cw) * a), leg(-sw * a, Math.max(0, -cw) * a)]);
+}
+// The player in the echo's own language: a white silhouette with rows, walking with the character.
+function drawSelfEcho(o) {
+  const pl = o.player, saved = [STY, MODE];
+  STY = 'g'; MODE = 'live';
+  drawFigure({ type: 'person', x: pl.x, y: pl.y, z: pl.z || 0, fx: pl.fx, fy: pl.fy, poseData: walkPose(o.selfPhase) },
+    { str: 1, vis: 1, flash: 0, detail: 5, dist: 0 });
+  [STY, MODE] = saved;
+}
+// Characters heard but not pulsed: each at its last heard place, as strong as how recently it was heard.
+function drawHeard(o) {
+  const saved = [STY, MODE, RED];
+  STY = 'g'; MODE = 'live'; RED = true;
+  for (const h of o.heard || []) {
+    drawFigure({ type: 'zombie', x: h.x, y: h.y, z: 0, fx: h.fx, fy: h.fy, pose: h.pose || 'walk' },
+      { str: h.a, vis: 1, flash: h.flash || 0, detail: 5, dist: 0 });
+  }
+  [STY, MODE, RED] = saved;
+}
+
 // ------------------------------------------------------------------------------------------------ avatar
 // Stand-in for the game's own 3D model of the player (PlayerAvatar), which stays visible and lit as usual.
 function drawAvatar(o) {
-  const pl = o.sc.player, f = P(pl.x, pl.y, pl.z || 0), h = 0.7 * levelPx(), d = screenFacing(pl);
+  const pl = o.player || o.sc.player, f = P(pl.x, pl.y, pl.z || 0), h = 0.7 * levelPx(), d = screenFacing(pl);
   const X = (k) => f[0] + k * h * d, Y = (k) => f[1] - k * h;
   const quad = (pts, col) => poly(pts.map(([a, b]) => [X(a), Y(b)]), col);
   const jeans = [0.24, 0.34, 0.48], jeansD = [0.16, 0.23, 0.34], shoe = [0.16, 0.14, 0.13];
@@ -1532,9 +1586,11 @@ const MOMENTS = { pulse: 'хвиля йде', full: 'повне розкритт
 function renderFrame(target, o) {
   ctx = target;
   ZOOM = o.zoom;
-  const sc = o.sc, pl = sc.player;
+  const sc = o.sc, base = sc.player;
+  const pl = o.player = { x: o.px ?? base.x, y: o.py ?? base.y, z: base.z || 0, fx: o.pfx ?? base.fx, fy: o.pfy ?? base.fy };
   proj = makeProj(pl.x, pl.y, pl.z || 0, ZOOM, FW / 2, FH / 2 + 70);
-  ORIGIN = [pl.x, pl.y];
+  const ox = o.ox ?? pl.x, oy = o.oy ?? pl.y; // where the sound came from: the click, or a door, a window
+  ORIGIN = [ox, oy];
   ORIGIN_Z = pl.z || 0;
   ctx.save();
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, FW, FH);
@@ -1542,19 +1598,20 @@ function renderFrame(target, o) {
   const tl = timeline(o.radius, o.t, o.speed, 1500, 1500, 0.6);
   WAVE = { t: o.t, speed: o.speed, front: tl.front, done: o.t >= tl.growMs };
   if (o.memory) {
-    const memR = Math.max(7, o.radius + 2), md = detect(sc, memR);
-    const memShapes = buildShapes(sc, md, (d) => clamp(1.05 - 0.55 * d / memR, 0.3, 1));
+    const memR = Math.max(7, o.radius + 2), md = detect(sc, memR, pl.x, pl.y);
+    const memShapes = buildShapes(sc, md, (d) => clamp(1.05 - 0.55 * d / memR, 0.3, 1), pl.x, pl.y);
     MODE = 'memory';
     if (o.style === 'now') drawNowMemory(o, memShapes); else drawNewScene(o, memShapes, tl);
   }
   if (tl.vis > 0) {
-    const det = detect(sc, o.radius), shapes = buildShapes(sc, det);
+    const det = detect(sc, o.radius, ox, oy), shapes = buildShapes(sc, det, null, pl.x, pl.y);
     MODE = 'live';
     if (o.style === 'now') drawNowLive(o, shapes, tl);
-    else { drawRing(o, det, tl); drawNewScene(o, shapes, tl); }
+    else { drawFloor(o, det, tl); drawRing(o, det, tl); drawNewScene(o, shapes, tl); }
   }
   MODE = 'live';
-  drawAvatar(o);
+  drawHeard(o);
+  if (o.self) drawSelfEcho(o); else drawAvatar(o);
   ctx.restore();
 }
 function label(target, x, y, title, sub, scale = 1) {
@@ -1583,7 +1640,8 @@ const canvas = document.getElementById('c');
 function options(over) {
   const o = Object.assign({ style: Q.get('style') || 'a', scene: Q.get('scene') || 'room', radius: +(Q.get('radius') || 4),
     zoom: +(Q.get('zoom') || 1), speed: +(Q.get('speed') || 18), moment: Q.get('moment') || 'full',
-    red: Q.has('red') ? Q.get('red') === '1' : null, memory: Q.has('memory') ? Q.get('memory') === '1' : null }, over);
+    red: Q.has('red') ? Q.get('red') === '1' : null, memory: Q.has('memory') ? Q.get('memory') === '1' : null,
+    floor: +(Q.get('floor') || 0), self: Q.get('self') === '1', selfPhase: Q.has('phase') ? +Q.get('phase') : -1 }, over);
   if (o.red === null) o.red = o.style !== 'now';
   if (o.memory === null) o.memory = o.moment === 'memory';
   o.sc = SCENES[o.scene];
@@ -1624,6 +1682,92 @@ function shot() {
       g.drawImage(off, x, y, w, h, i * w, head, w, h);
       label(g, i * w + 18, 28, STYLES[st].title, STYLES[st].sub, 0.82);
       g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * w + 1, 1, w - 2, h + head - 2);
+    });
+  } else if (layout === 'floor') {
+    // The room at full reveal: floor rows only, and floor rows with the tiles' seams.
+    const [x, y, w, h] = (Q.get('rect') || '540,250,840,680').split(',').map(Number), head = 62;
+    const panels = [[1, 'Підлога 1 · рядки', 'підлога, куди дійшла хвиля, — ті самі рядки, тьмяніші; до краю радіуса гаснуть'],
+      [2, 'Підлога 2 · рядки + клітинки', 'те саме, плюс ледь помітні шви плиток підлоги']];
+    canvas.width = w * 2; canvas.height = h + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([floor, title, sub], i) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options({ style: 'g', floor }));
+      g.drawImage(off, x, y, w, h, i * w, head, w, h);
+      label(g, i * w + 18, 28, title, sub, 0.82);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * w + 1, 1, w - 2, h + head - 2);
+    });
+  } else if (layout === 'flooryard') {
+    // Outdoors there are no walls to shape it: a floor that stays lit is a soft patch around you; one lit only under
+    // the wave leaves nothing once it has passed.
+    const [x, y, w, h] = (Q.get('rect') || '420,170,1080,820').split(',').map(Number), head = 62, grow = 8 / 18 * 1000;
+    const panels = [[{ floor: 1, t: grow + 900 }, 'Підлога 1 надворі', 'тримається, як усе: м’яка пляма навколо тебе, край гасне'],
+      [{ floor: 3, t: grow * 0.62 }, 'Підлога 3 · лише під хвилею: хвиля йде', 'підлога світиться смугою за фронтом'],
+      [{ floor: 3, t: grow + 900 }, 'Підлога 3 · хвиля пройшла', 'підлога знову темна, предмети тримаються']];
+    canvas.width = w * 3; canvas.height = h + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([over, title, sub], i) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options(Object.assign({ style: 'g', scene: 'yard', radius: 8, self: true, selfPhase: 0.9 }, over)));
+      g.drawImage(off, x, y, w, h, i * w, head, w, h);
+      label(g, i * w + 18, 28, title, sub, 0.82);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * w + 1, 1, w - 2, h + head - 2);
+    });
+  } else if (layout === 'soundecho') {
+    // Sounds you make send their own echo, from where they were made: a door opening, a window breaking.
+    const cw = 760, ch = 640, head = 62, cx = 900, cy = 600, player = { px: 21.5, py: 23.45, pfx: -1, pfy: 0 };
+    const grow = (r) => r / 18 * 1000;
+    const panels = [
+      [Object.assign({ ox: 20.25, oy: 23.5, radius: 3, t: grow(3) * 0.6 }, player), '1. Відчинили двері', 'звук іде від дверей: хвиля радіусом 3 біжить в обидва боки'],
+      [Object.assign({ ox: 20.25, oy: 23.5, radius: 3, t: grow(3) + 900 }, player), '2. Ехо дверей', 'видно, що навколо дверей: коридор і край кімнати'],
+      [Object.assign({ ox: 23.5, oy: 19.3, radius: 6, t: grow(6) + 900 }, player), '3. Розбили вікно', 'гучніше — далі: хвиля радіусом 6 від вікна'],
+    ];
+    canvas.width = cw * 3; canvas.height = ch + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([over, title, sub], i) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options(Object.assign({ style: 'g', floor: 1, self: Q.get('self') === '1' }, over)));
+      g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, i * cw, head, cw, ch);
+      label(g, i * cw + 18, 28, title, sub, 0.82);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, 1, cw - 2, ch + head - 2);
+    });
+  } else if (layout === 'heard') {
+    // A zombie heard again and again stays: each sound moves it to where it was heard; only silence fades it.
+    const cw = 640, ch = 470, head = 62, cx = 760, cy = 580;
+    const path = [{ t: 0, x: 18.5, y: 23.6 }, { t: 1.4, x: 19.9, y: 23.5 }, { t: 2.8, x: 21.3, y: 23.25 }];
+    const frames = [[0.3, '0,3 с · почули'], [1.7, '1,7 с · почули ще: перейшов'], [3.1, '3,1 с · і ще'], [6.6, '6,6 с · 3,8 с тиші: гасне']];
+    canvas.width = cw * frames.length; canvas.height = ch + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    frames.forEach(([t, title], i) => {
+      let last = path[0];
+      for (const p of path) if (p.t <= t) last = p;
+      const silence = t - last.t, a = silence <= 3 ? 1 : Math.max(0, 1 - (silence - 3) / 1.5);
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options({ style: 'g', memory: true, moment: 'memory', t: 1e9,
+        heard: [{ x: last.x, y: last.y, fx: 1, fy: -0.1, a, flash: Math.max(0, 1 - silence / 0.3) * 0.6 }] }));
+      g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, i * cw, head, cw, ch);
+      label(g, i * cw + 18, 28, title, i === 0 ? 'силует з’являється, де його почули' : i === 3 ? 'лише тиша гасить його' : 'не зникає, поки його чути', 0.8);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, 1, cw - 2, ch + head - 2);
+    });
+  } else if (layout === 'self') {
+    // The player's own figure: the game's coloured model now, and the echo's white silhouette, standing and walking.
+    const cw = 330, ch = 380, k = 1.6, head = 62, cx = 960, cy = 560;
+    const panels = [[{ self: false }, 'Зараз', 'кольорова модель'], [{ self: true, selfPhase: -1 }, 'Ехо: стоїть', 'білий силует з рядками'],
+      [{ self: true, selfPhase: 0.9 }, 'Ехо: крок', 'ноги й руки рухаються'], [{ self: true, selfPhase: 0.9 + Math.PI }, 'Ехо: інший крок', 'цикл ходи, як у грі']];
+    canvas.width = cw * k * panels.length; canvas.height = ch * k + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([over, title, sub], i) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options(Object.assign({ style: 'g', floor: 1 }, over)));
+      g.imageSmoothingEnabled = true;
+      g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, i * cw * k, head, cw * k, ch * k);
+      label(g, i * cw * k + 16, 28, title, sub, 0.8);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw * k + 1, 1, cw * k - 2, ch * k + head - 2);
     });
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
