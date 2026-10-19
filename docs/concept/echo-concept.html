@@ -154,7 +154,7 @@ const SCENES = {
     trees: [],
     vehicles: [],
     figures: [
-      { x: 25.75, y: 23.5, type: 'zombie', pose: 'walk', fx: -0.9, fy: -0.4 },
+      { x: 25.75, y: 23.5, type: 'zombie', pose: 'walk', fx: -0.9, fy: -0.4, sprite: 'room_z0' },
       { x: 18.4, y: 23.6, type: 'zombie', pose: 'walk', fx: 1, fy: -0.1 },
     ],
   },
@@ -171,9 +171,9 @@ const SCENES = {
     trees: [{ x: 54, y: 43, r: 1.05 }, { x: 56, y: 48, r: 0.85 }, { x: 43, y: 50, r: 1.15 }, { x: 47, y: 56, r: 0.9 }],
     vehicles: [{ corners: [[52.15, 46.7], [54.05, 46.7], [54.05, 51.2], [52.15, 51.2]] }],
     figures: [
-      { x: 46.6, y: 49.3, type: 'zombie', pose: 'walk', fx: 1, fy: 0.25 },
-      { x: 55.6, y: 52.4, type: 'zombie', pose: 'stand', fx: -1, fy: -0.3 },
-      { x: 49.7, y: 55.7, type: 'zombie', pose: 'crawl', fx: 0.15, fy: -1 },
+      { x: 46.6, y: 49.3, type: 'zombie', pose: 'walk', fx: 1, fy: 0.25, sprite: 'yard_z0' },
+      { x: 55.6, y: 52.4, type: 'zombie', pose: 'stand', fx: -1, fy: -0.3, sprite: 'yard_z1' },
+      { x: 49.7, y: 55.7, type: 'zombie', pose: 'crawl', fx: 0.15, fy: -1, sprite: 'yard_z2' },
     ],
   },
 };
@@ -693,7 +693,7 @@ function buildPrims(shapes, mode) {
       const top = [footprintPoint(c, 0.37, 0.14), footprintPoint(c, 0.37, 0.86), footprintPoint(c, 0.7, 0.86), footprintPoint(c, 0.7, 0.14)];
       out.push(prism(base, s.z + 0.42, s.z + 0.8, s, { top, glass: true }));
     } else if (s.kind === 'figure') {
-      out.push({ t: 'figure', s, depth: s.x + s.y });
+      out.push({ t: 'figure', s, depth: s.x + s.y + (s.depthBias || 0) });
     }
   }
   out.sort((a, b) => a.depth - b.depth);
@@ -1339,7 +1339,43 @@ function drawTree(s, st) {
 }
 // A character as a solid silhouette: every part's rim first, then every part's fill, so only the outline of the whole
 // body shows; stripes across the torso. Zombies are red when RED is on.
+// Figures rendered from the game's own model (tools/render_figure.py): grey, outlined, the feet at the sprite's
+// anchor (its middle, 85 % down), at zoom 1. With REAL on, a figure that has one is drawn as it.
+const SPRITES = {};
+let REAL = false;
+function loadSprites(dir, names) {
+  return Promise.all(names.map((n) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => { SPRITES[n] = img; done(); };
+    img.onerror = () => done();
+    img.src = 'file://' + dir.replace(/\/$/, '') + '/' + n + '.png';
+  })));
+}
+// Solid, as every echo solid is (it hides what is behind it); a weaker echo only makes it darker, as the game's
+// renderPoly does with a grey colour.
+let spriteScratch = null;
+function drawSprite(img, x, y, z, brightness) {
+  const foot = P(x, y, z), w = img.width / ZOOM, h = img.height / ZOOM, b = clamp(brightness, 0, 1);
+  let src = img;
+  if (b < 0.999) {
+    spriteScratch = spriteScratch || document.createElement('canvas');
+    spriteScratch.width = img.width; spriteScratch.height = img.height;
+    const s2 = spriteScratch.getContext('2d');
+    s2.clearRect(0, 0, img.width, img.height);
+    s2.drawImage(img, 0, 0);
+    s2.globalCompositeOperation = 'source-atop';
+    s2.fillStyle = `rgba(0,0,0,${1 - b})`;
+    s2.fillRect(0, 0, img.width, img.height);
+    s2.globalCompositeOperation = 'source-over';
+    src = spriteScratch;
+  }
+  ctx.drawImage(src, foot[0] - w / 2, foot[1] - h * 0.85, w, h);
+}
 function drawFigure(s, st) {
+  if (REAL && s.sprite && SPRITES[s.sprite]) {
+    drawSprite(SPRITES[s.sprite], s.x, s.y, s.z || 0, s.self ? 1 : 0.35 + 0.65 * st.str * st.vis * (1 + 0.3 * st.flash));
+    return;
+  }
   const foot = P(s.x, s.y, s.z), unit = levelPx() * 0.93, f = screenFacing(s);
   const pose = s.poseData || posesOf(s)[s.pose] || posesOf(s).stand;
   const pt = (u, v) => [foot[0] + u * unit * f, foot[1] - v * unit];
@@ -1529,7 +1565,8 @@ function walkPose(phase, amplitude = 1, lean = 0) {
 function drawSelfEcho(o) {
   const pl = o.player, saved = [STY, MODE];
   STY = 'g'; MODE = 'live';
-  drawFigure({ type: 'person', x: pl.x, y: pl.y, z: pl.z || 0, fx: pl.fx, fy: pl.fy, poseData: walkPose(o.selfPhase) },
+  drawFigure({ type: 'person', x: pl.x, y: pl.y, z: pl.z || 0, fx: pl.fx, fy: pl.fy,
+    poseData: o.selfPose ? PERSON_POSES[o.selfPose] : walkPose(o.selfPhase) },
     { str: 1, vis: 1, flash: 0, detail: 5, dist: 0 });
   [STY, MODE] = saved;
 }
@@ -1603,15 +1640,20 @@ function renderFrame(target, o) {
     MODE = 'memory';
     if (o.style === 'now') drawNowMemory(o, memShapes); else drawNewScene(o, memShapes, tl);
   }
+  REAL = !!o.real;
+  const selfShape = o.real && o.selfSprite ? { kind: 'figure', type: 'person', x: pl.x, y: pl.y, z: pl.z || 0,
+    fx: pl.fx, fy: pl.fy, dist: 0, fam: 1, sprite: o.selfSprite, self: true, depthBias: o.selfDepthBias || 0 } : null;
   if (tl.vis > 0) {
     const det = detect(sc, o.radius, ox, oy), shapes = buildShapes(sc, det, null, pl.x, pl.y);
+    if (selfShape) shapes.push(selfShape); // drawn in its place among the solids: what stands in front covers it
     MODE = 'live';
     if (o.style === 'now') drawNowLive(o, shapes, tl);
     else { drawFloor(o, det, tl); drawRing(o, det, tl); drawNewScene(o, shapes, tl); }
-  }
+  } else if (selfShape) drawSprite(SPRITES[o.selfSprite], pl.x, pl.y, pl.z || 0, 1);
   MODE = 'live';
   drawHeard(o);
-  if (o.self) drawSelfEcho(o); else drawAvatar(o);
+  if (!selfShape) { if (o.self) drawSelfEcho(o); else drawAvatar(o); }
+  REAL = false;
   ctx.restore();
 }
 function label(target, x, y, title, sub, scale = 1) {
@@ -1641,7 +1683,8 @@ function options(over) {
   const o = Object.assign({ style: Q.get('style') || 'a', scene: Q.get('scene') || 'room', radius: +(Q.get('radius') || 4),
     zoom: +(Q.get('zoom') || 1), speed: +(Q.get('speed') || 18), moment: Q.get('moment') || 'full',
     red: Q.has('red') ? Q.get('red') === '1' : null, memory: Q.has('memory') ? Q.get('memory') === '1' : null,
-    floor: +(Q.get('floor') || 0), self: Q.get('self') === '1', selfPhase: Q.has('phase') ? +Q.get('phase') : -1 }, over);
+    floor: +(Q.get('floor') || 0), self: Q.get('self') === '1', selfPhase: Q.has('phase') ? +Q.get('phase') : -1,
+    real: Q.get('real') === '1', selfSprite: Q.get('selfSprite') }, over);
   if (o.red === null) o.red = o.style !== 'now';
   if (o.memory === null) o.memory = o.moment === 'memory';
   o.sc = SCENES[o.scene];
@@ -1769,6 +1812,84 @@ function shot() {
       label(g, i * cw * k + 16, 28, title, sub, 0.8);
       g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw * k + 1, 1, cw * k - 2, ch * k + head - 2);
     });
+  } else if (layout === 'd10figures') {
+    // Point 1: your character and the zombies as the game's own models in black and white with an outline (right),
+    // next to the figures drawn now (left); a room and a yard.
+    const head = 62, rows = [
+      { scene: 'room', radius: 4, rect: [600, 360, 800, 560], self: 'self_walk', phase: 0.9 },
+      { scene: 'yard', radius: 8, rect: [470, 330, 820, 600], self: 'self_walk_yard', phase: 0.9 }];
+    const cw = 820, ch = 600;
+    canvas.width = cw * 2; canvas.height = (ch + head) * 2;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    rows.forEach((row, r) => {
+      [[false, 'Зараз', 'намальовані фігури: тіло з паличок і кружечків'],
+        [true, 'Як хочу', 'справжні моделі гри в ч/б з контуром: ти білим, зомбі червоним']].forEach(([real, title, sub], c) => {
+        const off = offscreen();
+        renderFrame(off.getContext('2d'), options({ style: 'g', scene: row.scene, radius: row.radius, floor: 1,
+          self: !real, selfPhase: row.phase, real, selfSprite: real ? row.self : null }));
+        const [x, y, w, h] = row.rect, oy = r * (ch + head);
+        g.drawImage(off, x, y, w, h, c * cw, oy + head, cw, ch * w / cw > h ? h * cw / w : ch);
+        label(g, c * cw + 18, oy + 28, title + (r === 0 ? ' · кімната' : ' · двір'), sub, 0.82);
+        g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(c * cw + 1, oy + 1, cw - 2, ch + head - 2);
+      });
+    });
+  } else if (layout === 'd10sit') {
+    // Point 2: sitting at the kitchen table. Now the figure is drawn over everything; the table in front of you
+    // should cover your legs, the chair's back behind you should not.
+    const head = 62, cw = 620, ch = 470, k = 1.5, [x, y] = [960 - cw / 2 / k * 1.0, 650 - ch / 2 / k];
+    const sitter = { px: 24.5, py: 20.6, pfx: 0, pfy: 1 };
+    canvas.width = cw * 2; canvas.height = ch + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    [[false, 'Зараз', 'ти малюєшся поверх усього: стіл не закриває ноги'],
+      [true, 'Як хочу', 'стіл перед тобою закриває ноги, спинка стільця — за тобою']].forEach(([real, title, sub], c) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options(Object.assign({ style: 'g', scene: 'room', radius: 4, floor: 1,
+        self: !real, selfPose: 'sit', real, selfSprite: real ? 'self_sit' : null, selfDepthBias: 0.5 }, sitter)));
+      g.imageSmoothingEnabled = true;
+      g.drawImage(off, x, y, cw / k, ch / k, c * cw, head, cw, ch);
+      label(g, c * cw + 18, 28, title, sub, 0.82);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(c * cw + 1, 1, cw - 2, ch + head - 2);
+    });
+  } else if (layout === 'd10dash') {
+    // Point 3: the car's dashboard at the bottom of a black screen. The game's own panel (from its UI2.pack) reads well on
+    // black: when it does not show, it is not drawn at all.
+    const head = 62, cw = 760, ch = 300;
+    canvas.width = cw * 2; canvas.height = ch + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    const bg = SPRITES.dashboard, bw = bg ? bg.width : 552, bh = bg ? bg.height : 121;
+    [[false, 'Зараз', 'за кермом панелі немає: лише чорне й ехо'],
+      [true, 'Як хочу', 'панель гри, як у звичайній грі: паливо, двигун, швидкість, фари, ключ']].forEach(([shown, title, sub], c) => {
+      const ox = c * cw, oy = head;
+      g.save();
+      g.beginPath(); g.rect(ox, oy, cw, ch); g.clip();
+      g.fillStyle = '#000'; g.fillRect(ox, oy, cw, ch);
+      // a little of the echo above the panel: the floor rows around the car
+      for (let yy = oy + 8; yy < oy + ch - bh - 30; yy += 5) {
+        g.fillStyle = `rgba(219,237,255,${0.05 + 0.1 * Math.sin((yy - oy) / 60) ** 2})`;
+        g.fillRect(ox + 60, yy, cw - 120, 1);
+      }
+      const x0 = ox + (cw - bw) / 2, y0 = oy + ch - bh;
+      if (!shown) {
+        g.restore();
+        label(g, ox + 18, 28, title, sub, 0.82);
+        g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(ox + 1, 1, cw - 2, ch + head - 2);
+        return;
+      }
+      if (bg) g.drawImage(bg, x0, y0);
+      const at = (n, x, y, a) => { const im = SPRITES[n]; if (im) { g.globalAlpha = a; g.drawImage(im, x0 + x, y0 + y); g.globalAlpha = 1; } };
+      at('rj-vehicle_engineguage', 85, bh - 66, 0.9);
+      at('rj-vehicle_fuelguage-full', bw / 2 - 40, bh - 80 - 20, 0.9);
+      at('vehicle_spedometer', bw - 85 - 127, bh - 66, 0.9);
+      at('ignition', 14, 50, 0.9);
+      ['icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light', 'icon_enginetrouble_light', 'icon_trunk_light']
+        .forEach((n, i) => at(n, 120 + i * 32, 12, 0.65));
+      g.restore();
+      label(g, ox + 18, 28, title, sub, 0.82);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(ox + 1, 1, cw - 2, ch + head - 2);
+    });
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
     renderFrame(off.getContext('2d'), o);
@@ -1831,8 +1952,16 @@ function loop(now) {
     `Ехолокація ${ui.level} (радіус ${radius}) · зум ${Math.round(o.zoom * 100)}% · хвиля ${o.speed} кл/с · K — клацнути`);
   requestAnimationFrame(loop);
 }
-if (SHOT) shot();
-else {
+if (SHOT) {
+  // Figures from the game's own models and dashboard images, when given: absolute folders (tools/render_figure.py).
+  const loads = [];
+  if (Q.has('figs')) loads.push(loadSprites(Q.get('figs'), ['self_walk', 'self_walk_b', 'self_idle', 'self_walk_yard',
+    'self_sit', 'room_z0', 'yard_z0', 'yard_z1', 'yard_z2']));
+  if (Q.has('dash')) loads.push(loadSprites(Q.get('dash'), ['dashboard', 'rj-vehicle_engineguage', 'rj-vehicle_fuelguage-full',
+    'vehicle_spedometer', 'ignition', 'icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light',
+    'icon_enginetrouble_light', 'icon_trunk_light']));
+  Promise.all(loads).then(shot);
+} else {
   buildUI();
   addEventListener('keydown', (e) => {
     if (e.key === 'k' || e.key === 'K' || e.key === 'л' || e.key === 'Л') click();
