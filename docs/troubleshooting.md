@@ -53,8 +53,15 @@ With `-debug`, Lua errors also show an on-screen error counter.
   `console.txt`: that kind switched itself off after an error, and the rest keeps working. Send the line.
 - **Shapes jitter by a pixel while walking.** The line call fell back to `renderline`, which rounds to whole
   pixels (a `switching to renderline` warning). Send the line.
-- **Figures much smaller or larger than your own character.** Silhouettes are about 0.72 of a floor level tall,
-  and your character is a model sized by the avatar settings. Note which one looks right.
+- **No floor under the picture.** The floor's rows are quads like the faces': with `without fills` or `echo rows
+  textures not found` there is none. Otherwise look for `echolocation floor shapes failed`.
+- **No wave when you open a door or hammer.** Look for `echoes of the player's own sounds failed`, `watching doors
+  and windows for the player's own sounds failed` or `echoes of weapon swings failed`: that part switched itself off.
+  In `-debug` the debug line's `last pulse:` names what sent the last wave (`door`, `window`, `action`, `swing`).
+  Steps and the voice never send one (design D9).
+- **Your character is missing, or stands still while walking.** It is drawn by the mod as a white silhouette; look
+  for `drawing the player's silhouette failed` (or `reading whether the player sits failed`, after which it never
+  sits). Send the line.
 
 ## Known log noise and limitations (observed 2026-09-28, 42.21.0)
 
@@ -79,13 +86,17 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `WARN: module files ran more than once` | The game executes module files both on auto-load and on `require` | Send the log. Harmless now; it matters once modules keep state. |
 | `ERROR: trait 'totalblindness:totalblindness' is not registered` | `CharacterTrait.get` found no trait: `media/registries.lua` did not run or failed | Send the log, including lines around `registries`. |
 | `darkness for player N: on` / `off` / `off (left the game)` | The black world was switched on or off for that player | Informational. |
-| `avatar on for player N` / `avatar off for player N` | The character model over the darkness was created or removed | Informational. |
 | `ERROR: holding the black world failed and is switched off: …` | Re-setting the shader's black each frame threw; the black set when darkness came on stays | Send the log line. |
 | `WARN: Events.OnWorldSound is not available` | This game version has no world-sound event; passive world-sound rings are off, zombie hearing still works | Send the log line. |
-| `avatar calibration: …` | Output of the debug calibration keys | Send the last one. |
 | `ERROR: echolocation <kind> shapes failed and are no longer drawn: …` (also `remembered <kind> shapes failed`) | Drawing one kind of shape (wall, door, window, box, tree, vehicle, figure, front…) threw; that kind switched itself off, the rest keeps working | Send the line. |
 | `ERROR: heard <kind> shapes failed; such sounds are shown as partly recognized: …` | Drawing a recognized sound's source threw; those sounds show as rings with a sign instead | Send the line. |
 | `ERROR: echolocation drawing failed and is switched off: …` | The pulse drawing itself threw outside any shape; pulses still teach memory and give XP | Send the line. |
+| `ERROR: echoes of the player's own sounds failed and are switched off: …` | Judging the player's own world sounds threw: hammering, shots and smashing send no wave any more; doors and swings still do | Send the line. |
+| `ERROR: watching doors and windows for the player's own sounds failed and is switched off: …` | Checking the doors and windows around the player threw: opening one sends no wave any more | Send the line. |
+| `ERROR: echoes of weapon swings failed and are switched off: …` | Handling a weapon swing threw: shots and blows on the move send no wave | Send the line. |
+| `ERROR: drawing the player's silhouette failed and is switched off: …` | Drawing your own character threw: it is not shown any more | Send the line. |
+| `WARN: drawing the player's silhouette with … failed (…); switching to …` | A drawing call failed for the silhouette; the next way of drawing took over | Send the line. |
+| `WARN: reading whether the player sits failed; their silhouette stands from now on: …` | A posture check threw; the silhouette never sits | Send the line. |
 | `WARN: reading furniture kinds failed; objects are plain blocks from now on: …` | Tile properties could not be read; furniture is drawn and remembered as plain blocks | Send the line. |
 | `WARN: echolocation drawing with renderlinef with fills failed (…); switching to renderline with fills` (also `sound drawing`, `memory drawing`) | A drawing call has a different signature than documented; the next way of drawing lines took over | Send the line. Nothing else to do if the picture looks right. |
 | `WARN: … switching to renderlinef without fills` | The game refused the quad call: black faces and rows are off, outlines stay | Send the line. |
@@ -93,6 +104,6 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `WARN: reading a player's halo text failed (…)` | The game's halo or speech check threw: text above the head may be covered by the echo | Send the line. |
 | `WARN: Perks.Echolocation is missing …` | `media/perks.txt` did not load: the skill stays at level 0 (range = base) and gives no XP | Send the log lines around "perks". |
 | `WARN: ISWorldMap.IsAllowed not found …` (or `ISMiniMap` / `onCheckMap`) | A vanilla map gate was renamed in this game version: that map path is not blocked | Send the line. |
-| `DEBUG: pulse (manual/auto): radius …` | One line per pulse in `-debug` | Informational. |
+| `DEBUG: pulse (manual/auto): radius …` | One line per click in `-debug` (a sound's wave shows in the debug line's `last pulse:` instead) | Informational. |
 | `ERROR: world-sound hearing failed and is switched off: …` / `ERROR: zombie hearing failed and is switched off: …` | Passive hearing threw; the rest keeps working | Send the log line. |
 | `DEBUG: OnWorldSound sample: x=… radius=… volume=… source=…` | The first three world sounds, logged in `-debug` to confirm the event's argument order | Send them once. |

@@ -58,6 +58,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V20 | Memory in the same visual language, furniture remembered by kind | IN PROGRESS |
 | V21 | Spec v3 cleanup: docs, tests, final test plan, review | IN PROGRESS |
 | V22 | Look G (design D8), chosen from a concept: black solids carrying level rows with thin outlines, the front stopped by walls, memory and sounds in the same look | IN PROGRESS |
+| V23 | Design D9 from concepts: the floor a pulse went over, pulses from the player's own sounds, characters that stay while heard, the player as a walking white silhouette | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -694,3 +695,56 @@ around the player and also darkens the character. See design D4.
   - Not changed: your character is the UI avatar, drawn after the echo, so black faces never hide it.
 - Lua tests: 130, up from 110 (new: solids, costs against real drawing, quads, clipping, the text hole, rows UVs,
   the front's clipping, memory's cache and caps, vehicle slices).
+
+**V23 floor, own sounds, heard characters, own silhouette (2026-10-19, design D9), awaiting the final test:**
+- The owner saw look G in the game (2026-10-19 17:17: 127 pulses, no mod errors, quads and rows drawn) and asked for
+  four changes, each shown first as concept screens (`docs/concept/concept-g2-*.png`); the owner chose floor 1
+  indoors and outdoors and took the rest as shown.
+- **Floor.** `EchoFloor` (new, pure) merges a row's reached squares at about the same distance into one quad (eight
+  squares at most): a 16-tile open pulse is about 330 quads instead of 800. The renderer draws each quad's rows once
+  the front has passed all of it, at 0.38 of a solid's rows next to the origin, flashing as the wave arrives and fading
+  out from half the range to its edge (`Config.echo.floor*`). The floor's quads count in a pulse's budget.
+- **Own sounds.** `OwnSounds` (new) sends a pulse through `EchoPulse` (new: capture, show, learn, for clicks too)
+  from where a sound was made: doors and windows next to the player that open or close (3 tiles), checked every
+  150 ms, because the game makes no world sound for them (`[bytecode]`, game-api.md §5); the player's own world
+  sounds while they stand in a timed action (hammering, sawing, digging, breaking furniture) by loudness, 3 to 8
+  tiles, decided on the next update so a shout during one (speech right after its sound) sends none; steps, the voice,
+  a cough and the click's noise send none; the sound of an object next to the player that they just swung at or whose
+  timed action holds it (a window smashed from the menu or with a weapon: 6 tiles, a door hit); and weapon swings
+  (`OnWeaponSwingHitPoint`, shots and blows on the move too). One pulse per 0.5 s (a door's change during that waits
+  for the next check), one per source per second. A door's pulse starts just off its line on the player's side, so
+  it goes through only if it is open; a window always stops it. Such pulses teach memory as automatic ones do and
+  give no XP. Known limit: a door another player opens next to you echoes for you too.
+- **Several pulses at once.** `Pulse.layers` replaces `Pulse.sweep`: a player sees up to four pulses, each newer one
+  shown inside its own front and the older ones beyond it, held as bright as they were when the next one began and
+  gone once covered (to within half a tile). A door's small pulse no longer ends the click's picture. Floors are drawn
+  first for all of them, then the rings, then solids, the oldest first. Walls are cut as seen from where the player
+  stood, which a sound's pulse keeps apart from its origin.
+- **Heard characters stay.** `HeardFigures` (new, pure): a recognized character is one silhouette where it was last
+  heard, moved and turned by each new sound with a flash, held 3 s after the last one, then fading over 1.5 s; at most
+  16 a player. `SoundRenderer` draws them (a recognized character's sound keeps only its ring); the newer news wins:
+  a pulse that caught it later hides the heard one, and one heard after a pulse hides the pulse's.
+- **Own silhouette.** `PlayerAvatar` (rewritten) draws the player as the people's white figure with rows instead of
+  the `ISUI3DModel` (which stood still in the game and cannot be tinted from Lua): facing as the character faces, a
+  walk cycle (`EchoPainter.walkSkeleton`) whose phase follows the distance covered (one cycle per 1.5 tiles walking,
+  2.2 running, with a longer swing and a lean), easing in and out over 120 ms; standing when still, sitting on the
+  ground, on furniture or in a vehicle. `ModelLayout`, the avatar's settings and its calibration keys are gone.
+- `tools/disasm_class.py` decodes `tableswitch` and `lookupswitch`, so listings no longer stop at a switch (a scan of
+  every world-sound call site now finds `Callout`, `IsoDoor.WeaponHit`).
+- An independent review found no crash-class errors. Fixed after it:
+  - **The budget across pulses.** Each pulse used to plan its solids as if it were alone, while one frame draws up
+    to four: two large pulses could run the frame out midway through the newest one's solids, losing those nearest
+    the camera. Each pulse now keeps its costs by distance (`EchoSolids.costTable`), and every frame plans all of
+    them, newest first (its ring, its solids up to its front, then the older ones', then the floors, nearest quads
+    first); the hard limit stays a safety net.
+  - **Whose object sound.** Any timed action counted: a zombie thumping the window next to a player reading made a
+    pulse and hid the sound. Now only an object the player just swung at or whose action holds it is theirs.
+  - **Failures.** A pulse that fails to send switches only own-sound pulses off (it could break the player's update);
+    a failing speech check is logged; `OnWeaponSwingHitPoint` is guarded like `OnWorldSound`.
+  - **Smaller.** A heard character hides the pulse's older silhouette of it for good, not only while it is heard; the
+    walk follows real movement in the last 200 ms, so pushing against a wall stands; doors and windows are polled
+    only for opening and closing (a smash is a world sound the player makes); tables are not changed while traversed
+    (Kahlua); the floor keeps at most 1200 quads.
+- Lua tests: 161, up from 130 (new: the floor's quads, order and fade, pulse layers with small pulses, own sounds,
+  heard characters, the walk cycle, the renderer's floor, plan and newer news, cost tables, hearing routes the
+  player's own sounds).

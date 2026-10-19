@@ -7,24 +7,29 @@ furniture, trees, and zombies as red silhouettes. It is a frozen snapshot of wha
 own picture, while the real world goes on. The click is a real noise, so zombies hear it.
 
 > **Status: prototype.** All of spec v2 and the spec v3 picture in its look G are built and statically checked (unit
-> tests, the game's own files and bytecode, code reviews); look G was chosen from a concept and is not yet seen in
-> the game.
+> tests, the game's own files and bytecode, code reviews). Look G was chosen from a concept and seen in the game once;
+> the floor, the echoes of your own sounds, characters you keep hearing and your own silhouette (design D9) are built
+> from concepts and not yet seen in the game.
 > See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays
 
 - Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
-  character and the UI are visible. Maps and the minimap are unavailable.
+  character, a white silhouette that walks and runs with you, and the UI are visible. Maps and the minimap are
+  unavailable.
 - Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
   wheel, to click your tongue. A ring spreads from you along the floor, stopped by walls, and what it passes appears
   for a few seconds as simple black solids covered in level white lines, with thin outlines: walls, doorways,
   windows, fences, furniture of its kind (a table on legs, a chair with its back, a stove with burners), stairs,
-  trees, cars. It is a **snapshot**: zombies are red silhouettes frozen where and as they were at the click, not
-  where they are now. Zombies can hear the clicks.
+  trees, cars, and the floor in dimmer lines. It is a **snapshot**: zombies are red silhouettes frozen where and as
+  they were at the click, not where they are now. Zombies can hear the clicks.
+- Your own loud sounds echo too: a door or a window you open, close or smash, hammering, a shot or a blow send a
+  smaller wave from where they were made. Steps and your voice do not.
 - The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic
   echolocation** (mod option) clicks for you, but teaches almost nothing and keeps making noise.
 - Between clicks you hear the world: a familiar sound heard clearly shows its source in the same style (a
-  zombie's silhouette, a car, a door in its frame); a faint or unknown one shows only as pulsing rings.
+  zombie's silhouette, a car, a door in its frame); a faint or unknown one shows only as pulsing rings. A zombie you
+  keep hearing stays where you last heard it until it goes quiet.
 - Places you pulse and walk through again and again stay as faint remembered shapes in the same look: walls,
   doorways, furniture by kind, your usual routes and the roads. Small loot is never remembered.
 - Printed books are closed to you. Braille editions of every skill book, audiobooks on CDs, and a friend reading

@@ -309,6 +309,40 @@ This is the closest vanilla analogue to our click.
   transform and returns world x, y and level `[bytecode]`. `Vector3f.new()` with `:x()` / `:y()` is used by
   vanilla Lua (`shared/TimedActions/ISRestAction.lua:218`) `[install]`. `getAngleY()` is **not** a heading: it
   is the middle Euler angle (±90°) `[bytecode]`.
+- **The player's own sounds** (design D9, `OwnSounds`), checked 2026-10-19 with switches decoded by
+  `tools/disasm_class.py`, over every world-sound call site in the jar `[bytecode]`:
+  - **Doors and windows opening or closing make no world sound.** `IsoDoor.ToggleDoorActual` plays the door's sound
+    through the character's emitter (`playDoorSound(chr.getEmitter(), "Open" / "Close")`) and calls no
+    `WorldSoundManager.addSound`; no window toggle does either. Doors make world sounds only when thumped or hit
+    (`IsoDoor.Thump`, `WeaponHit`). So the mod watches the doors and windows around the player instead:
+    `IsoDoor:IsOpen()` `[install]`, `IsoWindow:IsOpen()` (`ISOpenCloseWindow.lua:26`) and `isSmashed()`
+    (`ISRemoveBrokenGlass.lua:6`) `[install]`, `IsoThumpable:isDoor()` / `isWindow()` `[install]` and `IsOpen()`
+    `[bytecode]`, `getNorth()` for the edge.
+  - **Steps are world sounds** with the character as the source: `IsoGameCharacter.DoFootstepSound` adds one at the
+    character's square with radius = volume = `ceil(v × 10)` on about every second step (sneaking far less often),
+    halved indoors, where v comes from the gait (sneak walk 0.2, walk 0.5, run 1.3, sprint 1.8) × 1.4 and the traits
+    (graceful 0.6, clumsy 1.2, no shoes 0.5, Lightfoot, Nimble). Only while moving, so a standing player's own world
+    sound is not a step.
+  - **A shout** (`IsoGameCharacter.Callout`) adds its world sound (radius 30, 90 with a megaphone; 6 or 18
+    sneaking: a whisper) and then calls `SayShout`, so the player is speaking (`isSpeaking()`) right after the
+    sound. The mod decides a standing player's sound on the next update and drops it if they speak.
+  - **Attacks.** `IsoLivingCharacter.DoAttack` adds a world sound with the weapon's `getSoundRadius()` and
+    `getSoundVolume()`. Shots: vanilla `ISReloadWeaponAction` calls `character:addWorldSoundUnlessInvisible(
+    weapon:getSoundRadius() × FirearmNoiseMultiplier (× 0.5 indoors), weapon:getSoundVolume(), true)` `[install]`.
+    `Events.OnWeaponSwingHitPoint(character, weapon)` fires at a swing's hit point; vanilla uses it for shots
+    (`ISReloadWeaponAction.onShoot`, `:470`, `:542`) `[install]`.
+  - **A smashed window** (`IsoWindow.smashWindow`): `addSound(window, x, y, z, radius 10, volume 20, …)`. Smashing it
+    from the context menu is the timed action `ISSmashWindow` (`complete` → `window:WeaponHit(character, nil)`)
+    `[install]`. `player:isDoingActionThatCanBeCancelled()` says a timed action is under way (vanilla's
+    `isPlayerDoingActionThatCanBeCancelled`, `MainScreen.lua:1689`) `[install]`; it is also true while reading or
+    eating. The action itself is `ISTimedActionQueue.getTimedActionQueue(character).queue[1]`
+    (`client/TimedActions/ISTimedActionQueue.lua:148`; vanilla reads `.queue[1]` in `ISExtinguishCursor.lua:59`)
+    `[install]`, and actions keep what they work on in their fields (`ISSmashWindow.window`,
+    `ISBarricadeAction.item`) `[install]`, so the mod counts an object's sound as the player's only when they just
+    swung at it or their current action holds it.
+  - Vanilla timed actions add world sounds with the character as the source: building (`ISBuildAction.lua:103`),
+    barricading, unbarricading, destroying furniture (20, 10), digging, plowing (10, 1), fishing (20, 1), picking up
+    glass (20, 1) and others `[install]`.
 - `Events.OnAmbientSound(name, x, y)` covers sound meta events and alarms.
 - There are **no** dedicated Lua events for footsteps, zombie vocalizations, doors or vehicles.
 - Multiplayer: zombie AI is server-authoritative. `sendClientCommand` and `sendServerCommand` are available. `[javadoc]`
@@ -429,6 +463,10 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
 
   The default anim set's states, listed in `media/AnimSets/player-avatar/`, are `idle`, `walk`, `run` and
   `ext`. Vanilla uses it for avatars (`ISMakeUpUI.lua:26`, `ISDebugAvatarUI.lua`). `[install]`
+  The mod used it for the player's own body until V23; in the game the model stood still, and Lua cannot reach its
+  `AnimatedModel` (`UI3DModel` has no getter for it) to tint it, so the body is now the echo's own silhouette
+  (design D9). Sitting: `isSitOnGround()` (`ISHandcraftAction.lua:42`), `isSittingOnFurniture()`
+  (`ISMoveableCursor.lua:518`), `getVehicle()` `[install]`.
 - UI elements: `setWantMouseEvents(false)` becomes `setConsumeMouseEvents(false)` (`ISUIElement.lua:1837`).
   The other methods are `addToUIManager` (`:1365`), `removeFromUIManager` (`:1373`) and `backMost`
   (`:1381`). `[install]`

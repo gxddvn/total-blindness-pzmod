@@ -76,20 +76,17 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 
 1. **New Game** → Solo → traits screen. While you are there, finish T3 steps 3–4 (+12 points, and Deaf
    excluded in both orders). Then take Total Blindness and start.
-2. **Expected:** the whole game view is **black**. The only things visible are **your own character**
-   and the UI (inventory, health, hotbar, clock). There is no lit circle and no outline of the room.
-   *Screenshot standing still, and one while walking.*
-3. Walk, run, and turn in different directions. The character should stand where you are, face where you
-   face, and walk or run in place of the real one. Scroll the zoom in and out. Clicks near the character
-   still reach the world, for example right-clicking the floor next to you opens a context menu.
-4. If the character is offset or the wrong size: hold **Shift** and press `[` / `]` (smaller or bigger),
-   `;` / `'` (feet up or down), `,` / `.` (model zoom) until it matches. The values go to `console.txt`
-   and Claude copies them into the config.
-5. Esc → **Save and quit** → load the same save: black again, with the character.
-6. New game **without** the trait: normal visuals.
+2. **Expected:** the whole game view is **black**. The only things visible are **your own character**, as a
+   white silhouette with rows (design D9), and the UI (inventory, health, hotbar, clock). There is no lit circle
+   and no outline of the room. *Screenshot standing still, and one while walking.*
+3. Walk, run, and turn in different directions. The silhouette stands where you are, faces where you face, and
+   walks or runs with you. Scroll the zoom in and out. Clicks near the character still reach the world, for example
+   right-clicking the floor next to you opens a context menu.
+4. Esc → **Save and quit** → load the same save: black again, with the silhouette.
+5. New game **without** the trait: normal visuals.
 
-**Expected** in `console.txt`: `darkness for player 0: on` and `avatar on for player 0` in blind games, and
-none in the game without the trait.
+**Expected** in `console.txt`: `darkness for player 0: on` in blind games, and none in the game without the
+trait.
 
 ### TF: full test (spec v2)
 
@@ -107,7 +104,11 @@ afterwards before Claude has read `console.txt`.
 
 **B. Darkness and pulse**
 
-5. Everything is black except your character and the UI. The bottom-left debug line shows
+5. Everything is black except your character and the UI. Your character is a **white silhouette with rows**, the
+   echo's own figure of a person, not the game's coloured model (design D9). Walk: its legs and arms swing, one leg
+   and the opposite arm forward, and its feet keep pace with the ground (they do not slide). Run: a longer stride,
+   leaning forward. Stop: it stands. Turn: it faces the other way. Sit on the ground (or on a chair, or get into a
+   car): it sits. *Screenshot standing and one mid-stride.* The bottom-left debug line shows
    `Echolocation 0 (range 4.0)`.
 6. Press **K** indoors and outdoors near trees, a car and a fence. You hear a double click, and a soft white ring
    runs out from you along the floor, only where the wave can go: walls stop it, so indoors it takes the room's
@@ -120,7 +121,10 @@ afterwards before Claude has read `console.txt`.
      rails;
    - furniture is of its kind (a table on legs, a chair with its back, a fridge with its doors, a stove with burners,
      a bookcase with books); trees a trunk under a crown; cars a body on wheels under a glass cabin;
-   - surfaces **flash** as the wave reaches them, then settle.
+   - surfaces **flash** as the wave reaches them, then settle;
+   - the **floor** the wave went over carries the same rows, dimmer than anything standing on it, and fades out
+     towards the edge of the range, so the edge is never drawn. Indoors you see the room's floor, outdoors a soft
+     patch around you ([concept](concept/concept-g2-floor-room.png)).
 
    A wall appears tile by tile as the ring passes along it. Walls between you and the camera (south and east of you)
    are drawn low, so they never hide you. The ring **fades before it stops**: nothing marks the edge of the range.
@@ -134,6 +138,21 @@ afterwards before Claude has read `console.txt`.
      ([troubleshooting.md](troubleshooting.md#the-echolocation-picture-looks-wrong)). Note it; the rest still works.
 7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again. Press K again
    while a picture is still up: the new wave sweeps through it instead of blanking the screen.
+7a. **Your own sounds** (design D9, the [concept](concept/concept-g2-sound-echo.png)), without pressing K:
+   - Open a door next to you: a small wave (about 3 tiles) runs out from the door, through it into the next room.
+     Close it: a wave from the door on your side only. A window opened or closed: a wave from the window on your
+     side (windows stop the wave, open or not). If a click's picture is still up, it stays: only the door's small
+     circle is redrawn.
+   - Smash a window (right-click → Smash, or hit it with a weapon): a larger wave (about 6 tiles) from the window.
+     A zombie smashing or thumping one next to you while you only stand or read is a sound you hear (step 12), not
+     a wave.
+   - Hammer (barricade a window, build something), saw, break furniture with a sledgehammer: a wave from you,
+     larger the louder, again and again while you work (at most twice a second).
+   - Shoot (if you have a gun): the largest wave (8 tiles), also while walking. Hit a zombie or swing a weapon: a
+     small wave from you.
+   - Walking and running make **no** waves, and neither does shouting (Q) or whispering (Q while sneaking).
+   - In `-debug` the debug line's `last pulse:` names what sent it: `door`, `window`, `barricade`, `object`,
+     `action`, `swing`, `click`, `auto`. *Screenshot: a door's wave beside a click's picture.*
 
 **C. Zombies (snapshot rule)**
 
@@ -168,11 +187,16 @@ afterwards before Claude has read `console.txt`.
 **E. Sounds**
 
 12. Sounds (stand still, don't press K):
-    - A zombie growling **close** to you: its red silhouette appears where it was, then fades. A zombie far away:
-      only pulsing rings with a short upright line, not a silhouette.
-    - Knock on / break a window or a door nearby (or let a zombie thump one): its frame appears on the wall
-      where it is, for a moment (a door open or closed as it is). Zombies beating on a barricade: its planks.
-      From far away: pulsing rings with a short bar.
+    - A zombie growling **close** to you: its red silhouette appears where you heard it, with a faint ring. While
+      you keep hearing it, it **stays** and moves to each place it is heard (a short flash each time), turned the
+      way it then stood; about 3 s after you last heard it, it fades out over 1.5 s
+      ([concept](concept/concept-g2-heard-zombie.png)). Pulse while it is there: the pulse's silhouette of it
+      replaces the heard one, and a later sound moves it again. Never two silhouettes of one zombie. A zombie far
+      away: only pulsing rings with a short upright line, not a silhouette. The debug line counts the characters
+      still heard (`N still heard`).
+    - Let a zombie thump a window or a door nearby: its frame appears on the wall where it is, for a moment (a door
+      open or closed as it is). Zombies beating on a barricade: its planks. From far away: pulsing rings with a
+      short bar. (When you break or open one yourself, step 7a: your own sounds send a wave instead.)
     - A car horn or engine nearby (a car with a key, or one another player drives): a car's body and glass cabin,
       pointing the way the car stood. *Screenshot.*
     - A sound whose source the game does not name (e.g. thunder, if it comes): only pulsing rings, no shape.
@@ -259,15 +283,16 @@ machine ([development.md → Packaging](development.md#packaging)):
     keyboard's K. A sighted character's wheel stays vanilla.
 
 **Send:**
-- the screenshots from steps 1, 6, 8, 11, 12 and 13;
+- the screenshots from steps 1, 5, 6, 7a, 8, 11, 12 and 13;
 - the step number of anything that looked wrong;
 - rough FPS while pulsing (step 6) and in automatic mode (step 10), and the debug line's `echo … ms` there.
 
 **Expected log lines:**
 - `darkness for player 0: on`;
-- `avatar on`;
 - `exclusion with base:deaf is mutual`;
 - in `-debug`, `DEBUG: pulse (manual|auto): radius …, N shapes, M characters, noise …, T ms`;
+- no `echoes of the player's own sounds failed`, `watching doors and windows … failed`, `echoes of weapon swings
+  failed` or `drawing the player's silhouette failed`;
 - no `without fills`, no `echo rows textures not found` (look G draws its black faces and rows);
 - in `-debug`, up to 8 `DEBUG: OnWorldSound sample: … source=… category=…` lines: they show which sources the
   game really passes. The debug line at the bottom counts sounds as recognized / partial / unknown;

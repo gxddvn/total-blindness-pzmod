@@ -117,7 +117,8 @@ one module and uses real game state as input.
 | Hearing zombies | Lua gets no event for zombie voices or footsteps. Only `addSound` noises reach `OnWorldSound` | Zombies within range are polled every 0.4 s. Movement and approach are derived from positions between polls; `isAttacking()` is read directly. A chance per activity decides whether one is heard | `Hearing.lua`, `Config.hearing` |
 | Wave propagation | There is no acoustic simulation | A flood fill over the floor grid that stops at blocking edges, with reveal time = distance / speed | `GeometryScanner.lua` |
 | Object shapes | Real silhouettes are not available to Lua drawing | Tile-sized boxes for furniture and vehicles, a trunk and canopy for trees, a standing figure for zombies | `EchoRenderer.lua` |
-| The player's own body | The world renderer cannot show the character alone | A UI 3D model of the player that mirrors idle, walk and run | `PlayerAvatar.lua` |
+| The player's own body | The world renderer cannot show the character alone; the UI 3D model stood still in the game and cannot be tinted from Lua | The echo's own white figure of a person, with a walk cycle that follows the distance covered (design D9; a UI 3D model until V23) | `PlayerAvatar.lua` |
+| The player's own sounds | Doors and windows opening make no world sound; steps do; a shout's speech follows its sound | Doors and windows around the player are watched; a standing player's own world sounds are decided a frame later; weapon swings come from `OnWeaponSwingHitPoint` | `OwnSounds.lua` |
 
 ## Decisions needed (owner)
 

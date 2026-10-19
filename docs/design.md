@@ -68,6 +68,32 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D9: The floor, echoes of your own sounds, characters you keep hearing, your own silhouette (owner, 2026-10-19)
+
+After the first look at G in the game the owner asked for four changes: «ехолокація коли кидає імпульси не підсвічує
+підлогу», «коли ми всякі звуки робимо, наприклад відкрили двері, то теж повинен імпульс іти і показувати ехо», «якщо
+ми постійно чуємо зомбі, то його модель в ехо не повинна пропадати», and the character «як статика на екрані … треба
+його теж показати чорнобілим в ехо». Concept screens came first ([concept/](concept/), `concept-g2-*.png`); the owner
+chose «підлога 1» indoors and outdoors, and «все інше гуд» for the rest:
+- **Floor.** Every square the wave reached carries the same screen rows as the solids, dimmer (about 0.38 of a solid's
+  rows next to the origin), flashing as the wave arrives, and fading out from half the range to its edge, so the range
+  itself is never drawn. It stays and fades with the picture. Outdoors that is a soft patch around where the pulse was
+  sent. Rejected: tile seams on the floor (2), and a floor lit only under the passing wave (3).
+- **Your own sounds send pulses.** From where the sound was made, as far as it is loud: a door or a window opened or
+  closed about 3 tiles, a smashed window 6, shots, blows and loud work (hammering, sawing, breaking) by loudness up to 8.
+  Steps and the voice (a shout or a whisper) send none; neither does the click's own noise. A small pulse sweeps
+  through the larger picture only inside its own front, so opening a door leaves the rest of the click's picture
+  standing: a player sees up to four pulses at once, each newer one over the older ones inside its front.
+- **Characters you keep hearing stay.** A zombie (or an animal, a person) heard clearly enough to be recognized stays
+  as its silhouette where it was last heard while it keeps being heard; each new sound moves and turns it there with a
+  short flash; after 3 s of silence it fades out over 1.5 s. Between two sounds nothing of where it goes is shown.
+  Whichever is newer, the pulse's silhouette of it or the heard one, is the one drawn.
+- **You are a white silhouette in the echo's language,** not the game's coloured model: the people's figure with
+  rows, white, facing as you face. Its legs and arms swing with the distance you cover (a walk; a longer, leaning
+  stride running), so the feet never slide; it stands when you stop and sits when you sit. It replaces the UI model
+  (`ISUI3DModel`), whose animation stood still in the game and which Lua cannot tint.
+- Refines D4 (your own body is still the only thing of the world that always shows) and D8.
+
 ### D8: Look G, the echo as solids made of level rows (owner, 2026-10-19)
 
 The owner looked at the V18 line drawings in the game (two short runs on 2026-09-30) and rejected their look before
