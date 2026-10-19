@@ -18,6 +18,10 @@ Events = setmetatable({}, { __index = function(events, name)
     return event
 end })
 getTimestampMs = function() return 0 end
+-- A texture as the game hands one out (getTexture): 4096 rows high, UVs 0..1. Rows quads take their v from it.
+FAKE_TEXTURE = { getHeight = function() return 4096 end, getXStart = function() return 0 end,
+    getXEnd = function() return 1 end, getYStart = function() return 0 end, getYEnd = function() return 1 end }
+getTexture = function() return FAKE_TEXTURE end
 ZombRandFloat = function(min, max) return (min + max) / 2 end
 LOG_LINES = {}
 print = (function(realPrint)
@@ -50,7 +54,8 @@ end
 local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geometry_scanner", "test_hearing",
     "test_echolocation", "test_sound_classifier", "test_memory_map", "test_spatial_memory", "test_braille",
     "test_audiobooks", "test_read_aloud", "test_serum", "test_surgery",
-    "test_echo_server", "test_echo_shapes", "test_line_painter", "test_echo_painter", "test_memory_renderer", "test_echolocation_renderer" }
+    "test_echo_server", "test_echo_shapes", "test_echo_solids", "test_line_painter", "test_echo_painter",
+    "test_memory_renderer", "test_echolocation_renderer" }
 if arg and #arg > 0 then SUITES = arg end
 
 local failures, passed = 0, 0

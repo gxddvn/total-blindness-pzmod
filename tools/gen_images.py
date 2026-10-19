@@ -7,6 +7,7 @@ Outputs (paths relative to the repo root):
   Contents/mods/TotalBlindness/42/media/ui/Traits/trait_totalblindness.png  18x18  trait icon
   Contents/mods/TotalBlindness/42/media/textures/Item_TotalBlindness_OpticNerveSerum.png  32x32  serum icon
   Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_EchoClick.png, _EchoAuto.png      64x64  D-pad wheel icons
+  Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_Rows5.png, _Rows10.png        8x4096 echo rows (look G)
 
 Usage: python3 tools/gen_images.py
 """
@@ -402,6 +403,18 @@ def echo_icon(automatic=False):
     return c
 
 
+def rows_texture(step):
+    """The level lines every surface of the echo carries (look G, design D8): opaque white rows one pixel high every
+    `step` pixels, transparent between. The painter maps one texel to one screen pixel by the screen position, so the
+    rows of every face fall on the same screen rows. 4096 high covers screens up to that height; a power of two keeps
+    the texture's UVs exactly 0..1."""
+    c = Canvas(8, 4096)
+    for y in range(0, c.height, step):
+        for x in range(c.width):
+            c.pixels[y * c.width + x] = [255, 255, 255, 255]
+    return c
+
+
 def main():
     image = poster()
     image.save(ROOT / "preview.png", with_alpha=False)
@@ -410,6 +423,8 @@ def main():
     serum_icon().save(MOD_VERSION_DIR / "media" / "textures" / "Item_TotalBlindness_OpticNerveSerum.png")
     echo_icon().save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoClick.png")
     echo_icon(automatic=True).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoAuto.png")
+    rows_texture(5).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_Rows5.png")
+    rows_texture(10).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_Rows10.png")
 
 
 if __name__ == "__main__":

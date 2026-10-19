@@ -3,9 +3,9 @@
 ---  * unknown: a pulsing indicator where the sound seemed to come from: a small beating centre and dashed
 ---    rings that leave it one after another. Louder sounds send more rings and stay longer.
 ---  * partial: the same indicator with a small sign of the kind of source (Config.hearing.showSourceHints).
----  * recognized: the source in echolocation's language, frozen as it was when heard (EchoPainter): a character's
----    skeletal figure in its pose, a vehicle's wireframe, a doorway, a window, a barricade's planks, a box; with one
----    faint ring, so it still reads as a sound.
+---  * recognized: the source in echolocation's language (look G: EchoSolids drawn by EchoPainter), frozen as it was
+---    when heard: a character's silhouette in its pose, a vehicle, a doorway, a window, a barricade's planks, a piece
+---    of furniture; with one faint ring, so it still reads as a sound. Its solids are built once per sound.
 ---Nothing else of the world is drawn here.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
@@ -14,6 +14,7 @@ local EchoStore = require("TotalBlindness/EchoStore")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
 local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
+local EchoSolids = require("TotalBlindness/EchoSolids")
 local EchoPainter = require("TotalBlindness/EchoPainter")
 local Darkness = require("TotalBlindness/Darkness")
 
@@ -24,6 +25,8 @@ SoundRenderer.stats = { markers = 0, dashes = 0, recognized = 0, partial = 0, un
 
 local projections = {} -- playerIndex -> Projection, reused every frame
 local failed = false
+local failedKinds = {} -- shape kind -> true once drawing a recognized source of it failed: shown as partial instead
+local drawingKind = nil
 
 local TWO_PI = 2 * math.pi
 local RING_POINTS = 12
@@ -114,9 +117,21 @@ local function drawSound(event)
     local age = (now - event.time) / event.duration
     local strength = fade * event.intensity
     local recognition = event.recognition
+    if recognition == SoundClassifier.RECOGNIZED and failedKinds[event.reveal.kind] then
+        recognition = SoundClassifier.PARTIAL
+    end
     if recognition == SoundClassifier.RECOGNIZED then
         stats.recognized = stats.recognized + 1
-        EchoPainter.draw(event.reveal, fade, SHAPE_DETAIL)
+        local solids = event.solids
+        if solids == nil then
+            solids = EchoSolids.build({ event.reveal })
+            event.solids = solids
+        end
+        drawingKind = event.reveal.kind
+        for i = 1, #solids do
+            EchoPainter.solid(solids[i], fade, 0, SHAPE_DETAIL)
+        end
+        drawingKind = nil
         LinePainter.style(1, 1, 1, 1, Config.render.thickness)
         indicator(event.x, event.y, event.z, event, 1, age, strength * 0.4)
         return
@@ -146,10 +161,10 @@ local function renderAll()
                 projections[playerIndex] = p
             end
             proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
-            EchoPainter.begin(proj)
-            EchoPainter.color(Config.echo.color)
             LinePainter.begin(Config.render.maxDashesPerFrame)
             LinePainter.clipTo(playerIndex)
+            EchoPainter.leaveRoomForText(player, proj)
+            EchoPainter.begin(proj, player:getX(), player:getY(), EchoPainter.LIVE)
             LinePainter.style(1, 1, 1, 1, Config.render.thickness)
             EchoStore.forEach(playerIndex, drawSound)
             stats.dashes = stats.dashes + (Config.render.maxDashesPerFrame - LinePainter.remaining())
@@ -166,13 +181,23 @@ function SoundRenderer.render()
     local ok, err = pcall(renderAll)
     if not ok then
         local mode = LinePainter.modeName()
-        if LinePainter.drawFailed() and LinePainter.fallBack() then
-            Log.warn("sound markers with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
-                .. LinePainter.modeName())
+        if LinePainter.drawFailed() then
+            if LinePainter.fallBack() then
+                Log.warn("sound drawing with " .. mode .. " failed (" .. tostring(err) .. "); switching to "
+                    .. LinePainter.modeName())
+            else
+                failed = true
+                Log.error("sound drawing failed with every way of drawing and is switched off: " .. tostring(err))
+            end
+        elseif drawingKind ~= nil then
+            failedKinds[drawingKind] = true
+            Log.error("heard " .. drawingKind .. " shapes failed; such sounds are shown as partly recognized: "
+                .. tostring(err))
         else
             failed = true
             Log.error("sound marker drawing failed and is switched off: " .. tostring(err))
         end
+        drawingKind = nil
     end
 end
 

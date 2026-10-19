@@ -1,55 +1,64 @@
----Draws echolocation's abstract shapes (spec v3, design D7) on one player's screen: EchoShapes records turned into
----lines over the black world, never any of the game's own image. The look follows the mockup the owner approved:
----  * walls: planes with an outline and horizontal stripes, more stripes the nearer they are; on the camera's side of
----    the pulse (shape.cut) a low band, as the game cuts away the walls in front of the player;
----  * doors: a frame under the wall over it, with the leaf closed across it or swung open into its square;
----  * windows: the wall under and over a framed opening with a cross; barricades (heard only): planks across;
----  * fences: rows of posts with rails;
----  * furniture: outlined volumes by kind (ObjectKinds.SHAPES): tables and seats on legs, backs on the side away from
----    where they face, shelves, stripes across tops;
----  * trees: a trunk under rings of canopy; stairs: steps rising up the flight; vehicles: a body with a cabin;
----  * characters: skeletal striped silhouettes in their pose, facing the way they faced; animals four-legged.
----The caller sets up the frame (LinePainter.begin and clipTo, EchoPainter.begin with the player's projection) and the
----colour. `alpha` is a shape's strength; `detail` how finely it is drawn (EchoPainter.detail), where 0 is the plain
----outline memory uses: no stripes, no door leaves.
+---Draws echolocation's look G (design D8, docs/concept/) on one player's screen: the solids of what was detected
+---(EchoSolids), never any of the game's own image. Everything is drawn back to front, so nearer things hide what is
+---behind them:
+---  * every face the camera sees is black and carries level rows that line up across the whole screen (LinePainter
+---    rows), brighter on tops and on the sides that face the player;
+---  * thin outlines trace every edge and corner, with a soft glow on near outlines; details (door panels, a fridge's
+---    doors, a stove's burners, book spines) are fine lines cut into the rows;
+---  * characters are solid silhouettes in their pose, outlined, with rows across the body; zombies in red;
+---  * the pulse front is a ring on the floor, drawn only where the wave really went (walls stop it), with two fainter
+---    ripples behind it.
+---Memory uses the same solids plainly: dim cool outlines and sparse rows, no details, no characters.
+---The caller sets up the frame (LinePainter.begin and clipTo) and calls begin with the player's projection.
+local Config = require("TotalBlindness/Config")
+local Log = require("TotalBlindness/Log")
 local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
 local EchoShapes = require("TotalBlindness/EchoShapes")
+local EchoSolids = require("TotalBlindness/EchoSolids")
 
 local EchoPainter = {}
 
--- Heights in floor levels, sizes in tiles.
-local WALL_TOP = 1.0
-local CUT_TOP = 0.3                          -- walls, doors and windows on the camera's side of the pulse
-local DOOR_TOP, LEAF_WIDTH = 0.85, 0.85
-local SWING_ALONG, SWING_ACROSS = 0.26, 0.97 -- an open leaf stands at 75 degrees to its doorway
-local SILL, LINTEL = 0.35, 0.85
-local PLANK_TILT = 0.04
-local FENCE_TOP, FENCE_STEP, RAIL_HIGH, RAIL_LOW = 0.55, 0.5, 0.45, 0.2
-local LEG_INSET = 0.08
-local TRUNK, TRUNK_TOP, CANOPY = 0.05, 1.0, 1.4
-local CANOPY_RINGS = { { 0.8, 12, 1 }, { 0.55, 8, 0.6 }, { 0.3, 6, 0.45 } } -- radius, segments, opacity
-local STEPS, STAIR_INSET = 2, 0.05           -- steps per stair square: a flight of three squares has six
-local BODY_TOP, CABIN_TOP = 0.45, 0.8
-local CABIN_FROM, CABIN_TO, CABIN_SIDE = 0.3, 0.75, 0.12 -- the cabin over the body: along its length, in from its sides
+EchoPainter.LIVE = "live"
+EchoPainter.MEMORY = "memory"
 
--- Line widths in screen pixels, and opacities relative to the shape's strength.
-local OUTLINE, THIN = 2, 1
-local STRIPE, POST, BOTTOM, TOP_STRIPE, LEAF, RIB = 0.5, 0.8, 0.7, 0.45, 0.9, 0.6
+-- Outline widths in screen pixels: an outline, an edge on the floor, a crease between two faces the camera sees.
+local SILHOUETTE, BASE, CREASE = 2.0, 1.6, 1.15
+local GLOW_WIDTH, GLOW = 4, 0.08 -- the glow under near outlines: extra width, opacity
+local THIN_FACE = 0.1            -- tiles: a narrower face (a leg, a post) is only outlined
+local TOP_LIGHT, GLASS_LIGHT = 0.95, 0.32
+local MEMORY_WIDTH = 1.2
 
-local TWO_PI = 2 * math.pi
+local proj           -- the projection of the player being drawn
+local ox, oy = 0, 0  -- who looks: walls on the camera's side of them are cut low; faces turned to them are brighter
+local look = EchoPainter.LIVE
+local rows, memoryRows
+local texturesLoaded = false
 
-local proj -- the projection of the player being drawn
-local red, green, blue = 1, 1, 1
+-- Scratch screen points, reused.
+local bx, by, tx, ty = {}, {}, {}, {}
+local px, py = {}, {}
 
----@param projection table Projection for the player being drawn
-function EchoPainter.begin(projection)
-    proj = projection
+local function loadTextures()
+    texturesLoaded = true
+    local echo = Config.echo
+    rows = getTexture(echo.rowsTexture)
+    memoryRows = getTexture(echo.memoryRowsTexture)
+    if rows == nil or memoryRows == nil then
+        Log.warn("echo rows textures not found (" .. tostring(echo.rowsTexture) .. "); surfaces are outlined only")
+    end
 end
 
----@param rgb table { r, g, b }
-function EchoPainter.color(rgb)
-    red, green, blue = rgb[1], rgb[2], rgb[3]
+---@param projection table Projection for the player being drawn
+---@param x number who looks (a pulse's origin, or the player), for cut walls and lit faces
+---@param lookName string|nil EchoPainter.LIVE (default) or EchoPainter.MEMORY
+function EchoPainter.begin(projection, x, y, lookName)
+    proj, ox, oy = projection, x or 0, y or 0
+    look = lookName or EchoPainter.LIVE
+    if not texturesLoaded then
+        loadTextures()
+    end
+    LinePainter.setRows(look == EchoPainter.MEMORY and memoryRows or rows)
 end
 
 ---Pure: how strong a shape at `dist` is in a pulse of `radius`: the echo weakens with distance, to a faint trace.
@@ -57,8 +66,7 @@ function EchoPainter.strength(dist, radius)
     return math.max(0.2, math.min(1, 1.15 - dist / math.max(radius, 1)))
 end
 
----Pure: how finely a shape at `dist` is drawn in a pulse of `radius`: a wall near the player has 5 stripes, one
----half-way 3, one at the edge 1.
+---Pure: how finely a shape at `dist` is drawn in a pulse of `radius`: 5 near, 3 half-way, 1 at the edge.
 function EchoPainter.detail(dist, radius)
     local share = dist / math.max(radius, 1)
     if share <= 0.45 then
@@ -69,346 +77,276 @@ function EchoPainter.detail(dist, radius)
     return 1
 end
 
-local function pen(a, width)
-    LinePainter.style(red, green, blue, a, width)
-end
+-- The solid being drawn: its strength, its flash (the wave reaching it) and detail, and the colours it uses.
+local strength, flash, detail = 1, 0, 5
+local edgeR, edgeG, edgeB, edgeA = 1, 1, 1, 1
+local rowsR, rowsG, rowsB, rowsA = 1, 1, 1, 1
 
-local function seg(x1, y1, z1, x2, y2, z2)
-    local ax, ay = Projection.toScreen(proj, x1, y1, z1)
-    local bx, by = Projection.toScreen(proj, x2, y2, z2)
-    LinePainter.line(ax, ay, bx, by)
-end
-
--- Unit circles by segment count, computed once: circles are drawn every frame, trigonometry need not be.
-local unitCircles = {}
-
----@return table cos, table sin for i = 0..segments
-local function unitCircle(segments)
-    local circle = unitCircles[segments]
-    if circle == nil then
-        circle = { {}, {} }
-        for i = 0, segments do
-            circle[1][i], circle[2][i] = math.cos(i / segments * TWO_PI), math.sin(i / segments * TWO_PI)
-        end
-        unitCircles[segments] = circle
-    end
-    return circle[1], circle[2]
-end
-
----A circle of `segments` lines in the floor plane.
-local function circle(cx, cy, z, radius, segments)
-    local cos, sin = unitCircle(segments)
-    for i = 1, segments do
-        seg(cx + cos[i - 1] * radius, cy + sin[i - 1] * radius, z, cx + cos[i] * radius, cy + sin[i] * radius, z)
-    end
-end
-
----A vertical plane over the floor segment (ax, ay)-(bx, by) of level z, from height z0 to z1: its outline at both
----heights, a post at each end asked for, and `stripes` lines evenly between.
-local function plane(ax, ay, bx, by, z, z0, z1, a, stripes, startPost, endPost)
-    pen(a, OUTLINE)
-    seg(ax, ay, z + z0, bx, by, z + z0)
-    seg(ax, ay, z + z1, bx, by, z + z1)
-    pen(a, THIN)
-    if startPost then
-        seg(ax, ay, z + z0, ax, ay, z + z1)
-    end
-    if endPost then
-        seg(bx, by, z + z0, bx, by, z + z1)
-    end
-    if stripes > 0 then
-        pen(a * STRIPE, THIN)
-        for k = 1, stripes do
-            local h = z + z0 + (z1 - z0) * k / (stripes + 1)
-            seg(ax, ay, h, bx, by, h)
-        end
-    end
-end
-
-local WHOLE = { 0, 1 }
-
----A wall run, only its parts `parts` (t0, t1, ... along it; EchoShapes.visibleParts). Posts stand only at its real
----ends, so a wall the front is still passing grows without a post at the front, and none where the wall goes on
----beyond the run (s.openStart, s.openEnd: memory splits walls at its chunk borders).
-local function wall(s, a, detail, parts)
-    parts = parts or WHOLE
-    local top = s.cut and CUT_TOP or WALL_TOP
-    local stripes = s.cut and 0 or detail
-    local dx, dy = s.x2 - s.x1, s.y2 - s.y1
-    for i = 1, #parts - 1, 2 do
-        local t0, t1 = parts[i], parts[i + 1]
-        plane(s.x1 + dx * t0, s.y1 + dy * t0, s.x1 + dx * t1, s.y1 + dy * t1, s.z, 0, top, a, stripes,
-            t0 <= 0 and not s.openStart, t1 >= 1 and not s.openEnd)
-    end
-end
-
----A fence run: posts every FENCE_STEP and rails, only its parts `parts`.
-local function fence(s, a, detail, parts)
-    parts = parts or WHOLE
-    local dx, dy, z = s.x2 - s.x1, s.y2 - s.y1, s.z
-    local posts = math.max(1, math.floor(math.sqrt(dx * dx + dy * dy) / FENCE_STEP + 0.5))
-    for i = 1, #parts - 1, 2 do
-        local t0, t1 = parts[i], parts[i + 1]
-        local ax, ay, bx, by = s.x1 + dx * t0, s.y1 + dy * t0, s.x1 + dx * t1, s.y1 + dy * t1
-        pen(a * POST, THIN)
-        seg(ax, ay, z + RAIL_HIGH, bx, by, z + RAIL_HIGH)
-        if detail >= 3 then
-            seg(ax, ay, z + RAIL_LOW, bx, by, z + RAIL_LOW)
-        end
-        pen(a, OUTLINE)
-        for k = math.ceil(t0 * posts - 1e-6), math.floor(t1 * posts + 1e-6) do
-            local x, y = s.x1 + dx * k / posts, s.y1 + dy * k / posts
-            seg(x, y, z, x, y, z + FENCE_TOP)
-        end
-    end
-end
-
----A doorway: its posts and the wall over it, with the leaf closed across it or swung open into the square the
----doorway belongs to (south of a doorway along x, east of one along y), hinged at its first end.
-local function door(s, a, detail)
-    local x1, y1, x2, y2, z = s.x1, s.y1, s.x2, s.y2, s.z
-    local top = s.cut and CUT_TOP or DOOR_TOP
-    if not s.cut then
-        plane(x1, y1, x2, y2, z, DOOR_TOP, WALL_TOP, a, 0, true, true)
-    end
-    pen(a, OUTLINE)
-    seg(x1, y1, z, x1, y1, z + top)
-    seg(x2, y2, z, x2, y2, z + top)
-    if detail <= 0 then
-        return -- memory keeps the doorway, not the leaf
-    end
-    local ux, uy = x2 - x1, y2 - y1
-    if s.open then
-        local ex = x1 + (ux * SWING_ALONG + uy * SWING_ACROSS) * LEAF_WIDTH
-        local ey = y1 + (uy * SWING_ALONG + ux * SWING_ACROSS) * LEAF_WIDTH
-        plane(x1, y1, ex, ey, z, 0, top, a * LEAF, detail >= 3 and 2 or 0, false, true)
-    else
-        pen(a * LEAF, THIN)
-        local planks = detail >= 3 and 3 or 1
-        for k = 1, planks do
-            local t = k / (planks + 1)
-            local x, y = x1 + ux * t, y1 + uy * t
-            seg(x, y, z, x, y, z + top)
-        end
-    end
-end
-
----A window: the wall under and over it, the frame's sides and a cross; cut down, the low wall with its top dashed.
-local function window(s, a, detail)
-    local x1, y1, x2, y2, z = s.x1, s.y1, s.x2, s.y2, s.z
-    if s.cut then
-        pen(a, OUTLINE)
-        seg(x1, y1, z, x2, y2, z)
-        pen(a, THIN)
-        seg(x1, y1, z, x1, y1, z + CUT_TOP)
-        seg(x2, y2, z, x2, y2, z + CUT_TOP)
-        local ax, ay = Projection.toScreen(proj, x1, y1, z + CUT_TOP)
-        local bx, by = Projection.toScreen(proj, x2, y2, z + CUT_TOP)
-        LinePainter.dashed(ax, ay, bx, by, 4, 4)
+local function setColours(edgeColour, rowsColour)
+    if look == EchoPainter.MEMORY then
+        local c, m = Config.memory.color, Config.memory
+        edgeR, edgeG, edgeB, edgeA = c[1], c[2], c[3], m.alpha * strength
+        rowsR, rowsG, rowsB, rowsA = c[1], c[2], c[3], m.rowsAlpha * strength
         return
     end
-    plane(x1, y1, x2, y2, z, 0, SILL, a, detail >= 3 and 1 or 0, true, true)
-    plane(x1, y1, x2, y2, z, LINTEL, WALL_TOP, a, 0, true, true)
-    pen(a, THIN)
-    seg(x1, y1, z + SILL, x1, y1, z + LINTEL)
-    seg(x2, y2, z + SILL, x2, y2, z + LINTEL)
-    local mx, my, middle = (x1 + x2) / 2, (y1 + y2) / 2, z + (SILL + LINTEL) / 2
-    seg(mx, my, z + SILL, mx, my, z + LINTEL)
-    seg(x1, y1, middle, x2, y2, middle)
+    edgeR, edgeG, edgeB = edgeColour[1], edgeColour[2], edgeColour[3]
+    edgeA = math.min(1, strength * (1 + 0.6 * flash))
+    rowsR, rowsG, rowsB = rowsColour[1], rowsColour[2], rowsColour[3]
+    rowsA = math.min(1, strength * (1 + flash))
 end
 
----A barricade: its planks across the doorway or window it covers, each nailed a little askew (3 when the count is
----unknown).
-local function barricade(s, a, detail)
-    local x1, y1, x2, y2, z = s.x1, s.y1, s.x2, s.y2, s.z
-    local planks = (s.planks ~= nil and s.planks > 0) and s.planks or 3
-    local top = s.cut and CUT_TOP or DOOR_TOP
-    pen(a, OUTLINE)
-    for k = 1, planks do
-        local h = z + top * (k - 0.5) / planks
-        local tilt = (k % 2 == 0 and 1 or -1) * PLANK_TILT
-        seg(x1, y1, h - tilt, x2, y2, h + tilt)
+local function line(x1, y1, x2, y2, kind)
+    if look == EchoPainter.MEMORY then
+        LinePainter.style(edgeR, edgeG, edgeB, edgeA, MEMORY_WIDTH)
+        LinePainter.line(x1, y1, x2, y2)
+        return
+    end
+    local width = kind == SILHOUETTE and SILHOUETTE or (kind == BASE and BASE or CREASE)
+    if kind ~= CREASE and detail >= 3 then
+        local glow = Config.echo.glowColor
+        LinePainter.style(glow[1], glow[2], glow[3], edgeA * GLOW, width + GLOW_WIDTH)
+        LinePainter.line(x1, y1, x2, y2)
+    end
+    LinePainter.style(edgeR, edgeG, edgeB, edgeA, width)
+    LinePainter.line(x1, y1, x2, y2)
+end
+
+local function black()
+    LinePainter.style(0, 0, 0, 1)
+end
+
+local function rowsStyle(light)
+    LinePainter.style(rowsR, rowsG, rowsB, math.min(1, rowsA * light))
+end
+
+---How much sound a face sends back to the player: more when it faces them.
+local function faceLight(p, i)
+    local dx, dy = ox - p.cx, oy - p.cy
+    local length = math.sqrt(dx * dx + dy * dy)
+    local facing = length > 0 and (p.nx[i] * dx + p.ny[i] * dy) / length or 0
+    return 0.42 + 0.38 * (0.5 + 0.5 * facing)
+end
+
+local function project(x, y, z)
+    return Projection.toScreen(proj, x, y, z)
+end
+
+-- Prisms -----------------------------------------------------------------------------------------------------------
+
+local function decals(p)
+    local list = p.decals
+    for k = 1, #list do
+        local d = list[k]
+        if detail >= d[11] and (d[7] == nil or d[7] + d[8] > 1e-6) then
+            local x1, y1 = project(d[1], d[2], d[3])
+            local x2, y2 = project(d[4], d[5], d[6])
+            LinePainter.style(0, 0, 0, 1, d[9] + 3)
+            LinePainter.line(x1, y1, x2, y2)
+            LinePainter.style(edgeR, edgeG, edgeB, math.min(1, edgeA * d[10] * 1.3), d[9])
+            LinePainter.line(x1, y1, x2, y2)
+        end
     end
 end
 
----A seat's or couch's back, on the side away from where it faces (a chair facing south has its back to the north).
-local function back(s, x0, y0, x1, y1, seat, top, a)
-    local ax, ay, bx, by
-    if s.facing == "S" then
-        ax, ay, bx, by = x0, y0, x1, y0
-    elseif s.facing == "N" then
-        ax, ay, bx, by = x0, y1, x1, y1
-    elseif s.facing == "E" then
-        ax, ay, bx, by = x0, y0, x0, y1
-    elseif s.facing == "W" then
-        ax, ay, bx, by = x1, y0, x1, y1
-    else
-        return -- which way it faces is unknown: no back rather than a wrong one
-    end
-    pen(a, THIN)
-    seg(ax, ay, seat, ax, ay, top)
-    seg(bx, by, seat, bx, by, top)
-    seg(ax, ay, top, bx, by, top)
-end
-
----Furniture and other blocking objects: an outlined volume shaped by its kind (EchoShapes.boxShape).
-local function box(s, a, detail)
-    local shape = EchoShapes.boxShape(s.category)
-    local inset = shape.inset or 0.1
-    local x0, y0, x1, y1 = s.x + inset, s.y + inset, s.x + 1 - inset, s.y + 1 - inset
-    local z = s.z
-    local h = z + shape.height
-    pen(a, OUTLINE)
-    seg(x0, y0, h, x1, y0, h)
-    seg(x1, y0, h, x1, y1, h)
-    seg(x1, y1, h, x0, y1, h)
-    seg(x0, y1, h, x0, y0, h)
-    pen(a * POST, THIN)
-    if shape.legs then
-        local l = LEG_INSET
-        seg(x0 + l, y0 + l, z, x0 + l, y0 + l, h)
-        seg(x1 - l, y0 + l, z, x1 - l, y0 + l, h)
-        seg(x1 - l, y1 - l, z, x1 - l, y1 - l, h)
-        seg(x0 + l, y1 - l, z, x0 + l, y1 - l, h)
-    else
-        seg(x0, y0, z, x0, y0, h)
-        seg(x1, y0, z, x1, y0, h)
-        seg(x1, y1, z, x1, y1, h)
-        seg(x0, y1, z, x0, y1, h)
-        pen(a * BOTTOM, THIN)
-        seg(x0, y0, z, x1, y0, z)
-        seg(x1, y0, z, x1, y1, z)
-        seg(x1, y1, z, x0, y1, z)
-        seg(x0, y1, z, x0, y0, z)
-    end
-    if shape.back then
-        back(s, x0, y0, x1, y1, h, z + shape.back, a)
-    end
+local function burners(p)
     if detail < 3 then
         return
     end
-    if shape.topStripes then
-        pen(a * TOP_STRIPE, THIN)
-        for k = 1, shape.topStripes do
-            local y = y0 + (y1 - y0) * k / (shape.topStripes + 1)
-            seg(x0, y, h, x1, y, h)
-        end
-    end
-    if shape.shelves then
-        pen(a * RIB, THIN)
-        for k = 1, shape.shelves do
-            local shelf = z + shape.height * k / (shape.shelves + 1)
-            seg(x0, y1, shelf, x1, y1, shelf) -- on the two sides the camera sees
-            seg(x1, y0, shelf, x1, y1, shelf)
-        end
-    end
-end
-
----A tree: two trunk lines side by side on screen ((x + d, y - d) moves only sideways in the isometric view) under
----rings of canopy; the inner rings only as near as the detail allows.
-local function tree(s, a, detail)
-    local cx, cy, z = s.x + 0.5, s.y + 0.5, s.z
-    pen(a, OUTLINE)
-    seg(cx - TRUNK, cy + TRUNK, z, cx - TRUNK, cy + TRUNK, z + TRUNK_TOP)
-    seg(cx + TRUNK, cy - TRUNK, z, cx + TRUNK, cy - TRUNK, z + TRUNK_TOP)
-    local rings = detail >= 5 and 3 or (detail >= 3 and 2 or 1)
-    for i = 1, rings do
-        local ring = CANOPY_RINGS[i]
-        pen(a * ring[3], THIN)
-        circle(cx, cy, z + CANOPY, ring[1], ring[2])
-    end
-end
-
----Stairs: this square's steps, rising up the flight (towards north or west) by its piece (0 bottom .. 2 top). Each
----step is its front edge, a riser at both sides and its tread along the sides.
-local function stairs(s, a, detail)
-    local west = s.stairs == "west"
-    local piece = s.piece or 0
-    local rise = 1 / (3 * STEPS)
-    for k = 0, STEPS - 1 do
-        local u0, u1 = k / STEPS, (k + 1) / STEPS -- along the climb, from this square's lower side
-        local h = s.z + (piece * STEPS + k + 1) * rise
-        local ax, ay, bx, by, cx, cy, dx, dy
-        if west then
-            ax, ay, bx, by = s.x + 1 - u0, s.y + STAIR_INSET, s.x + 1 - u0, s.y + 1 - STAIR_INSET
-            cx, cy, dx, dy = s.x + 1 - u1, s.y + STAIR_INSET, s.x + 1 - u1, s.y + 1 - STAIR_INSET
-        else
-            ax, ay, bx, by = s.x + STAIR_INSET, s.y + 1 - u0, s.x + 1 - STAIR_INSET, s.y + 1 - u0
-            cx, cy, dx, dy = s.x + STAIR_INSET, s.y + 1 - u1, s.x + 1 - STAIR_INSET, s.y + 1 - u1
-        end
-        pen(a, OUTLINE)
-        seg(ax, ay, h, bx, by, h)
-        pen(a * POST, THIN)
-        seg(ax, ay, h - rise, ax, ay, h)
-        seg(bx, by, h - rise, bx, by, h)
-        pen(a * RIB, THIN)
-        seg(ax, ay, h, cx, cy, h)
-        if detail >= 3 then
-            seg(bx, by, h, dx, dy, h)
+    LinePainter.style(edgeR, edgeG, edgeB, edgeA * 0.7, 1)
+    for k = 1, #p.burners do
+        local b = p.burners[k]
+        local lastX, lastY
+        for i = 0, 14 do
+            local t = i / 14 * 2 * math.pi
+            local sx, sy = project(b[1] + math.cos(t) * b[4], b[2] + math.sin(t) * b[4], b[3])
+            if lastX ~= nil then
+                LinePainter.line(lastX, lastY, sx, sy)
+            end
+            lastX, lastY = sx, sy
         end
     end
 end
 
-local function lerp(p, q, t)
-    return p + (q - p) * t
+---A vehicle's wheels on the long sides the camera sees, at p.wheels along them: dark discs with rows and a rim.
+local WHEEL_SIDES = { 2, 4 } -- a footprint's long sides (corners 2-3 and 4-1)
+
+local function wheels(p)
+    for s = 1, 2 do
+        local side = WHEEL_SIDES[s]
+        if p.seen[side] then
+            local j = side % 4 + 1
+            local ax, ay, cx2, cy2 = p.xs[side], p.ys[side], p.xs[j], p.ys[j]
+            local ux, uy = cx2 - ax, cy2 - ay
+            local length = math.sqrt(ux * ux + uy * uy)
+            ux, uy = ux / length, uy / length
+            for w = 1, #p.wheels do
+                local t = p.wheels[w]
+                local wx, wy = ax + (cx2 - ax) * t + p.nx[side] * 0.01, ay + (cy2 - ay) * t + p.ny[side] * 0.01
+                local r, z = 0.3, p.z0 + 0.02
+                local sx, sy = 0, 0
+                for k = 1, 12 do
+                    local th = (k - 1) / 12 * 2 * math.pi
+                    px[k], py[k] = project(wx + ux * math.cos(th) * r, wy + uy * math.cos(th) * r,
+                        z + math.sin(th) * r / 2.68)
+                    sx, sy = sx + px[k], sy + py[k]
+                end
+                if look == EchoPainter.LIVE and LinePainter.quadsEnabled() then
+                    black()
+                    LinePainter.fillConvex(px, py, 12)
+                    rowsStyle(0.55)
+                    LinePainter.rowsConvex(px, py, 12)
+                end
+                for k = 1, 12 do
+                    local m = k % 12 + 1
+                    line(px[k], py[k], px[m], py[m], CREASE)
+                end
+            end
+        end
+    end
 end
 
----A point on a vehicle's footprint: t along its length (0 at corners 1-2, 1 at corners 4-3), u across (0 at the
----side of corners 1 and 4, 1 at the other).
-local function footprintPoint(c, t, u)
-    return lerp(lerp(c[1][1], c[2][1], u), lerp(c[4][1], c[3][1], u), t),
-        lerp(lerp(c[1][2], c[2][2], u), lerp(c[4][2], c[3][2], u), t)
+local function prism(p)
+    local z1, cut = p.z1, false
+    if p.cutV ~= nil and EchoShapes.facesCamera(p.cutV, p.cutLine, ox, oy) then
+        if p.cutTop == nil then
+            return -- gone on the camera's side: the wall over a doorway, a window's upper part
+        end
+        cut = true
+        z1 = math.min(z1, p.z0 + p.cutTop)
+    end
+    local n, xs, ys = p.n, p.xs, p.ys
+    local topX, topY = p.tx or xs, p.ty or ys
+    for i = 1, n do
+        bx[i], by[i] = project(xs[i], ys[i], p.z0)
+        tx[i], ty[i] = project(topX[i], topY[i], z1)
+    end
+    local seen, skipFace, skipV = p.seen, p.skipFace, p.skipV
+    local memory = look == EchoPainter.MEMORY
+    if LinePainter.quadsEnabled() then
+        for i = 1, n do
+            if seen[i] and not (skipFace and skipFace[i]) then
+                local j = i % n + 1
+                local dx, dy = xs[j] - xs[i], ys[j] - ys[i]
+                if dx * dx + dy * dy >= THIN_FACE * THIN_FACE then
+                    black()
+                    LinePainter.fill(bx[i], by[i], bx[j], by[j], tx[j], ty[j], tx[i], ty[i])
+                    rowsStyle(p.glass and GLASS_LIGHT or faceLight(p, i))
+                    LinePainter.rows(bx[i], by[i], bx[j], by[j], tx[j], ty[j], tx[i], ty[i])
+                end
+            end
+        end
+        if not p.thinTop then
+            black()
+            LinePainter.fillConvex(tx, ty, n)
+            rowsStyle(TOP_LIGHT)
+            LinePainter.rowsConvex(tx, ty, n)
+        end
+    end
+    if not memory and not cut then
+        if p.decals ~= nil then
+            decals(p)
+        end
+        if p.burners ~= nil then
+            burners(p)
+        end
+        if p.glass and detail >= 3 then
+            LinePainter.style(edgeR, edgeG, edgeB, edgeA * 0.45, 1)
+            for i = 1, n do
+                if seen[i] then -- a glint across each pane the camera sees
+                    local j = i % n + 1
+                    local ux, uy, vx, vy = bx[j] - bx[i], by[j] - by[i], tx[i] - bx[i], ty[i] - by[i]
+                    LinePainter.line(bx[i] + ux * 0.15 + vx * 0.2, by[i] + uy * 0.15 + vy * 0.2,
+                        bx[i] + ux * 0.35 + vx * 0.85, by[i] + uy * 0.35 + vy * 0.85)
+                end
+            end
+        end
+    end
+    if p.wheels then
+        wheels(p)
+    end
+    local floor = p.z0 - math.floor(p.z0 + 1e-6) < 0.01
+    for i = 1, n do
+        local j = i % n + 1
+        if not (skipFace and skipFace[i]) then
+            if cut and p.dashWhenCut and seen[i] and not memory then
+                LinePainter.style(edgeR, edgeG, edgeB, edgeA, 1.4)
+                LinePainter.dashed(tx[i], ty[i], tx[j], ty[j], 5, 4) -- a window cut low: its sill's top dashed
+            else
+                line(tx[i], ty[i], tx[j], ty[j], seen[i] and CREASE or SILHOUETTE)
+            end
+            if floor and seen[i] then
+                line(bx[i], by[i], bx[j], by[j], BASE)
+            end
+        end
+        local prev = (i - 2) % n + 1
+        if (seen[i] or seen[prev]) and not (skipV and skipV[i]) then
+            line(bx[i], by[i], tx[i], ty[i], (seen[i] and seen[prev]) and CREASE or SILHOUETTE)
+        end
+    end
 end
 
----A vehicle as a wireframe: its footprint raised into a body, with a smaller cabin on top.
-local function vehicle(s, a, detail)
-    local c, z = s.corners, s.z
-    local top = z + BODY_TOP
-    pen(a, OUTLINE)
-    for i = 1, 4 do
-        local p, q = c[i], c[i % 4 + 1]
-        seg(p[1], p[2], top, q[1], q[2], top)
+-- Window panes, crowns -----------------------------------------------------------------------------------------------
+
+local function glass(g)
+    if EchoShapes.facesCamera(g.cutV, g.cutLine, ox, oy) then
+        return -- a window cut low has no pane
     end
-    pen(a * POST, THIN)
-    for i = 1, 4 do
-        seg(c[i][1], c[i][2], z, c[i][1], c[i][2], top)
+    local x1, y1 = project(g.ax, g.ay, g.z0)
+    local x2, y2 = project(g.bx, g.by, g.z0)
+    local x3, y3 = project(g.bx, g.by, g.z1)
+    local x4, y4 = project(g.ax, g.ay, g.z1)
+    local mx, my, mz = (g.ax + g.bx) / 2, (g.ay + g.by) / 2, (g.z0 + g.z1) / 2
+    if look == EchoPainter.LIVE and LinePainter.quadsEnabled() then
+        black()
+        LinePainter.fill(x1, y1, x2, y2, x3, y3, x4, y4)
+        rowsStyle(GLASS_LIGHT)
+        LinePainter.rows(x1, y1, x2, y2, x3, y3, x4, y4)
     end
-    pen(a * BOTTOM, THIN)
-    for i = 1, 4 do
-        local p, q = c[i], c[i % 4 + 1]
-        seg(p[1], p[2], z, q[1], q[2], z)
+    line(x1, y1, x2, y2, CREASE)
+    line(x2, y2, x3, y3, CREASE)
+    line(x3, y3, x4, y4, CREASE)
+    line(x4, y4, x1, y1, CREASE)
+    local cx1, cy1 = project(mx, my, g.z0)
+    local cx2, cy2 = project(mx, my, g.z1)
+    line(cx1, cy1, cx2, cy2, CREASE)
+    local hx1, hy1 = project(g.ax, g.ay, mz)
+    local hx2, hy2 = project(g.bx, g.by, mz)
+    line(hx1, hy1, hx2, hy2, CREASE)
+    if look == EchoPainter.LIVE and detail >= 3 then
+        local ax1, ay1 = project(g.ax + (g.bx - g.ax) * 0.12, g.ay + (g.by - g.ay) * 0.12, mz + 0.04)
+        local ax2, ay2 = project(g.ax + (g.bx - g.ax) * 0.36, g.ay + (g.by - g.ay) * 0.36, g.z1 - 0.04)
+        LinePainter.style(edgeR, edgeG, edgeB, edgeA * 0.4, 1)
+        LinePainter.line(ax1, ay1, ax2, ay2)
     end
-    local roof = z + CABIN_TOP
-    local ax, ay = footprintPoint(c, CABIN_FROM, CABIN_SIDE)
-    local bx, by = footprintPoint(c, CABIN_FROM, 1 - CABIN_SIDE)
-    local cx, cy = footprintPoint(c, CABIN_TO, 1 - CABIN_SIDE)
-    local dx, dy = footprintPoint(c, CABIN_TO, CABIN_SIDE)
-    pen(a, OUTLINE)
-    seg(ax, ay, roof, bx, by, roof)
-    seg(bx, by, roof, cx, cy, roof)
-    seg(cx, cy, roof, dx, dy, roof)
-    seg(dx, dy, roof, ax, ay, roof)
-    pen(a * POST, THIN)
-    seg(ax, ay, top, ax, ay, roof)
-    seg(bx, by, top, bx, by, roof)
-    seg(cx, cy, top, cx, cy, roof)
-    seg(dx, dy, top, dx, dy, roof)
-    if detail >= 3 then
-        pen(a * STRIPE, THIN)
-        local middle = z + BODY_TOP / 2
-        seg(c[1][1], c[1][2], middle, c[4][1], c[4][2], middle)
-        seg(c[2][1], c[2][2], middle, c[3][1], c[3][2], middle)
+end
+
+local CROWN_POINTS = 24
+
+local function crown(c)
+    local cx, cy = project(c.x, c.y, c.z)
+    local level = Projection.levelHeight(proj)
+    local rx, ry = 0.48 * level * c.r, 0.365 * level * c.r
+    for i = 1, CROWN_POINTS do
+        local t = (i - 1) / CROWN_POINTS * 2 * math.pi
+        local w = 1 + 0.1 * math.sin(5 * t + c.seed) + 0.06 * math.sin(9 * t + c.seed * 1.7)
+        px[i], py[i] = cx + math.cos(t) * rx * w, cy + math.sin(t) * ry * w
+    end
+    if LinePainter.quadsEnabled() then
+        black()
+        LinePainter.fillFan(cx, cy, px, py, CROWN_POINTS)
+        rowsStyle(0.7)
+        LinePainter.rowsFan(cx, cy, px, py, CROWN_POINTS)
+    end
+    for i = 1, CROWN_POINTS do
+        local j = i % CROWN_POINTS + 1
+        line(px[i], py[i], px[j], py[j], SILHOUETTE)
     end
 end
 
 -- Characters -------------------------------------------------------------------------------------------------------
--- Drawn upright on screen from their feet, in levels: u forward (the way they face on screen), v up. Humans are
--- about 0.78 levels tall.
+-- Drawn upright on screen from their feet, in levels: u forward (the way they face on screen), v up. Humans are about
+-- 0.72 levels tall.
 
-local HEAD_RADIUS = 0.075
-local RIBS = { { 0.2, 0.07 }, { 0.36, 0.065 }, { 0.52, 0.055 } } -- down the spine (share of it), half-width
-
----A skeleton for one pose: head { u, v, radius }, neck { u, v }, hip { u, v }, limbs as polylines { u1, v1, ... }.
 local function skeleton(head, neck, hip, limbs)
     return { head = head, neck = neck, hip = hip, limbs = limbs }
 end
@@ -441,130 +379,285 @@ local ZOMBIE_POSES = {
     [EchoShapes.SIT] = SITTING,
 }
 
--- The figure being drawn: its feet on screen, pixels per level, and +1 facing right on screen or -1 left.
-local footX, footY, unit, facing = 0, 0, 1, 1
+-- An animal on four legs, in shares of its height: body, legs, neck, tail (u1, v1, u2, v2, width), head.
+local ANIMAL_PARTS = {
+    { -0.5, 0.58, 0.38, 0.6, 0.32 },
+    { 0.3, 0.45, 0.33, 0, 0.07 }, { 0.2, 0.45, 0.18, 0, 0.07 }, { -0.38, 0.45, -0.41, 0, 0.07 },
+    { -0.3, 0.45, -0.28, 0, 0.07 },
+    { 0.38, 0.65, 0.58, 0.88, 0.12 }, { -0.55, 0.68, -0.68, 0.5, 0.04 },
+}
+local ANIMAL_HEAD = { 0.66, 0.95, 0.1 }
 
-local function limb(u1, v1, u2, v2)
-    LinePainter.line(footX + u1 * unit * facing, footY - v1 * unit, footX + u2 * unit * facing, footY - v2 * unit)
+-- The figure being drawn, as screen-space parts: segments (x1, y1, x2, y2, width), a torso quad, a head polygon.
+local segX1, segY1, segX2, segY2, segW = {}, {}, {}, {}, {}
+local segments = 0
+local torso = {}
+local headX, headY, headR = 0, 0, 0
+local hasTorso = false
+
+local function addSegment(x1, y1, x2, y2, width)
+    segments = segments + 1
+    segX1[segments], segY1[segments], segX2[segments], segY2[segments], segW[segments] = x1, y1, x2, y2, width
 end
 
-local function polyline(points)
-    for i = 1, #points - 3, 2 do
-        limb(points[i], points[i + 1], points[i + 2], points[i + 3])
-    end
-end
-
-local function head(u, v, radius, segments)
-    local cx, cy, r = footX + u * unit * facing, footY - v * unit, radius * unit
-    local cos, sin = unitCircle(segments)
-    for i = 1, segments do
-        LinePainter.line(cx + cos[i - 1] * r, cy + sin[i - 1] * r * 1.08, cx + cos[i] * r, cy + sin[i] * r * 1.08)
-    end
-end
-
----A person or zombie: head, spine, shoulders and pelvis across the spine, limbs, and ribs striped across it.
-local function humanoid(pose, a, detail)
-    local nu, nv, hu, hv = pose.neck[1], pose.neck[2], pose.hip[1], pose.hip[2]
-    local su, sv = hu - nu, hv - nv
-    local length = math.sqrt(su * su + sv * sv)
-    su, sv = su / length, sv / length -- down the spine
-    local pu, pv = -sv, su            -- across it
-    pen(a, OUTLINE)
-    limb(nu, nv, hu, hv)
-    pen(a, THIN)
-    head(pose.head[1], pose.head[2], pose.head[3] or HEAD_RADIUS, detail >= 3 and 10 or 6)
-    local cu, cv = nu + su * 0.04, nv + sv * 0.04
-    limb(cu - pu * 0.095, cv - pv * 0.095, cu + pu * 0.095, cv + pv * 0.095)
-    limb(hu - pu * 0.065, hv - pv * 0.065, hu + pu * 0.065, hv + pv * 0.065)
-    for i = 1, #pose.limbs do
-        polyline(pose.limbs[i])
-    end
-    if detail >= 3 then
-        pen(a * RIB, THIN)
-        for i = 1, #RIBS do
-            local t, w = RIBS[i][1] * length, RIBS[i][2]
-            local ru, rv = nu + su * t, nv + sv * t
-            limb(ru - pu * w, rv - pv * w, ru + pu * w, rv + pv * w)
-        end
-    end
-end
-
----An animal on four legs, `height` levels tall at the head: back, belly, legs, neck, head, tail, ribs across.
-local function quadruped(height, a, detail)
-    local H = height
-    pen(a, OUTLINE)
-    limb(-0.55 * H, 0.72 * H, 0.42 * H, 0.75 * H)
-    pen(a, THIN)
-    limb(-0.48 * H, 0.42 * H, 0.36 * H, 0.42 * H)
-    limb(-0.55 * H, 0.72 * H, -0.48 * H, 0.42 * H)
-    limb(0.42 * H, 0.75 * H, 0.36 * H, 0.42 * H)
-    limb(0.3 * H, 0.42 * H, 0.33 * H, 0)
-    limb(0.22 * H, 0.42 * H, 0.2 * H, 0)
-    limb(-0.4 * H, 0.42 * H, -0.43 * H, 0)
-    limb(-0.32 * H, 0.42 * H, -0.3 * H, 0)
-    limb(0.42 * H, 0.75 * H, 0.58 * H, 0.93 * H)
-    head(0.66 * H, 0.95 * H, 0.1 * H, 6)
-    limb(-0.55 * H, 0.72 * H, -0.68 * H, 0.5 * H)
-    if detail >= 3 then
-        pen(a * RIB, THIN)
-        for k = -1, 1 do
-            limb(k * 0.18 * H, 0.45 * H, k * 0.18 * H, 0.71 * H)
-        end
-    end
-end
-
----A character's silhouette standing at (x, y, z), which may differ from where the shape was seen (a figure that
----follows its living character: sandbox FreezeMovingEntities off).
-function EchoPainter.figureAt(s, a, detail, x, y, z)
-    footX, footY = Projection.toScreen(proj, x, y, z)
-    unit = Projection.levelHeight(proj)
-    -- The facing's sideways share on screen: +x runs right and down, +y left and down.
+local function buildParts(s, x, y, z)
+    local footX, footY = project(x, y, z)
+    local level = Projection.levelHeight(proj)
     local side = (s.fx or 0) * proj.ax + (s.fy or 0) * proj.bx
-    facing = side < 0 and -1 or 1
+    local facing = side < 0 and -1 or 1
+    segments, hasTorso = 0, false
     if s.character == EchoShapes.ANIMAL then
-        quadruped(s.height or EchoShapes.animalHeight(nil), a, detail)
+        local h = (s.height or EchoShapes.animalHeight(nil)) * level
+        for i = 1, #ANIMAL_PARTS do
+            local a = ANIMAL_PARTS[i]
+            addSegment(footX + a[1] * h * facing, footY - a[2] * h, footX + a[3] * h * facing, footY - a[4] * h, a[5] * h)
+        end
+        headX, headY, headR = footX + ANIMAL_HEAD[1] * h * facing, footY - ANIMAL_HEAD[2] * h, ANIMAL_HEAD[3] * h
         return
     end
+    local unit = level * 0.93
     local poses = s.character == EchoShapes.ZOMBIE and ZOMBIE_POSES or PERSON_POSES
-    humanoid(poses[s.pose] or poses[EchoShapes.STAND], a, detail)
-end
-
-local function figure(s, a, detail)
-    EchoPainter.figureAt(s, a, detail, s.x, s.y, s.z)
-end
-
-local PAINTERS = {
-    [EchoShapes.WALL] = wall,
-    [EchoShapes.FENCE] = fence,
-    [EchoShapes.DOOR] = door,
-    [EchoShapes.WINDOW] = window,
-    [EchoShapes.BARRICADE] = barricade,
-    [EchoShapes.BOX] = box,
-    [EchoShapes.TREE] = tree,
-    [EchoShapes.STAIRS] = stairs,
-    [EchoShapes.VEHICLE] = vehicle,
-    [EchoShapes.FIGURE] = figure,
-}
-
----Draws one shape from EchoShapes.build.
----@param a number strength 0..1
----@param detail integer EchoPainter.detail, or 0 for memory's plain outline
----@param parts table|nil for walls and fences: the parts to draw (EchoShapes.visibleParts); nil draws all of it
-function EchoPainter.draw(s, a, detail, parts)
-    local painter = PAINTERS[s.kind]
-    if painter ~= nil then
-        painter(s, a, detail, parts)
+    local pose = poses[s.pose] or poses[EchoShapes.STAND]
+    local du = unit * facing
+    local nx, ny = footX + pose.neck[1] * du, footY - pose.neck[2] * unit
+    local hx, hy = footX + pose.hip[1] * du, footY - pose.hip[2] * unit
+    local sx, sy = hx - nx, hy - ny
+    local length = math.sqrt(sx * sx + sy * sy)
+    if length > 0 then
+        sx, sy = sx / length, sy / length
+    end
+    local qx, qy = -sy, sx
+    local shoulder, hips = 0.062 * unit, 0.048 * unit
+    torso[1], torso[2] = nx + qx * shoulder, ny + qy * shoulder
+    torso[3], torso[4] = nx - qx * shoulder, ny - qy * shoulder
+    torso[5], torso[6] = hx - qx * hips, hy - qy * hips
+    torso[7], torso[8] = hx + qx * hips, hy + qy * hips
+    hasTorso = true
+    headX, headY = footX + pose.head[1] * du, footY - pose.head[2] * unit
+    headR = (pose.head[3] or 0.072) * unit
+    addSegment(headX, headY, nx, ny, 0.04 * unit)
+    for i = 1, #pose.limbs do
+        local limb = pose.limbs[i]
+        local width = (i <= 2 and 0.042 or 0.052) * unit
+        for k = 1, #limb - 3, 2 do
+            addSegment(footX + limb[k] * du, footY - limb[k + 1] * unit, footX + limb[k + 2] * du,
+                footY - limb[k + 3] * unit, width)
+        end
     end
 end
 
-local RING_SEGMENTS = 72
+---One segment of a body as a quad `grow` pixels wider than itself, longer by half its width at each end, so
+---joints close up.
+local function segmentQuad(i, grow)
+    local x1, y1, x2, y2 = segX1[i], segY1[i], segX2[i], segY2[i]
+    local dx, dy = x2 - x1, y2 - y1
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length == 0 then
+        dx, dy, length = 0, 1, 1
+    end
+    dx, dy = dx / length, dy / length
+    local half = segW[i] / 2 + grow
+    local ex, ey = dx * half, dy * half
+    local wx, wy = -dy * half, dx * half
+    px[1], py[1] = x1 - ex + wx, y1 - ey + wy
+    px[2], py[2] = x2 + ex + wx, y2 + ey + wy
+    px[3], py[3] = x2 + ex - wx, y2 + ey - wy
+    px[4], py[4] = x1 - ex - wx, y1 - ey - wy
+end
 
----The pulse front: a dashed circle in the floor plane of level z around (cx, cy).
-function EchoPainter.front(cx, cy, z, radius, a)
-    local cos, sin = unitCircle(RING_SEGMENTS)
-    pen(a, THIN)
-    for i = 0, RING_SEGMENTS - 1, 2 do
-        seg(cx + cos[i] * radius, cy + sin[i] * radius, z, cx + cos[i + 1] * radius, cy + sin[i + 1] * radius, z)
+local function headPolygon(grow)
+    local r = headR + grow
+    for k = 1, 8 do
+        local t = (k - 1) / 8 * 2 * math.pi
+        px[k], py[k] = headX + math.cos(t) * r, headY + math.sin(t) * r * 1.08
+    end
+end
+
+local function torsoPolygon(grow)
+    local cx, cy = (torso[1] + torso[3] + torso[5] + torso[7]) / 4, (torso[2] + torso[4] + torso[6] + torso[8]) / 4
+    for k = 1, 4 do
+        local x, y = torso[2 * k - 1], torso[2 * k]
+        local dx, dy = x - cx, y - cy
+        local length = math.sqrt(dx * dx + dy * dy)
+        if length > 0 then
+            x, y = x + dx / length * grow, y + dy / length * grow
+        end
+        px[k], py[k] = x, y
+    end
+end
+
+---Every part filled (fill = true) or carrying rows, `grow` pixels wider than itself.
+local function body(rowsToo, grow)
+    for i = 1, segments do
+        segmentQuad(i, grow)
+        if rowsToo then LinePainter.rowsConvex(px, py, 4) else LinePainter.fillConvex(px, py, 4) end
+    end
+    if hasTorso then
+        torsoPolygon(grow)
+        if rowsToo then LinePainter.rowsConvex(px, py, 4) else LinePainter.fillConvex(px, py, 4) end
+    end
+    headPolygon(grow)
+    if rowsToo then LinePainter.rowsConvex(px, py, 8) else LinePainter.fillConvex(px, py, 8) end
+end
+
+---The outline of the whole body when quads cannot be drawn: each part's outline.
+local function outlineBody()
+    for i = 1, segments do
+        segmentQuad(i, 0)
+        for k = 1, 4 do
+            local m = k % 4 + 1
+            LinePainter.line(px[k], py[k], px[m], py[m])
+        end
+    end
+    headPolygon(0)
+    for k = 1, 8 do
+        local m = k % 8 + 1
+        LinePainter.line(px[k], py[k], px[m], py[m])
+    end
+end
+
+local function figure(s, x, y, z)
+    buildParts(s, x, y, z)
+    local zombie = s.character == EchoShapes.ZOMBIE
+    local echo = Config.echo
+    setColours(zombie and echo.zombieEdgeColor or echo.edgeColor, zombie and echo.zombieRowsColor or echo.rowsColor)
+    if not LinePainter.quadsEnabled() then
+        LinePainter.style(edgeR, edgeG, edgeB, edgeA, 1)
+        outlineBody()
+        return
+    end
+    if detail >= 3 then
+        local glow = zombie and echo.zombieGlowColor or echo.glowColor
+        LinePainter.style(glow[1], glow[2], glow[3], edgeA * 0.06)
+        body(false, 6)
+    end
+    -- The rim: every part a little wider in the outline colour, opaque (premultiplied), so overlaps leave no seams;
+    -- then every part at its own size in black; then rows across it.
+    LinePainter.style(edgeR * edgeA, edgeG * edgeA, edgeB * edgeA, 1)
+    body(false, 2)
+    black()
+    body(false, 0)
+    LinePainter.style(rowsR, rowsG, rowsB, math.min(1, rowsA))
+    body(true, 0)
+end
+
+-- Public -----------------------------------------------------------------------------------------------------------
+
+---Draws one solid (EchoSolids).
+---@param a number strength 0..1: a pulse's distance and fade, memory's familiarity, a sound's fade
+---@param f number|nil flash: how freshly the wave reached it (0 none, 1 just now)
+---@param d integer|nil detail (EchoPainter.detail); memory ignores it
+function EchoPainter.solid(s, a, f, d)
+    strength, flash, detail = a, f or 0, d or 5
+    local kind = s.kind
+    if kind == EchoSolids.FIGURE then
+        local shape = s.shape
+        figure(shape, shape.x, shape.y, shape.z)
+        return
+    end
+    local echo = Config.echo
+    setColours(echo.edgeColor, echo.rowsColor)
+    if kind == EchoSolids.PRISM then
+        prism(s)
+    elseif kind == EchoSolids.GLASS then
+        glass(s)
+    elseif kind == EchoSolids.CROWN then
+        crown(s)
+    end
+end
+
+---A character's silhouette standing at (x, y, z), which may differ from where it was seen (a figure that follows its
+---living character: sandbox FreezeMovingEntities off).
+function EchoPainter.figureAt(shape, a, f, d, x, y, z)
+    strength, flash, detail = a, f or 0, d or 5
+    figure(shape, x, y, z)
+end
+
+-- Room for text above a head ------------------------------------------------------------------------------------
+-- The game draws halo notes and speech before OnPreUIDraw; while a player's text shows, fills and rows leave room for
+-- it above their head. getHaloTimerCount (the halo note's clock, 0 when none shows) and isSpeaking have no vanilla
+-- Lua caller ([bytecode] IsoGameCharacter): if they fail, text may be covered, nothing else breaks.
+local TEXT_WIDTH, TEXT_HEIGHT = 520, 170 -- screen pixels: text does not zoom
+local textBroken = false
+local textPlayer
+
+local function textShows()
+    return textPlayer:getHaloTimerCount() > 0 or textPlayer:isSpeaking()
+end
+
+---Call after LinePainter.begin: keeps fills and rows out of the place above the player's head while text shows there.
+function EchoPainter.leaveRoomForText(player, projection)
+    if textBroken or player == nil then
+        return
+    end
+    textPlayer = player
+    local ok, shows = pcall(textShows)
+    textPlayer = nil
+    if not ok then
+        textBroken = true
+        Log.warn("reading a player's halo text failed (" .. tostring(shows) .. "); the echo may cover it")
+        return
+    end
+    if shows then
+        local x, y = Projection.toScreen(projection, player:getX(), player:getY(), player:getZ())
+        local head = y - 0.72 * Projection.levelHeight(projection)
+        LinePainter.hole(x - TEXT_WIDTH / 2, head - TEXT_HEIGHT, TEXT_WIDTH, TEXT_HEIGHT + 20)
+    end
+end
+
+-- Unit circles by segment count, computed once.
+local unitCircles = {}
+
+local function unitCircle(segments)
+    local circle = unitCircles[segments]
+    if circle == nil then
+        circle = { {}, {} }
+        for i = 0, segments do
+            circle[1][i], circle[2][i] = math.cos(i / segments * 2 * math.pi), math.sin(i / segments * 2 * math.pi)
+        end
+        unitCircles[segments] = circle
+    end
+    return circle[1], circle[2]
+end
+
+local RIPPLES = { { 0, 1, true }, { 0.35, 0.42, false }, { 0.75, 0.18, false } } -- behind the front, opacity, glow
+
+local function frontSegments(radius)
+    return math.max(36, math.min(288, math.ceil(radius * 18)))
+end
+
+---The most lines the front takes at `radius`: its ring with a glow and two ripples.
+function EchoPainter.frontCost(radius)
+    return 4 * frontSegments(radius)
+end
+
+---The pulse front: a ring on the floor of level z around (cx, cy) with two fainter ripples behind it, drawn only
+---where the wave went: reached(squareX, squareY) says whether it reached a square (nil: everywhere).
+function EchoPainter.front(cx, cy, z, radius, a, reached)
+    local ring = Config.echo.ringColor
+    local glow = Config.echo.glowColor
+    for r = 1, #RIPPLES do
+        local ripple = RIPPLES[r]
+        local radiusHere = radius - ripple[1]
+        if radiusHere > 0.08 then
+            local count = frontSegments(radiusHere)
+            local cos, sin = unitCircle(count)
+            local alpha = a * ripple[2]
+            for i = 0, count - 1 do
+                local mid = (i + 0.5) / count * 2 * math.pi
+                if reached == nil or reached(math.floor(cx + math.cos(mid) * radiusHere),
+                    math.floor(cy + math.sin(mid) * radiusHere)) then
+                    local x1, y1 = project(cx + cos[i] * radiusHere, cy + sin[i] * radiusHere, z)
+                    local x2, y2 = project(cx + cos[i + 1] * radiusHere, cy + sin[i + 1] * radiusHere, z)
+                    if ripple[3] then
+                        LinePainter.style(glow[1], glow[2], glow[3], alpha * 0.1, 8)
+                        LinePainter.line(x1, y1, x2, y2)
+                    end
+                    LinePainter.style(ring[1], ring[2], ring[3], alpha, 1.8)
+                    LinePainter.line(x1, y1, x2, y2)
+                end
+            end
+        end
     end
 end
 

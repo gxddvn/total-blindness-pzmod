@@ -74,6 +74,29 @@ function ObjectKinds.categoryOf(customName, groupName, containerType)
     return fromName(customName) or fromName(groupName) or fromName(containerType)
 end
 
+-- Finer kinds the echo draws differently within a category (EchoSolids): only a stove shows burners on its top.
+-- Never remembered: memory keeps categories (MemoryMap codes are only appended).
+local function stoveIn(name)
+    if type(name) ~= "string" or name == "" then
+        return false
+    end
+    local lower = string.lower(name)
+    if string.find(lower, "microwave", 1, true) then
+        return false
+    end
+    return string.find(lower, "stove", 1, true) ~= nil or string.find(lower, "oven", 1, true) ~= nil
+end
+
+---@param customName string|nil the tile's CustomName property
+---@param groupName string|nil the tile's GroupName property
+---@return string|nil "stove", or nil
+function ObjectKinds.detailOf(customName, groupName)
+    if stoveIn(customName) or stoveIn(groupName) then
+        return "stove"
+    end
+    return nil
+end
+
 ---@return table the shape of a category, or nil
 function ObjectKinds.shape(category)
     return category and ObjectKinds.SHAPES[category] or nil

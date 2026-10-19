@@ -34,11 +34,11 @@ function DebugOverlay.render()
                 .. ", unknown " .. tostring(SoundRenderer.stats.unknown) .. ")"
             local memory = SpatialMemory.map(playerIndex)
             if memory ~= nil then
-                text = text .. "  memory " .. tostring(memory:count()) .. " (" .. tostring(MemoryRenderer.stats.lines)
-                    .. " lines)"
+                text = text .. "  memory " .. tostring(memory:count()) .. " (" .. tostring(MemoryRenderer.stats.draws)
+                    .. " draws)"
             end
             local echo = EcholocationRenderer.stats
-            text = text .. "  echo " .. tostring(echo.shapes) .. " shapes, " .. tostring(echo.lines) .. " lines, "
+            text = text .. "  echo " .. tostring(echo.solids) .. " solids, " .. tostring(echo.draws) .. " draws, "
                 .. tostring(echo.ms) .. " ms"
             local autoSeconds, autoLimited = EcholocationController.autoState(playerIndex)
             if autoSeconds ~= nil then

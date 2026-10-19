@@ -124,12 +124,12 @@ local function captureReveal(category, source, player)
     if square == nil then
         return nil
     end
-    local kind, facing = GeometryScanner.furnitureOfObject(source)
+    local kind, facing, detail = GeometryScanner.furnitureOfObject(source)
     if kind == nil and category == SoundClassifier.MACHINE then
         kind = "appliance"
     end
     return { kind = EchoShapes.BOX, x = square:getX(), y = square:getY(), z = square:getZ(), category = kind,
-        facing = facing }
+        facing = facing, detail = detail }
 end
 
 local revealFailed = {} -- category -> true once capturing it failed; those sounds are shown as partly recognized

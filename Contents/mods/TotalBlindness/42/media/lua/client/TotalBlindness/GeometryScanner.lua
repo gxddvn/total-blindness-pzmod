@@ -136,8 +136,8 @@ function GeometryScanner.scan(grid, ox, oy, oz, radius, options)
             if objectKind ~= nil then
                 local dist = distance(ox, oy, x + 0.5, y + 0.5)
                 shapes[#shapes + 1] = { kind = objectKind, dist = dist, x = x, y = y, z = z,
-                    category = info and info.category, facing = info and info.facing, stairs = info and info.stairs,
-                    piece = info and info.piece }
+                    category = info and info.category, facing = info and info.facing, detail = info and info.detail,
+                    stairs = info and info.stairs, piece = info and info.piece }
                 if dist > farthest then farthest = dist end
             end
         end
@@ -194,8 +194,8 @@ local function classifyEdge(square, neighbor, side)
     return nil, true
 end
 
----One object's furniture category from its tile properties (ObjectKinds) and which way it faces (N, S, E, W or nil),
----or nil. Used for heard objects too (Hearing).
+---One object's furniture category from its tile properties (ObjectKinds), which way it faces (N, S, E, W or nil) and
+---its finer kind for drawing (ObjectKinds.detailOf: "stove" or nil), or nil. Used for heard objects too (Hearing).
 function GeometryScanner.furnitureOfObject(object)
     local sprite = object:getSprite()
     local props = sprite and sprite:getProperties()
@@ -207,7 +207,7 @@ function GeometryScanner.furnitureOfObject(object)
     if category == nil then
         return nil
     end
-    return category, props:get("Facing")
+    return category, props:get("Facing"), ObjectKinds.detailOf(props:get("CustomName"), props:get("GroupName"))
 end
 
 ---The furniture category of anything on a square, from its tile properties (ObjectKinds), and which way it faces
@@ -220,9 +220,9 @@ local function furnitureOf(square)
     for i = 0, objects:size() - 1 do
         local object = objects:get(i)
         if object ~= floor and not instanceof(object, "IsoWorldInventoryObject") then
-            local category, facing = GeometryScanner.furnitureOfObject(object)
+            local category, facing, detail = GeometryScanner.furnitureOfObject(object)
             if category ~= nil then
-                return category, facing
+                return category, facing, detail
             end
         end
     end
@@ -263,12 +263,12 @@ local function classifyObject(square)
     -- Furniture is read on every square, not only blocking ones: many chairs, benches, toilets, sinks, bins and
     -- shelves do not block (their tiles lack solidtrans, media/newtiledefinitions.tiles.txt).
     if not kindsFailed then
-        local ok, category, facing = pcall(furnitureOf, square)
+        local ok, category, facing, detail = pcall(furnitureOf, square)
         if not ok then
             kindsFailed = true
             Log.warn("reading furniture kinds failed; objects are plain blocks from now on: " .. tostring(category))
         elseif category ~= nil then
-            return GeometryScanner.OBJECT, { category = category, facing = facing }
+            return GeometryScanner.OBJECT, { category = category, facing = facing, detail = detail }
         end
     end
     if square:isSolid() or square:isSolidTrans() then

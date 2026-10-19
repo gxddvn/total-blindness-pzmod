@@ -155,7 +155,7 @@ function EchoShapes.build(snapshot)
                 cut = EchoShapes.facesCamera(vertical, vertical and s.x1 or s.y1, ox, oy) }
         elseif SQUARE_KINDS[s.kind] then
             out[#out + 1] = { kind = SQUARE_KINDS[s.kind], dist = s.dist, x = s.x, y = s.y, z = s.z,
-                category = s.category, facing = s.facing, stairs = s.stairs, piece = s.piece }
+                category = s.category, facing = s.facing, detail = s.detail, stairs = s.stairs, piece = s.piece }
         end
     end
     for kind, edges in pairs(runEdges) do

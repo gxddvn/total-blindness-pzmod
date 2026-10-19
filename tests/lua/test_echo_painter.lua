@@ -1,241 +1,251 @@
+local Config = require("TotalBlindness/Config")
 local LinePainter = require("TotalBlindness/LinePainter")
-local Projection = require("TotalBlindness/Projection")
-local EchoShapes = require("TotalBlindness/EchoShapes")
+local EchoSolids = require("TotalBlindness/EchoSolids")
 local EchoPainter = require("TotalBlindness/EchoPainter")
 
 local tests = {}
 
--- A 2:1 isometric projection like the game's around world (0, 0, 0): +x right and down, +y left and down, one level
--- 96 pixels up.
 local PROJ = { wx = 0, wy = 0, wz = 0, ox = 0, oy = 0, ax = 32, ay = 16, bx = -32, by = 16, cx = 0, cy = -96 }
 
--- Records the lines drawn: { x1, y1, x2, y2, alpha, width }.
-local function start(budget)
-    local lines = {}
+-- A renderer that records lines, solid quads and textured quads (rows).
+local function start(x, y, look, budget)
+    local rec = { lines = {}, fills = {}, rows = {} }
     getRenderer = function()
-        return { renderlinef = function(_, _, x1, y1, x2, y2, _, _, _, a, half)
-            lines[#lines + 1] = { x1, y1, x2, y2, a, half * 2 }
-        end }
+        return {
+            renderlinef = function(_, _, x1, y1, x2, y2, r, g, b, a, half)
+                rec.lines[#rec.lines + 1] = { x1 = x1, y1 = y1, x2 = x2, y2 = y2, r = r, g = g, b = b, a = a,
+                    width = half * 2 }
+            end,
+            renderPoly = function(_, first, ...)
+                local v = { ... }
+                if type(first) == "table" then
+                    rec.rows[#rec.rows + 1] = { texture = first, ys = { v[2], v[4], v[6], v[8] }, r = v[9],
+                        g = v[10], b = v[11], a = v[12], vs = { v[14], v[16], v[18], v[20] } }
+                else
+                    rec.fills[#rec.fills + 1] = { xs = { first, v[2], v[4], v[6] }, ys = { v[1], v[3], v[5], v[7] },
+                        r = v[8], g = v[9], b = v[10], a = v[11] }
+                end
+            end,
+        }
     end
-    LinePainter.begin(budget or 10000)
-    EchoPainter.begin(PROJ)
-    EchoPainter.color({ 1, 1, 1 })
-    return lines
+    LinePainter._reset()
+    LinePainter.begin(budget or 100000)
+    EchoPainter.begin(PROJ, x or 0, y or 0, look)
+    return rec
 end
 
-local function screen(x, y, z)
-    return Projection.toScreen(PROJ, x, y, z)
+local function draw(shapes, ox, oy, a, flash, detail, options)
+    for _, s in ipairs(EchoSolids.build(shapes, ox, oy, options)) do
+        EchoPainter.solid(s, a or 1, flash or 0, detail or 5)
+    end
 end
 
-local function has(lines, x1, y1, x2, y2)
-    for _, l in ipairs(lines) do
-        local same = math.abs(l[1] - x1) < 1e-6 and math.abs(l[2] - y1) < 1e-6 and math.abs(l[3] - x2) < 1e-6
-            and math.abs(l[4] - y2) < 1e-6
-        local reversed = math.abs(l[1] - x2) < 1e-6 and math.abs(l[2] - y2) < 1e-6 and math.abs(l[3] - x1) < 1e-6
-            and math.abs(l[4] - y1) < 1e-6
-        if same or reversed then
-            return true
+local CRATE = { kind = "box", x = 2, y = 2, z = 0, category = "crate", dist = 2 }
+
+function tests.a_solid_is_black_faces_carrying_rows_with_outlines()
+    local rec = start(0, 0)
+    draw({ CRATE }, 0, 0)
+    T.truthy(#rec.fills > 0, "faces are filled")
+    for _, f in ipairs(rec.fills) do
+        T.truthy(f.r == 0 and f.g == 0 and f.b == 0 and f.a == 1, "in opaque black, hiding what is behind")
+    end
+    T.truthy(#rec.rows > 0, "and carry rows")
+    local q = rec.rows[1]
+    T.eq(q.texture, FAKE_TEXTURE, "the rows texture")
+    for k = 1, 4 do
+        T.near(q.vs[k], q.ys[k] / 4096, 1e-9, "v follows the screen y: rows line up across the screen")
+    end
+    T.truthy(#rec.lines > 0, "outlines on top")
+end
+
+function tests.walls_on_the_camera_side_are_cut_low_and_the_wall_over_a_doorway_goes()
+    local function topOf(lines)
+        local most = math.huge
+        for _, l in ipairs(lines) do
+            most = math.min(most, l.y1, l.y2)
+        end
+        return most
+    end
+    local wall = { kind = "wall", x1 = 0, y1 = 2, x2 = 3, y2 = 2, z = 0, dist = 1 }
+    local fromNorth = start(1.5, 0.5)
+    draw({ wall }, 1.5, 0.5)
+    local fromSouth = start(1.5, 3.5)
+    draw({ wall }, 1.5, 3.5)
+    T.truthy(topOf(fromNorth.lines) > topOf(fromSouth.lines) + 40, "between the camera and the player: a low band")
+    local door = { kind = "door", x1 = 0, y1 = 2, x2 = 1, y2 = 2, z = 0, dist = 1 }
+    local cut = start(0.5, 0.5)
+    draw({ door }, 0.5, 0.5)
+    local standing = start(0.5, 3.5)
+    draw({ door }, 0.5, 3.5)
+    T.truthy(#cut.fills < #standing.fills, "cut low, the wall over the doorway is not drawn")
+end
+
+function tests.a_flash_brightens_what_the_wave_just_reached()
+    local function brightest(rec)
+        local most = 0
+        for _, q in ipairs(rec.rows) do
+            most = math.max(most, q.a)
+        end
+        return most
+    end
+    local calm = start(0, 0)
+    draw({ CRATE }, 0, 0, 0.5, 0)
+    local flashing = start(0, 0)
+    draw({ CRATE }, 0, 0, 0.5, 1)
+    T.truthy(brightest(flashing) > brightest(calm) + 0.1, "rows flash when the wave arrives")
+end
+
+function tests.memory_is_plain_dim_and_cool()
+    local rec = start(0.5, 0.5, EchoPainter.MEMORY)
+    local door = { kind = "door", x1 = 0, y1 = -1, x2 = 1, y2 = -1, z = 0, fam = 0.5, dist = 0 }
+    for _, s in ipairs(EchoSolids.build({ door }, nil, nil, { memory = true })) do
+        EchoPainter.solid(s, 0.5)
+    end
+    local memory = Config.memory
+    for _, l in ipairs(rec.lines) do
+        T.truthy(l.a <= memory.alpha * 0.5 + 1e-9, "outlines no brighter than familiarity allows")
+        T.near(l.r, memory.color[1], 1e-9, "in memory's colour")
+    end
+    for _, q in ipairs(rec.rows) do
+        T.truthy(q.a <= memory.rowsAlpha * 0.5 + 1e-9, "sparse, faint rows")
+    end
+    for _, f in ipairs(rec.fills) do
+        T.eq(f.a, 1, "faces still hide what is behind")
+    end
+end
+
+function tests.details_are_fine_lines_cut_into_the_rows_near_and_dropped_far()
+    local fridge = { kind = "box", x = 2, y = 2, z = 0, category = "tall", facing = "S", dist = 1 }
+    local near = start(0, 0)
+    draw({ fridge }, 0, 0, 1, 0, 5)
+    local far = start(0, 0)
+    draw({ fridge }, 0, 0, 1, 0, 1)
+    local function blackLines(rec)
+        local n = 0
+        for _, l in ipairs(rec.lines) do
+            if l.r == 0 and l.g == 0 and l.b == 0 then
+                n = n + 1
+            end
+        end
+        return n
+    end
+    T.eq(blackLines(near), 3, "a fridge's doors and handles, each cut into the rows")
+    T.eq(blackLines(far), 1, "far away only the split between its doors")
+end
+
+local function figure(character, pose)
+    return { kind = "figure", character = character, x = 1.5, y = 1.5, z = 0, dist = 2, fx = 1, fy = 0,
+        pose = pose or "stand" }
+end
+
+function tests.zombies_are_red_silhouettes_with_rows_and_people_are_white()
+    local rec = start(0, 0)
+    draw({ figure("zombie") }, 0, 0)
+    local red = 0
+    for _, f in ipairs(rec.fills) do
+        if f.r > 0.5 and f.g < 0.6 then
+            red = red + 1
         end
     end
-    return false
+    T.truthy(red > 0, "a red rim around the body")
+    T.truthy(#rec.rows > 0 and rec.rows[1].r == 1 and rec.rows[1].g < 0.6, "red rows across it")
+    local person = start(0, 0)
+    draw({ figure("person") }, 0, 0)
+    T.truthy(#person.rows > 0 and person.rows[1].g > 0.9, "a person's rows are white")
 end
 
-local function hasWorld(lines, x1, y1, z1, x2, y2, z2)
-    local ax, ay = screen(x1, y1, z1)
-    local bx, by = screen(x2, y2, z2)
-    return has(lines, ax, ay, bx, by)
-end
-
-local function wall(cut)
-    return { kind = EchoShapes.WALL, x1 = 0, y1 = 0, x2 = 4, y2 = 0, z = 0, dist = 1, cut = cut }
-end
-
-function tests.a_wall_is_an_outlined_plane_with_fewer_stripes_further_away()
-    local lines = start()
-    EchoPainter.draw(wall(false), 1, 5)
-    T.eq(#lines, 9, "near: bottom, top, two end posts, five stripes")
-    T.truthy(hasWorld(lines, 0, 0, 1, 4, 0, 1), "its top edge is one level up")
-    lines = start()
-    EchoPainter.draw(wall(false), 1, 1)
-    T.eq(#lines, 5, "far: one stripe")
-    lines = start()
-    EchoPainter.draw(wall(false), 1, 0)
-    T.eq(#lines, 4, "memory: the outline only")
-end
-
-function tests.a_wall_facing_the_camera_is_cut_down_to_a_low_band()
-    local lines = start()
-    EchoPainter.draw(wall(true), 1, 5)
-    T.eq(#lines, 4, "outline and posts, no stripes")
-    T.truthy(hasWorld(lines, 0, 0, 0.3, 4, 0, 0.3), "its top at 0.3 of a level")
-end
-
-function tests.a_wall_grows_with_the_front_and_has_a_post_only_at_its_real_end()
-    local lines = start()
-    EchoPainter.draw(wall(false), 1, 5, { 0, 0.5 })
-    T.eq(#lines, 8, "no post where the front cuts it")
-    T.truthy(hasWorld(lines, 0, 0, 0, 2, 0, 0), "drawn to half-way")
-    T.truthy(not hasWorld(lines, 0, 0, 0, 4, 0, 0), "not beyond")
-end
-
-function tests.a_closed_door_shows_its_leaf_and_an_open_one_swings_into_its_square()
-    local door = { kind = EchoShapes.DOOR, x1 = 2, y1 = 0, x2 = 3, y2 = 0, z = 0, dist = 1 }
-    local lines = start()
-    EchoPainter.draw(door, 1, 5)
-    T.eq(#lines, 9, "the wall over it, two posts, three planks")
-    door.open = true
-    lines = start()
-    EchoPainter.draw(door, 1, 5)
-    T.eq(#lines, 11, "the wall over it, two posts, the leaf as a small plane")
-    local ex, ey = 2 + 0.26 * 0.85, 0.97 * 0.85
-    T.truthy(hasWorld(lines, 2, 0, 0, ex, ey, 0), "the leaf stands into the square south of the doorway")
-    lines = start()
-    EchoPainter.draw(door, 1, 0)
-    T.eq(#lines, 6, "memory keeps the doorway without its leaf")
-end
-
-function tests.a_window_is_a_frame_with_a_cross_between_wall_parts()
-    local window = { kind = EchoShapes.WINDOW, x1 = 0, y1 = 1, x2 = 0, y2 = 2, z = 0, dist = 1 }
-    local lines = start()
-    EchoPainter.draw(window, 1, 5)
-    T.truthy(hasWorld(lines, 0, 1.5, 0.35, 0, 1.5, 0.85), "the cross's upright")
-    T.truthy(hasWorld(lines, 0, 1, 0.6, 0, 2, 0.6), "the cross's bar")
-    window.cut = true
-    lines = start()
-    EchoPainter.draw(window, 1, 5)
-    T.truthy(#lines >= 4, "cut down: a low band with a dashed top")
-    T.truthy(not hasWorld(lines, 0, 1.5, 0.35, 0, 1.5, 0.85), "and no cross above the cut")
-end
-
-function tests.a_barricade_is_planks_across_what_it_covers()
-    local planks = { kind = EchoShapes.BARRICADE, x1 = 0, y1 = 2, x2 = 0, y2 = 3, z = 0, dist = 1, planks = 2 }
-    local lines = start()
-    EchoPainter.draw(planks, 1, 3)
-    T.eq(#lines, 2, "one line per plank")
-    planks.planks = nil
-    lines = start()
-    EchoPainter.draw(planks, 1, 3)
-    T.eq(#lines, 3, "three when the count is unknown")
-end
-
-function tests.furniture_takes_its_kinds_shape_and_a_seat_has_its_back_away_from_its_facing()
-    local tbl = { kind = EchoShapes.BOX, x = 3, y = 3, z = 0, dist = 1, category = "table" }
-    local lines = start()
-    EchoPainter.draw(tbl, 1, 5)
-    T.eq(#lines, 10, "a top, four legs and two stripes across the top")
-    local seat = { kind = EchoShapes.BOX, x = 3, y = 3, z = 0, dist = 1, category = "seat", facing = "S" }
-    lines = start()
-    EchoPainter.draw(seat, 1, 5)
-    T.eq(#lines, 11, "a seat, four legs, a back")
-    T.truthy(hasWorld(lines, 3.22, 3.22, 0.62, 3.78, 3.22, 0.62), "facing south, its back is on the north side")
-    seat.facing = nil
-    lines = start()
-    EchoPainter.draw(seat, 1, 5)
-    T.eq(#lines, 8, "facing unknown: no back rather than a wrong one")
-    local block = { kind = EchoShapes.BOX, x = 0, y = 0, z = 0, dist = 1 }
-    lines = start()
-    EchoPainter.draw(block, 1, 5)
-    T.eq(#lines, 12, "an unknown object is a plain block: every edge")
-end
-
-function tests.a_tree_is_a_trunk_under_canopy_rings_near_or_far()
-    local tree = { kind = EchoShapes.TREE, x = 2, y = 2, z = 0, dist = 1 }
-    local lines = start()
-    EchoPainter.draw(tree, 1, 5)
-    T.eq(#lines, 28, "near: two trunk lines and rings of 12, 8 and 6 segments")
-    local top = math.huge
-    for _, l in ipairs(lines) do
-        top = math.min(top, l[2], l[4])
-    end
-    local _, canopyY = Projection.toScreen(PROJ, 2.5, 2.5, 1.4)
-    T.truthy(top < canopyY, "the canopy stands above the trunk")
-    lines = start()
-    EchoPainter.draw(tree, 1, 1)
-    T.eq(#lines, 14, "far: the outer ring only")
-end
-
-function tests.stairs_rise_up_the_flight()
-    local flight = { kind = EchoShapes.STAIRS, x = 5, y = 5, z = 0, dist = 1, stairs = "north", piece = 0 }
-    local lines = start()
-    EchoPainter.draw(flight, 1, 5)
-    T.eq(#lines, 10, "two steps: a front edge, two risers and two treads each")
-    T.truthy(hasWorld(lines, 5.05, 6, 1 / 6, 5.95, 6, 1 / 6), "the first step at the south side, a sixth up")
-    flight.piece = 2
-    lines = start()
-    EchoPainter.draw(flight, 1, 5)
-    T.truthy(hasWorld(lines, 5.05, 5.5, 1, 5.95, 5.5, 1), "the top square's last step reaches the next level")
-end
-
-local function extent(lines)
-    local minX, maxX, minY = math.huge, -math.huge, math.huge
-    for _, l in ipairs(lines) do
-        minX, maxX = math.min(minX, l[1], l[3]), math.max(maxX, l[1], l[3])
-        minY = math.min(minY, l[2], l[4])
-    end
-    return minX, maxX, minY
-end
-
-function tests.a_zombie_reaches_the_way_it_faces_and_a_crawler_stays_low()
-    local zombie = { kind = EchoShapes.FIGURE, character = "zombie", x = 0, y = 0, z = 0, dist = 1, fx = 1, fy = 0,
-        pose = EchoShapes.WALK }
-    local lines = start()
-    EchoPainter.draw(zombie, 1, 5)
-    local minX, maxX = extent(lines)
-    T.truthy(maxX > -minX, "facing east is facing right on screen: the arms reach right")
-    zombie.fx = -1
-    lines = start()
-    EchoPainter.draw(zombie, 1, 5)
-    minX, maxX = extent(lines)
-    T.truthy(-minX > maxX, "facing west: left")
-    local _, _, top = extent(lines)
-    T.truthy(top < -0.7 * 96 and top > -0.85 * 96, "about 0.78 of a level tall")
-    zombie.pose = EchoShapes.CRAWL
-    lines = start()
-    EchoPainter.draw(zombie, 1, 5)
-    _, _, top = extent(lines)
-    T.truthy(top > -0.25 * 96, "a crawler stays near the floor")
-end
-
-function tests.an_animal_is_four_legged_and_as_tall_as_its_kind()
-    local cow = { kind = EchoShapes.FIGURE, character = "animal", x = 0, y = 0, z = 0, dist = 1, fx = 1, fy = 0,
-        height = 0.75 }
-    local lines = start()
-    EchoPainter.draw(cow, 1, 5)
-    local _, _, top = extent(lines)
-    T.truthy(top < -0.7 * 96 and top > -0.85 * 96, "the head at about its height")
-    local legs = 0
-    for _, l in ipairs(lines) do
-        if math.abs(l[2]) < 1e-6 or math.abs(l[4]) < 1e-6 then
-            legs = legs + 1
+function tests.a_crawler_lies_low()
+    local function height(rec)
+        local top, bottom = math.huge, -math.huge
+        for _, f in ipairs(rec.fills) do
+            for k = 1, 4 do
+                top, bottom = math.min(top, f.ys[k]), math.max(bottom, f.ys[k])
+            end
         end
+        return bottom - top
     end
-    T.eq(legs, 4, "four legs reach the floor")
+    local standing = start(0, 0)
+    draw({ figure("zombie", "walk") }, 0, 0)
+    local crawling = start(0, 0)
+    draw({ figure("zombie", "crawl") }, 0, 0)
+    T.truthy(height(crawling) < height(standing) / 2, "a crawler is much lower than a walker")
 end
 
-function tests.a_vehicle_is_a_body_with_a_cabin()
-    local car = { kind = EchoShapes.VEHICLE, z = 0, dist = 1, cx = 1, cy = 2,
-        corners = { { 0, 0 }, { 2, 0 }, { 2, 4 }, { 0, 4 } } }
-    local lines = start()
-    EchoPainter.draw(car, 1, 5)
-    T.eq(#lines, 22, "body top, posts and bottom; cabin roof and pillars; two side stripes")
-    T.truthy(hasWorld(lines, 0, 0, 0.45, 2, 0, 0.45), "the body's top edge")
+function tests.the_front_is_drawn_only_where_the_wave_went()
+    local everywhere = start(0, 0)
+    EchoPainter.front(0.5, 0.5, 0, 3, 1, nil)
+    local half = start(0, 0)
+    EchoPainter.front(0.5, 0.5, 0, 3, 1, function(_, y) return y >= 0 end)
+    T.truthy(#half.lines > #everywhere.lines * 0.3 and #half.lines < #everywhere.lines * 0.7,
+        "a wall across the middle stops half of the ring")
+    local none = start(0, 0)
+    EchoPainter.front(0.5, 0.5, 0, 3, 1, function() return false end)
+    T.eq(#none.lines, 0, "nothing where the wave did not go")
 end
 
-function tests.the_line_budget_is_never_exceeded()
-    local lines = start(5)
-    EchoPainter.draw(wall(false), 1, 5)
-    T.eq(#lines, 5, "only as many lines as the frame allows")
+function tests.without_quads_only_outlines_are_drawn()
+    local rec = start(0, 0)
+    getRenderer = function()
+        return {
+            renderlinef = function(_, _, x1, y1, x2, y2) rec.lines[#rec.lines + 1] = { x1 = x1, y1 = y1 } end,
+            renderPoly = function() error("no renderPoly") end,
+        }
+    end
+    LinePainter.begin(100000)
+    LinePainter.style(0, 0, 0, 1)
+    T.truthy(not pcall(LinePainter.fill, 0, 0, 10, 0, 10, 10, 0, 10), "the game's quad call throws")
+    T.truthy(LinePainter.drawFailed(), "and it was the game's call")
+    T.truthy(LinePainter.fallBack(), "so quads switch off")
+    T.truthy(not LinePainter.quadsEnabled(), "for good")
+    draw({ CRATE, figure("zombie") }, 0, 0)
+    T.truthy(#rec.lines > 0, "outlines are still drawn")
+    LinePainter._reset()
 end
 
-function tests.the_front_is_a_dashed_ring_and_shapes_weaken_with_distance()
-    local lines = start()
-    EchoPainter.front(0, 0, 0, 5, 1)
-    T.eq(#lines, 36, "every other of 72 segments")
+function tests.the_budget_is_never_exceeded()
+    local rec = start(0, 0, nil, 50)
+    local shapes = {}
+    for k = 0, 9 do
+        shapes[#shapes + 1] = { kind = "box", x = k, y = 0, z = 0, category = "shelf", facing = "S", dist = k }
+    end
+    draw(shapes, 0, 0)
+    T.truthy(#rec.lines + #rec.fills + #rec.rows <= 50, "no more lines and quads than allowed")
+end
+
+function tests.a_solids_cost_covers_what_drawing_it_takes()
+    local cases = {
+        { kind = "box", x = 2, y = 2, z = 0, category = "shelf", facing = "S", dist = 1 },
+        { kind = "box", x = 2, y = 2, z = 0, category = "appliance", detail = "stove", facing = "S", dist = 1 },
+        { kind = "box", x = 2, y = 2, z = 0, category = "tall", facing = "S", dist = 1 },
+        { kind = "door", x1 = 2, y1 = 0, x2 = 3, y2 = 0, z = 0, open = false, dist = 1 },
+        { kind = "door", x1 = 2, y1 = 0, x2 = 2, y2 = 1, z = 0, open = true, dist = 1 },
+        { kind = "window", x1 = 2, y1 = 0, x2 = 3, y2 = 0, z = 0, dist = 1 },
+        { kind = "fence", x1 = 0, y1 = 3, x2 = 4, y2 = 3, z = 0, dist = 1 },
+        { kind = "tree", x = 2, y = 2, z = 0, dist = 1 },
+        { kind = "figure", character = "zombie", x = 1.5, y = 1.5, z = 0, dist = 1, fx = 1, fy = 0, pose = "walk" },
+        { kind = "vehicle", z = 0, dist = 1, corners = { { 3, 1 }, { 4.8, 1 }, { 4.8, 5.5 }, { 3, 5.5 } } },
+    }
+    for _, shape in ipairs(cases) do
+        local cost = 0
+        local solids = EchoSolids.build({ shape }, 0, 0)
+        for _, s in ipairs(solids) do
+            cost = cost + s.cost
+        end
+        local rec = start(0, -3) -- from the north: nothing on a wall line is cut
+        for _, s in ipairs(solids) do
+            EchoPainter.solid(s, 1, 0, 5)
+        end
+        local drawn = #rec.lines + #rec.fills + #rec.rows
+        T.truthy(drawn <= cost, (shape.category or shape.kind) .. ": drew " .. drawn .. ", estimated " .. cost)
+    end
+end
+
+function tests.strength_and_detail_weaken_with_distance()
     T.eq(EchoPainter.strength(0, 10), 1, "full next to the player")
     T.near(EchoPainter.strength(10, 10), 0.2, 1e-9, "a faint trace at the edge")
-    T.eq(EchoPainter.detail(1, 10), 5, "near: five stripes")
-    T.eq(EchoPainter.detail(6, 10), 3, "half-way: three")
-    T.eq(EchoPainter.detail(9, 10), 1, "far: one")
+    T.eq(EchoPainter.detail(1, 10), 5, "fine near")
+    T.eq(EchoPainter.detail(6, 10), 3, "half-way")
+    T.eq(EchoPainter.detail(9, 10), 1, "plain at the edge")
 end
 
 return tests

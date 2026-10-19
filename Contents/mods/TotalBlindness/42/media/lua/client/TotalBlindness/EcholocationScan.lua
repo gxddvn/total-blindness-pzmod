@@ -85,8 +85,14 @@ end
 ---@param radius number tiles the pulse reaches
 ---@param now number ms timestamp
 ---@param automatic boolean
----@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, vehicles, automatic },
----  table the squares the wave reached ({ x, y, z, square, dist }; for SpatialMemory, not kept)
+---Pure: the key of square (x, y) in a snapshot's `reached` set.
+function EcholocationScan.reachedKey(x, y)
+    return x * 131072 + y
+end
+
+---@return table snapshot { time, x, y, z, radius, farthest, shapes, entities, vehicles, automatic, reached },
+---  table the squares the wave reached ({ x, y, z, square, dist }; for SpatialMemory, not kept). The snapshot keeps
+---  only their keys (reached, EcholocationScan.reachedKey): the front is drawn only where the wave went.
 function EcholocationScan.capture(player, radius, now, automatic)
     local x, y, z = player:getX(), player:getY(), player:getZ()
     local shapes, farthest, squares = GeometryScanner.scan(GeometryScanner.gameGrid(player), x, y, z, radius,
@@ -103,7 +109,12 @@ function EcholocationScan.capture(player, radius, now, automatic)
             end
         end
     end
+    local reached = {}
+    for i = 1, #squares do
+        reached[EcholocationScan.reachedKey(squares[i].x, squares[i].y)] = true
+    end
     local snapshot = {
+        reached = reached,
         time = now,
         x = x,
         y = y,

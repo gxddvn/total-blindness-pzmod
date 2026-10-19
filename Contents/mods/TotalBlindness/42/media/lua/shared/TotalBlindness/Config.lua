@@ -25,13 +25,23 @@ local Config = {
         cooldownMs = 1200,              -- between manual pulses; the noise itself is a sandbox option
     },
 
-    ---The pulse picture (EcholocationRenderer, EchoPainter). Its range comes from the Echolocation skill, its timing
-    ---from the sandbox options EchoWaveSpeed, EchoHoldSeconds and EchoFadeSeconds (Settings).
+    ---The pulse picture (EcholocationRenderer, EchoPainter), look G (design D8): black solids carrying level rows, with
+    ---thin outlines. Its range comes from the Echolocation skill, its timing from the sandbox options EchoWaveSpeed,
+    ---EchoHoldSeconds and EchoFadeSeconds (Settings).
     echo = {
-        ringFadeFrom = 0.6,              -- share of the way after which the front's rings dissipate; gone when it stops
-        color = { 0.93, 0.95, 0.97 },    -- the shapes
-        ringColor = { 0.47, 0.9, 0.86 }, -- the pulse front
-        maxLinesPerFrame = 2500,         -- per player; the farthest shapes are dropped first
+        ringFadeFrom = 0.6,                   -- share of the way after which the front's rings dissipate; gone at its end
+        edgeColor = { 0.93, 0.96, 1.0 },      -- outlines
+        rowsColor = { 0.86, 0.93, 1.0 },      -- the level rows on every surface
+        glowColor = { 0.6, 0.8, 1.0 },        -- the soft glow under near outlines and the front
+        ringColor = { 0.86, 0.95, 1.0 },      -- the pulse front
+        zombieEdgeColor = { 1.0, 0.5, 0.44 }, -- zombies stand out in red
+        zombieRowsColor = { 1.0, 0.55, 0.48 },
+        zombieGlowColor = { 1.0, 0.25, 0.2 },
+        rowsTexture = "media/ui/TotalBlindness_Rows5.png",        -- a row every 5 screen pixels (tools/gen_images.py)
+        memoryRowsTexture = "media/ui/TotalBlindness_Rows10.png", -- memory: every 10
+        flashMs = 260,                        -- how quickly a surface the wave just reached settles from its flash
+        maxDrawsPerFrame = 4000,              -- lines and quads per player: a pulse draws its nearest solids that fit,
+                                              -- the front's ring counted; the hard limit is half again as much
     },
 
     ---Passive hearing: world sounds and nearby zombies (client/TotalBlindness/Hearing.lua, SoundClassifier).
@@ -70,9 +80,12 @@ local Config = {
         maxEntries = 40000,    -- beyond this the least familiar entries are forgotten
         showFrom = 0.18,       -- nothing fainter is drawn: one pulse or a few steps are not enough
         drawRadius = 24,       -- tiles around the player
-        maxLinesPerFrame = 1500,    -- walls, doors, windows, fences, furniture, trees, stairs
+        maxDrawsPerFrame = 2500,    -- lines and quads: the nearest chunks whose structure fits, drawn back to front
+        buildChunksPerFrame = 4,    -- chunks whose solids may be built in one frame (the rest show a frame later)
+        keptChunks = 150,           -- chunks that keep their solids; beyond, the oldest let theirs go
         maxPathLinesPerFrame = 500, -- routes and roads, drawn after structure
-        alpha = 0.34,          -- opacity at full familiarity: always weaker than a live scan
+        alpha = 0.34,          -- outlines' opacity at full familiarity: always weaker than a live scan
+        rowsAlpha = 0.16,      -- rows' opacity at full familiarity
         color = { 0.55, 0.66, 0.9 },      -- structure
         routeColor = { 0.55, 0.62, 0.75 }, -- walked paths
         roadColor = { 0.8, 0.72, 0.55 },  -- roads
