@@ -68,6 +68,16 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D13: Only your own floor (owner's report, 2026-10-20)
+
+«Коли ти знаходишся на інших поверхах будинку, а зомбі десь зверху чи знизу, то в тебе вони зявляються перед носом,
+наче біля тебе». Hearing measured distances across the floor only, so a zombie upstairs was heard as a neighbour and
+drawn where it was, a level up: in the isometric view that is right by the player. Now the echo shows only the
+player's floor (a character half way up the stairs is still on the floor below): zombies and sounds on other floors
+are neither shown nor recognized, a pulse sent on another floor is not drawn while the player is elsewhere (it shows
+again when they come back, while it lasts), and a figure following its character hides when it goes to another floor.
+Remembered structure already kept to its floor (D4). The game's own sounds of other floors are still heard.
+
 ### D12: Sharp figures up close (owner, 2026-10-19)
 
 After seeing D11 in the game the owner found their character «трохи шакально». Up close the game stretched the frames

@@ -863,3 +863,9 @@ around the player and also darkens the character. See design D4.
   (`getTexture` if that fails, logged once); the dark gap of the look scales with the frames.
 - Lua tests: 197 (new: per-set textures, loading uncompressed and falling back, frames for held poses in every
   facing, finer frames at zoom 1).
+- **Other floors (2026-10-20, design D13).** The owner: zombies upstairs or downstairs showed «перед носом, наче біля
+  тебе». `Hearing` measured distances across the floor only, so a zombie a floor up was heard as a neighbour and drawn
+  a level up, which the isometric view puts by the player. `Projection.floorOf` (new) gives a height's floor; hearing
+  keeps zombies and world sounds of the player's floor, `SoundRenderer` draws only their rings and silhouettes, and
+  `EcholocationRenderer` only that floor's pulses (a newer pulse elsewhere no longer hides part of one here) and live
+  figures still on it. Lua tests: 202.

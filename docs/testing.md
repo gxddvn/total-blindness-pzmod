@@ -230,7 +230,10 @@ afterwards before Claude has read `console.txt`.
     it says) stays readable over the walls behind you. *Screenshot after some pulses.*
 14. Walk the same way (e.g. door → kitchen → door) 5–6 times: a faint dotted path appears along it. Walk on a
     road for a while: a warmer, wider line appears along it.
-15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty.
+15. Go upstairs: the ground floor's memory is not drawn there; upstairs starts empty. A pulse sent downstairs is
+    not drawn upstairs either. Zombies on the floor above or below (you hear them through the game) are not drawn
+    next to you, neither as figures nor as rings (design D13); one coming up the stairs shows once it reaches your
+    floor.
 16. Break a wall or move furniture you remember (debug is fine), then pulse there 2–3 times: it fades.
 
 **G. Reading and listening**
