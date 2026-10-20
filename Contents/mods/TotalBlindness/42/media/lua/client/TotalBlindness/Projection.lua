@@ -25,6 +25,12 @@ function Projection.toScreen(p, x, y, z)
     return p.ox + dx * p.ax + dy * p.bx + dz * p.cx, p.oy + dx * p.ay + dy * p.by + dz * p.cy
 end
 
+---Pure: the floor (the game's level) a height is on. On the stairs it is the lower one until the top: a character
+---half way up is still on the floor below, and the one above is someone else's.
+function Projection.floorOf(z)
+    return math.floor((z or 0) + 0.001)
+end
+
 ---On-screen height in pixels of one floor level (useful for sizing screen-aligned marks).
 function Projection.levelHeight(p)
     return math.sqrt(p.cx * p.cx + p.cy * p.cy)

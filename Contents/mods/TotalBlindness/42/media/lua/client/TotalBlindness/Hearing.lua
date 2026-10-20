@@ -23,6 +23,7 @@ local EchoShapes = require("TotalBlindness/EchoShapes")
 local VehicleShape = require("TotalBlindness/VehicleShape")
 local HeardFigures = require("TotalBlindness/HeardFigures")
 local OwnSounds = require("TotalBlindness/OwnSounds")
+local Projection = require("TotalBlindness/Projection")
 
 local Hearing = {}
 
@@ -221,8 +222,10 @@ local function handleWorldSound(x, y, z, radius, volume, source)
     for playerIndex = 0, 3 do
         local player = getSpecificPlayer(playerIndex)
         -- The player's own sounds, and those of the vehicle they sit in, are not news to them.
+        -- Sounds of other floors are not shown: drawn where they are, above or below, they would stand by the player.
         if player ~= nil and source ~= player and not ownFor[playerIndex] and not player:isDead()
-            and BlindnessManager.isActive(player) and (source == nil or source ~= player:getVehicle()) then
+            and BlindnessManager.isActive(player) and (source == nil or source ~= player:getVehicle())
+            and Projection.floorOf(z) == Projection.floorOf(player:getZ()) then
             local dx, dy = x - player:getX(), y - player:getY()
             local intensity, confidence = Hearing.perceive(math.sqrt(dx * dx + dy * dy), radius, loudness,
                 BlindnessManager.hearingMultiplier(player), settings.minIntensity)
@@ -278,13 +281,15 @@ local function pollZombies(player, playerIndex, now)
     local previousPositions = lastPositions[playerIndex] or {}
     local previousHeard = lastHeard[playerIndex] or {}
     local px, py = player:getX(), player:getY()
+    local floor = Projection.floorOf(player:getZ())
     local multiplier = BlindnessManager.hearingMultiplier(player)
     local range = settings.zombieRange * multiplier
     local positions, heard = {}, {}
     local objects = getCell():getObjectListForLua() -- the cell list vanilla Lua uses (DebugContextMenu.lua:601)
     for i = 0, objects:size() - 1 do
         local zombie = objects:get(i)
-        if instanceof(zombie, "IsoZombie") and not zombie:isDead() then
+        -- Only zombies on the player's floor: one above or below, drawn where it is, would stand by the player.
+        if instanceof(zombie, "IsoZombie") and not zombie:isDead() and Projection.floorOf(zombie:getZ()) == floor then
             local zx, zy = zombie:getX(), zombie:getY()
             local dx, dy = zx - px, zy - py
             local distance = math.sqrt(dx * dx + dy * dy)

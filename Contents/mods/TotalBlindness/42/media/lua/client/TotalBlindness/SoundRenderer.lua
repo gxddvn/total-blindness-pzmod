@@ -39,6 +39,7 @@ local SHAPE_DETAIL = 3 -- recognized sources are drawn as finely as a pulse's mi
 
 -- Per-frame drawing state.
 local proj, now, drawingPlayer
+local drawingFloor = 0 -- the floor of the player drawn for: what was heard on another one is not drawn
 
 local function dashedLine(ax, ay, bx, by)
     local style = Config.render
@@ -110,7 +111,7 @@ local function sign(event, strength)
 end
 
 local function drawSound(event)
-    if event.kind ~= EchoEvent.SOUND then
+    if event.kind ~= EchoEvent.SOUND or Projection.floorOf(event.z) ~= drawingFloor then
         return
     end
     local fade = EchoEvent.fade(event.time, event.duration, now, 1.2)
@@ -156,10 +157,11 @@ end
 
 ---A character the player still hears, where it was last heard, unless a pulse caught it since.
 local function drawFigure(record, alpha, flash)
-    if EcholocationRenderer.shows(drawingPlayer, record.source, record.heardAt) then
+    local figure = record.figure
+    if Projection.floorOf(figure.z) ~= drawingFloor
+        or EcholocationRenderer.shows(drawingPlayer, record.source, record.heardAt) then
         return
     end
-    local figure = record.figure
     SoundRenderer.stats.figures = SoundRenderer.stats.figures + 1
     EchoPainter.figureAt(figure, alpha, flash, SHAPE_DETAIL, figure.x, figure.y, figure.z)
 end
@@ -179,6 +181,7 @@ local function renderAll()
                 projections[playerIndex] = p
             end
             proj = Projection.update(p, playerIndex, player:getX(), player:getY(), player:getZ())
+            drawingPlayer, drawingFloor = playerIndex, Projection.floorOf(player:getZ())
             LinePainter.begin(Config.render.maxDashesPerFrame)
             LinePainter.clipTo(playerIndex)
             EchoPainter.leaveRoomForText(player, proj)

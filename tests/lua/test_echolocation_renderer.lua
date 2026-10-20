@@ -328,4 +328,53 @@ function tests.what_stands_in_front_of_the_player_is_drawn_again_over_them()
     end)
 end
 
+-- A pulse sent downstairs, drawn where it is, would lie over the upstairs picture by the player (the owner, 2026-10-20).
+function tests.a_pulse_is_drawn_only_on_the_floor_it_was_sent_on()
+    inGame(0.5, 0.5, function(player, draws)
+        EcholocationRenderer.show(0, crateAt(0, 2, 0.5, 0.5))
+        function player:getZ() return 1 end
+        EcholocationRenderer.render()
+        T.eq(draws.n, 0, "upstairs, the ground floor's pulse is not drawn")
+        EcholocationRenderer.redrawInFront(0, player, 1001.0, 0, 0, 1920, 1200)
+        T.eq(draws.n, 0, "nor drawn again over the player")
+        function player:getZ() return 0.4 end
+        EcholocationRenderer.render()
+        T.truthy(draws.n > 0, "back down (on the stairs' lower half): it shows again")
+    end)
+end
+
+function tests.a_live_figure_that_went_to_another_floor_is_not_drawn()
+    local Settings = require("TotalBlindness/Settings")
+    local realGet = Settings.get
+    Settings.get = function(name)
+        if name == "FreezeMovingEntities" then
+            return false
+        end
+        return realGet(name)
+    end
+    local ok, err = pcall(inGame, 0.5, 0.5, function(_, draws)
+        local zombie = { z = 0 }
+        function zombie:isDead() return false end
+        function zombie:getCurrentSquare() return {} end
+        function zombie:getX() return 3.5 end
+        function zombie:getY() return 0.5 end
+        function zombie:getZ() return self.z end
+        local snap = crateAt(9, 9, 0.5, 0.5)
+        snap.entities = { { kind = "zombie", x = 3.5, y = 0.5, z = 0, dist = 3, fx = -1, fy = 0, pose = "walk",
+            object = zombie } }
+        EcholocationRenderer.show(0, snap)
+        EcholocationRenderer.render()
+        local onFloor = draws.n
+        T.truthy(onFloor > 0, "a zombie on the player's floor follows its character")
+        draws.n = 0
+        zombie.z = 1
+        EcholocationRenderer.render()
+        T.truthy(draws.n < onFloor, "gone upstairs: no longer drawn")
+    end)
+    Settings.get = realGet
+    if not ok then
+        error(err, 0)
+    end
+end
+
 return tests

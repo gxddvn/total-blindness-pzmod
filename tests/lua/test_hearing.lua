@@ -145,4 +145,49 @@ function tests.a_zombie_heard_clearly_stays_as_a_silhouette()
     end)
 end
 
+local function zombieAt(x, y, z)
+    local zombie = { classes = { IsoZombie = true } }
+    function zombie:getX() return x end
+    function zombie:getY() return y end
+    function zombie:getZ() return z end
+    function zombie:getDir() return { dx = function() return -1 end, dy = function() return 0 end } end
+    function zombie:isCrawling() return false end
+    function zombie:isAttacking() return true end
+    function zombie:isDead() return false end
+    return zombie
+end
+
+-- Drawn where they are, a floor up or down, they would stand by the player (the owner, 2026-10-20).
+function tests.a_sound_on_another_floor_shows_nothing()
+    inWorld(function(_, _, EchoStore, HeardFigures)
+        local above = zombieAt(13.5, 10.5, 1)
+        Hearing.onWorldSound(13, 10, 1, 20, 20, above)
+        T.eq(EchoStore.count(0), 0, "no ring for a zombie upstairs")
+        T.truthy(not HeardFigures.heardSince(0, above, 0), "and no silhouette")
+        Hearing.onWorldSound(13, 10, -1, 20, 20, zombieAt(13.5, 10.5, -1))
+        T.eq(EchoStore.count(0), 0, "nor for one in the basement")
+        Hearing.onWorldSound(12, 10, 0.5, 20, 20, zombieAt(12.5, 10.5, 0.5))
+        T.eq(EchoStore.count(0), 1, "one half way up the stairs is still on the player's floor")
+    end)
+end
+
+function tests.only_zombies_on_the_players_floor_are_heard_moaning()
+    inWorld(function(player, _, EchoStore, HeardFigures)
+        local here, above, below = zombieAt(12.5, 10.5, 0), zombieAt(10.5, 11.5, 1), zombieAt(11.5, 10.5, -1)
+        local list = { here, above, below }
+        getCell = function()
+            return { getGridSquare = function() return nil end, getObjectListForLua = function()
+                return { size = function() return #list end, get = function(_, i) return list[i + 1] end }
+            end }
+        end
+        Hearing.reset(0)
+        Hearing.update(player)
+        T.eq(EchoStore.count(0), 1, "only the zombie on the player's floor")
+        T.truthy(HeardFigures.heardSince(0, here, 0), "it stays as a silhouette")
+        T.truthy(not HeardFigures.heardSince(0, above, 0), "not the one upstairs")
+        T.truthy(not HeardFigures.heardSince(0, below, 0), "nor the one below")
+        Hearing.reset(0)
+    end)
+end
+
 return tests

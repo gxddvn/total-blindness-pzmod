@@ -24,4 +24,14 @@ function tests.level_height_is_the_z_step()
     T.near(Projection.levelHeight(p), 96, 1e-9, "one level")
 end
 
+function tests.the_floor_of_a_height()
+    T.eq(Projection.floorOf(0), 0, "the ground floor")
+    T.eq(Projection.floorOf(0.6), 0, "half way up the stairs: still the floor below")
+    T.eq(Projection.floorOf(1), 1, "the first floor")
+    T.eq(Projection.floorOf(0.9995), 1, "at the top of the stairs")
+    T.eq(Projection.floorOf(-1), -1, "a basement")
+    T.eq(Projection.floorOf(-0.5), -1, "half way down to it")
+    T.eq(Projection.floorOf(nil), 0, "unknown: the ground floor")
+end
+
 return tests

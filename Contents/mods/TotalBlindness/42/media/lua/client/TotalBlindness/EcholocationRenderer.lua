@@ -116,6 +116,7 @@ local redrawFailed = false
 local inFrontOf, nearX, nearY = nil, 0, 0
 local drawingKind = nil -- the kind being drawn, to know which one failed
 local drawingPlayer = 0
+local drawingFloor = 0  -- the floor of the player drawn for: a pulse on another floor is not drawn (nor what moved there)
 local reachedSet = nil  -- the drawn pulse's reached squares, for its front
 -- The newer pulses over the one being drawn: their origins and fronts. Inside them, the newer pictures show.
 local occluders = 0
@@ -136,12 +137,29 @@ local function wasReached(x, y)
     return reachedSet[EcholocationScan.reachedKey(x, y)] == true and (occluders == 0 or not hidden(x + 0.5, y + 0.5))
 end
 
+local function onFloor(snapshot)
+    return Projection.floorOf(snapshot.z) == drawingFloor
+end
+
+-- The newer pulses of the same floor over pulse i of the stack: their fronts hide it inside them.
+local function setOccluders(stack, layers, i)
+    occluders = 0
+    for j = 1, i - 1 do
+        if onFloor(stack[j]) then
+            occluders = occluders + 1
+            occluderX[occluders], occluderY[occluders], occluderFront[occluders] = stack[j].x, stack[j].y,
+                layers[j].front
+        end
+    end
+end
+
 ---A figure following its living character: drawn where the character is now, if it still lives, is still in the
----world, and is no further from where the pulse found it than the pulse reached (the game reuses zombie objects, so
----one far away may be another zombie by now).
+---world, on the player's floor, and is no further from where the pulse found it than the pulse reached (the game
+---reuses zombie objects, so one far away may be another zombie by now).
 local function drawLive(shape, a, flash, detail, reach)
     local object = shape.object
-    if object == nil or object:isDead() or object:getCurrentSquare() == nil then
+    if object == nil or object:isDead() or object:getCurrentSquare() == nil
+        or Projection.floorOf(object:getZ()) ~= drawingFloor then
         return
     end
     local x, y = object:getX(), object:getY()
@@ -347,26 +365,26 @@ local function renderPlayer(playerIndex, player, now)
     LinePainter.begin(budget)
     LinePainter.clipTo(playerIndex)
     EchoPainter.leaveRoomForText(player, p)
-    drawingPlayer = playerIndex
+    drawingPlayer, drawingFloor = playerIndex, Projection.floorOf(player:getZ())
     local count = 0
     -- Floors first, the fronts' rings on them, then what stands there; the oldest pulse first, each only where no newer
-    -- front has come. Each pulse's walls are cut as they were from where its player stood.
+    -- front has come. Each pulse's walls are cut as they were from where its player stood. Only the pulses of the
+    -- player's floor: one sent upstairs, drawn where it is, would lie over this floor's picture.
     for pass = 1, 3 do
         for i = kept, 1, -1 do
             local snapshot, view = stack[i], layers[i]
-            occluders = i - 1
-            for j = 1, i - 1 do
-                occluderX[j], occluderY[j], occluderFront[j] = stack[j].x, stack[j].y, layers[j].front
-            end
-            EchoPainter.begin(p, snapshot.viewX or snapshot.x, snapshot.viewY or snapshot.y, EchoPainter.LIVE)
-            if pass == 1 then
-                drawFloor(snapshot, view.front, view.visibility, now, view.floorCount)
-            elseif pass == 2 then
-                if view.ringOn then
-                    drawFront(snapshot, view)
+            if onFloor(snapshot) then
+                setOccluders(stack, layers, i)
+                EchoPainter.begin(p, snapshot.viewX or snapshot.x, snapshot.viewY or snapshot.y, EchoPainter.LIVE)
+                if pass == 1 then
+                    drawFloor(snapshot, view.front, view.visibility, now, view.floorCount)
+                elseif pass == 2 then
+                    if view.ringOn then
+                        drawFront(snapshot, view)
+                    end
+                else
+                    count = count + drawSnapshot(snapshot, view.front, view.visibility, now, view.reach)
                 end
-            else
-                count = count + drawSnapshot(snapshot, view.front, view.visibility, now, view.reach)
             end
         end
     end
@@ -401,16 +419,15 @@ local function redraw(playerIndex, player, stack, layers, p, depth, left, top, r
     EchoPainter.leaveRoomForText(player, p)
     -- Drawn once already under the figure: a second glow there would be brighter than elsewhere.
     EchoPainter.setGlow(false)
-    drawingPlayer = playerIndex
+    drawingPlayer, drawingFloor = playerIndex, Projection.floorOf(player:getZ())
     inFrontOf, nearX, nearY = depth, player:getX(), player:getY()
     for i = #stack, 1, -1 do
         local snapshot, view = stack[i], layers[i]
-        occluders = i - 1
-        for j = 1, i - 1 do
-            occluderX[j], occluderY[j], occluderFront[j] = stack[j].x, stack[j].y, layers[j].front
+        if onFloor(snapshot) then
+            setOccluders(stack, layers, i)
+            EchoPainter.begin(p, snapshot.viewX or snapshot.x, snapshot.viewY or snapshot.y, EchoPainter.LIVE)
+            drawSnapshot(snapshot, view.front, view.visibility, frameNow, view.reach)
         end
-        EchoPainter.begin(p, snapshot.viewX or snapshot.x, snapshot.viewY or snapshot.y, EchoPainter.LIVE)
-        drawSnapshot(snapshot, view.front, view.visibility, frameNow, view.reach)
     end
 end
 
