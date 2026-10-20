@@ -11,8 +11,10 @@ local tests = {}
 local function withoutFrames(test)
     local real = getTexture
     getTexture = function(path)
-        if path == FigureFrames.texture then
-            return nil
+        for _, set in pairs(FigureFrames.sets) do
+            if path == set.texture then
+                return nil
+            end
         end
         return real(path)
     end

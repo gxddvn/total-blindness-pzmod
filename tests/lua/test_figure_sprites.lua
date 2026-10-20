@@ -45,8 +45,8 @@ function tests.frames_wrap_around_their_pose()
         "and the one before the first is the last")
     T.truthy(FigureSprites.frame(FigureSprites.ZOMBIE, "crawl", 5, 1) ~= nil, "zombies crawl")
     T.eq(FigureSprites.frame(FigureSprites.ZOMBIE, "dance", 1, 1), nil, "no such pose")
-    for set, poses in pairs(FigureFrames.sets) do
-        for pose, byDirection in pairs(poses) do
+    for set, entry in pairs(FigureFrames.sets) do
+        for pose, byDirection in pairs(entry.poses) do
             T.eq(#byDirection, 8, set .. " " .. pose .. " faces eight ways")
         end
     end
@@ -67,14 +67,19 @@ function tests.a_frame_stands_on_its_feet_and_shows_its_own_piece_of_the_texture
     local left, top, right, bottom = FigureSprites.draw(PROJ, frame, 1, 0, 0)
     T.eq(#quads, 1, "one quad")
     local footX, footY = 500 + 64, 400 + 32
-    T.near(left, footX - frame[5], 1e-9, "its feet where the character stands: across")
-    T.near(top, footY - frame[6], 1e-9, "and down")
-    T.near(right - left, frame[3], 1e-9, "at zoom 1 a pixel of the frame is a pixel on screen")
-    T.near(quads[1].u1, frame[1] / FigureFrames.width, 1e-9, "its piece of the texture: left")
-    T.near(quads[1].v3, (frame[2] + frame[4]) / FigureFrames.height, 1e-9, "and bottom")
+    local scale = 192 / FigureFrames.levelPx -- the frames are finer than zoom 1 (design D12)
+    T.near(left, footX - frame[5] * scale, 1e-9, "its feet where the character stands: across")
+    T.near(top, footY - frame[6] * scale, 1e-9, "and down")
+    T.near(right - left, frame[3] * scale, 1e-9, "at zoom 1 a level is 192 px, however fine the frame")
+    local zombies = FigureFrames.sets.zombie
+    T.near(quads[1].u1, frame[1] / zombies.width, 1e-9, "its piece of its set's texture: left")
+    T.near(quads[1].v3, (frame[2] + frame[4]) / zombies.height, 1e-9, "and bottom")
+    local person = FigureSprites.frame(FigureSprites.PERSON, "stand", 1, 1)
+    FigureSprites.draw(PROJ, person, 1, 0, 0)
+    T.near(quads[2].u1, person[1] / FigureFrames.sets.person.width, 1e-9, "people from theirs")
     local zoomedOut = { wx = 0, wy = 0, wz = 0, ox = 500, oy = 400, ax = 32, ay = 16, bx = -32, by = 16, cx = 0, cy = -96 }
     local l2, _, r2 = FigureSprites.draw(zoomedOut, frame, 1, 0, 0)
-    T.near(r2 - l2, frame[3] / 2, 1e-9, "zoomed out, half the size")
+    T.near(r2 - l2, frame[3] * scale / 2, 1e-9, "zoomed out, half the size")
     FigureSprites._reset()
 end
 
@@ -84,6 +89,23 @@ function tests.without_the_texture_figures_are_drawn_by_line()
     FigureSprites._reset()
     T.eq(FigureSprites.available(), false, "no frames")
     getTexture = real
+    FigureSprites._reset()
+end
+
+function tests.textures_load_uncompressed_when_the_game_lets_lua_ask()
+    local asked = {}
+    Texture = { getSharedTexture = function(path, flags)
+        asked[#asked + 1] = { path, flags }
+        return FAKE_TEXTURE
+    end }
+    FigureSprites._reset()
+    T.truthy(FigureSprites.available(), "loaded")
+    T.truthy(#asked >= 2, "each set's texture asked for")
+    T.eq(asked[1][2], 0, "with no flags: no compression")
+    Texture = { getSharedTexture = function() error("no such overload") end }
+    FigureSprites._reset()
+    T.truthy(FigureSprites.available(), "when that fails, getTexture")
+    Texture = nil
     FigureSprites._reset()
 end
 

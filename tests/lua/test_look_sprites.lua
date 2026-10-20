@@ -34,18 +34,18 @@ local function frameOf(id, index)
 end
 
 function tests.every_layer_has_a_frame_for_every_pose_facing_and_phase()
-    local perFacing = 0
-    for _, pose in ipairs(LookFrames.poses) do
-        perFacing = perFacing + pose[2]
-    end
     local count = 0
     for id, entry in pairs(LookFrames.layers) do
+        local expected = 0
+        for _, pose in ipairs(LookFrames.poses) do
+            expected = expected + ((entry[4] == 8 or pose[2] == 1) and 8 or 5) * pose[2]
+        end
         local frames = 0
         for _ in string.gmatch(entry[5], "[^;]+") do
             frames = frames + 1
         end
         T.truthy(entry[4] == 5 or entry[4] == 8, id .. ": five or eight facings")
-        T.eq(frames, perFacing * entry[4], id .. ": a frame for each pose, facing and phase")
+        T.eq(frames, expected, id .. ": a frame for each pose, facing and phase")
         count = count + 1
     end
     T.truthy(count > 60, "bodies, clothes, hats, bags, hair and beards")
@@ -55,23 +55,23 @@ function tests.every_layer_has_a_frame_for_every_pose_facing_and_phase()
     end
 end
 
-function tests.mirrored_facings_take_their_twin_half_a_stride_on()
+function tests.strides_mirror_their_twin_half_a_stride_on_poses_held_still_do_not()
     local i, flip = LookSprites.frameIndex(5, "stand", 1, 1)
     T.eq(i, 1, "standing east: the first frame")
     T.eq(flip, false, "as rendered")
     i, flip = LookSprites.frameIndex(5, "stand", 3, 1)
-    T.eq(i, 1, "south is east's mirror image")
-    T.eq(flip, true, "flipped")
-    T.eq(LookSprites.frameIndex(5, "stand", 6, 1), 5, "north-west: the fifth rendered facing")
-    T.eq(LookSprites.frameIndex(5, "stand", 8, 1), 3, "north-east: south-west's mirror")
+    T.eq(i, 3, "standing south: its own frame (a pose held still has all eight)")
+    T.eq(flip, false, "not mirrored: the other knee would be down")
+    T.eq(LookSprites.frameIndex(5, "stand", 8, 1), 8, "north-east too")
     i, flip = LookSprites.frameIndex(5, "walk", 1, 1)
-    T.eq(i, 6, "walking starts after standing's five")
+    T.eq(i, 9, "walking starts after standing's eight")
     i, flip = LookSprites.frameIndex(5, "walk", 3, 1)
-    T.eq(i, 10, "walking south: east's stride half a cycle on (its fifth of eight), the other foot forward")
+    T.eq(i, 13, "walking south: east's stride half a cycle on (its fifth of eight), the other foot forward")
     T.eq(flip, true, "flipped")
-    T.eq(LookSprites.frameIndex(5, "walk", 7, 2), 6 + 3 * 8 + 5, "north: west's sixth")
-    T.eq(LookSprites.frameIndex(5, "walk", 2, 9), 6 + 8, "frame numbers wrap round the stride")
-    T.eq(LookSprites.frameIndex(5, "walk", 2, 0), 6 + 8 + 7, "and backwards, without the game's negative remainder")
+    T.eq(LookSprites.frameIndex(5, "walk", 7, 2), 9 + 3 * 8 + 5, "north: west's sixth")
+    T.eq(LookSprites.frameIndex(5, "walk", 2, 9), 9 + 8, "frame numbers wrap round the stride")
+    T.eq(LookSprites.frameIndex(5, "walk", 2, 0), 9 + 8 + 7, "and backwards, without the game's negative remainder")
+    T.eq(LookSprites.frameIndex(5, "run", 1, 1), 9 + 5 * 8, "running after walking's five facings")
     i, flip = LookSprites.frameIndex(8, "walk", 3, 1)
     T.eq(i, 8 + 2 * 8 + 1, "a bag on one side has all eight facings")
     T.eq(flip, false, "none mirrored")
@@ -93,28 +93,30 @@ function tests.a_look_is_outlined_once_edged_dark_then_toned_back_to_front()
     T.near(quads[12].r, 0.4, 1e-9, "the cap over it in its own")
     local fill = frameOf("m_body_head", LookSprites.frameIndex(5, "stand", 2, 1))
     local footX, footY = 500 + 64, 400 + 32
-    T.near(quads[11].x1, footX - fill[5], 1e-9, "the layer's feet where the character stands: across")
-    T.near(quads[11].y1, footY - fill[6], 1e-9, "and down")
+    local scale = 192 / LookFrames.levelPx -- the frames are finer than zoom 1 (design D12)
+    T.near(quads[11].x1, footX - fill[5] * scale, 1e-9, "the layer's feet where the character stands: across")
+    T.near(quads[11].y1, footY - fill[6] * scale, 1e-9, "and down")
     T.near(quads[11].u1, fill[1] / LookFrames.layers.m_body_head[2], 1e-9, "its piece of the texture")
-    T.near(quads[3].x1, quads[11].x1 + 1, 1e-9, "a dark copy one pixel aside")
+    T.near(quads[3].x1, quads[11].x1 + 1, 1e-9, "a dark copy one screen pixel aside at zoom 1")
     local halo = frameOf("m_body_head", LookSprites.frameIndex(5, "stand", 2, 1))
-    T.near(quads[1].x3 - quads[1].x1, halo[9] * 2, 1e-9, "the halo, stored at half size, drawn full size")
+    T.near(quads[1].x3 - quads[1].x1, halo[9] * 2 * scale, 1e-9, "the halo, stored at half size, drawn full size")
     T.truthy(left <= quads[11].x1 and right >= quads[11].x3 and top <= quads[11].y1 and bottom >= quads[11].y3,
         "the box drawn holds the figure")
     LookSprites._reset()
 end
 
-function tests.a_mirrored_facing_flips_its_frame()
+function tests.a_mirrored_stride_flips_its_frame()
     local quads = capture()
     local look = { { "m_body_torso", 1 } }
     LookSprites.ready(look)
-    LookSprites.draw(PROJ, look, "stand", 3, 1, 1, 0, 0)
-    local fill = frameOf("m_body_torso", 1)
+    LookSprites.draw(PROJ, look, "walk", 3, 1, 1, 0, 0)
+    local fill = frameOf("m_body_torso", 9 + 4)
     local fillQuad = quads[#quads]
     local width = LookFrames.layers.m_body_torso[2]
     T.near(fillQuad.u1, (fill[1] + fill[3]) / width, 1e-9, "the left edge shows the frame's right")
     T.near(fillQuad.u3, fill[1] / width, 1e-9, "and the right its left")
-    T.near(fillQuad.x1, 500 + 64 - (fill[3] - fill[5]), 1e-9, "the feet mirrored too")
+    local scale = 192 / LookFrames.levelPx
+    T.near(fillQuad.x1, 500 + 64 - (fill[3] - fill[5]) * scale, 1e-9, "the feet mirrored too")
     LookSprites._reset()
 end
 

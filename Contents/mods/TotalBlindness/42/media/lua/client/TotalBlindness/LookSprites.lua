@@ -3,8 +3,9 @@
 ---texture per layer in media/ui/TotalBlindness/Look, their frames in LookFrames). A look is drawn in three passes so
 ---that the whole figure gets one outline: every layer's halo in white, every layer a pixel out each way in black
 ---(the dark gap inside the outline), then every layer in its tone, back to front. Layers rendered in five facings
----give the other three as mirror images, half a stride on. A layer's texture is loaded the first time it is asked
----for; a look is drawn only once all of its textures have loaded (ready).
+---give the other three as mirror images, half a stride on. A layer's texture is loaded (uncompressed,
+---FigureSprites.loaded) the first time it is asked for; a look is drawn only once all of its textures have loaded
+---(ready). Frames are twice as fine as zoom 1 and smoothed (design D12).
 local Log = require("TotalBlindness/Log")
 local LinePainter = require("TotalBlindness/LinePainter")
 local Projection = require("TotalBlindness/Projection")
@@ -16,16 +17,18 @@ local LookSprites = {}
 local RENDERED_SLOT = { [1] = 1, [2] = 2, [4] = 3, [5] = 4, [6] = 5 } -- a five-facing layer's facings, in its order
 local MIRROR = { [3] = 1, [7] = 5, [8] = 4 }                          -- the facings it shows as its twin's mirror image
 local FIELDS = 12 -- a frame: fill x, y, w, h, feet x, y; halo x, y, w, h (half size), feet x, y (full size)
-local GAP = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } -- the dark gap: each layer one pixel out each way
+local GAP_PX = LookFrames.levelPx / 192 -- the dark gap: each layer a screen pixel out each way at zoom 1
+local GAP = { { GAP_PX, 0 }, { -GAP_PX, 0 }, { 0, GAP_PX }, { 0, -GAP_PX } }
 
--- pose -> { first frame of the pose in a five-facing layer, in an eight-facing one, phases }
+-- pose -> { first frame of the pose in a five-facing layer, in an eight-facing one, phases }. A pose held still (one
+-- phase) has all eight facings in every layer: its mirror image would put the other knee down.
 local poses = {}
 do
     local five, eight = 0, 0
     for _, entry in ipairs(LookFrames.poses) do
         local name, phases = entry[1], entry[2]
         poses[name] = { five, eight, phases }
-        five, eight = five + 5 * phases, eight + 8 * phases
+        five, eight = five + (phases == 1 and 8 or 5) * phases, eight + 8 * phases
     end
 end
 
@@ -39,7 +42,7 @@ function LookSprites.phases(pose)
 end
 
 ---Pure: where a pose's frame for a facing (1..8) and frame number (any integer) is in a layer rendered in `dirs`
----(5 or 8) facings: the frame's index (1-based) and whether it is shown mirrored.
+---(5 or 8) facings: the frame's index (1-based) and whether it is shown mirrored (a stride, in a five-facing layer).
 ---@return integer|nil index, boolean flip
 function LookSprites.frameIndex(dirs, pose, direction, k)
     local p = poses[pose]
@@ -50,6 +53,8 @@ function LookSprites.frameIndex(dirs, pose, direction, k)
     k = FigureSprites.wrap(math.floor(k or 1) - 1, phases)
     if dirs == 8 then
         return p[2] + (direction - 1) * phases + k + 1, false
+    elseif phases == 1 then
+        return p[1] + direction, false
     end
     local flip = false
     if MIRROR[direction] ~= nil then
@@ -68,49 +73,6 @@ local function parse(text)
         out[#out + 1] = tonumber(number)
     end
     return out
-end
-
-local measuring
-local function height()
-    return measuring:getHeight()
-end
-
-local function extents()
-    return measuring:getXStart(), measuring:getYStart(), measuring:getXEnd(), measuring:getYEnd()
-end
-
--- Loads a layer's frames and asks for its texture; true once the texture has loaded.
-local function prepare(layer)
-    if layer.ready then
-        return true
-    end
-    if not layer.tried then
-        layer.tried = true
-        layer.texture = getTexture(layer.path)
-        if layer.texture == nil then
-            Log.warn("look layer texture not found (" .. tostring(layer.path) .. "); the default figure is drawn")
-            return false
-        end
-    end
-    if layer.texture == nil then
-        return false
-    end
-    -- A texture still loading has no height: wait for it. Its UV getters have no vanilla Lua caller (FigureSprites):
-    -- read in pcall, and if they fail, the texture is taken as a power of two (UVs 0..1).
-    measuring = layer.texture
-    local hasHeight, h = pcall(height)
-    local ok, xs, ys, xe, ye = pcall(extents)
-    measuring = nil
-    if not hasHeight or h == nil or h <= 0 then
-        return false
-    end
-    if not ok then
-        xs, ys, xe, ye = 0, 0, 1, 1
-    end
-    layer.u0, layer.v0 = xs, ys
-    layer.uScale, layer.vScale = (xe - xs) / layer.width, (ye - ys) / layer.height
-    layer.ready = true
-    return true
 end
 
 local function layerFor(id)
@@ -135,7 +97,7 @@ function LookSprites.ready(look)
     local all = true
     for i = 1, #look do
         local layer = layerFor(look[i][1])
-        if layer ~= nil and not prepare(layer) then
+        if layer ~= nil and not FigureSprites.loaded(layer, "look layer texture") then
             all = false
         end
     end
