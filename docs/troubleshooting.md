@@ -71,6 +71,13 @@ With `-debug`, Lua errors also show an on-screen error counter.
   shapes; small things (glasses, jewellery, pads, gloves, scarves, masks) are left out on purpose, and patterns are
   not shown, only tones. If a big item is missing or plainly wrong (a coat drawn as a cap), send its name and a
   screenshot.
+- **Your character does not swing, or holds nothing.** Look for `Events.OnWeaponSwing is not available` or
+  `reading the player's swing failed` (no swings), `reading the player's look (weapon) failed` (nothing in hand).
+- **The game stops for a moment when you put on something new or take up a weapon.** Its frames' textures load the
+  first time (uncompressed, up to 32 MB each) and then stay loaded, as the game's own do; meanwhile you are the
+  default figure. If it goes on happening, or the game runs short of memory after many changes of clothes, say so.
+- **A zombie on the floor stands in the echo.** Look for `reading which side a character lies on failed` (they all lie
+  on their back then) or `reading characters' poses failed`.
 - **Your character does not crouch.** Look for `reading the player's posture (sneaking)` or `(near a wall) failed`.
 - **People and zombies are line figures, not the game's models.** Look for `figure frames (person) not found` or
   `(zombie)` (`media/ui/TotalBlindness_Figures_person.png` or `_zombie.png` is missing from the mod) or `without fills`

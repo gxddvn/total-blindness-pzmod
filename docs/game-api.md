@@ -477,13 +477,31 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   (`m_BaseTextures` in `media/clothing/clothingItems/*.xml`: T-shirts, shirts, shoes) are laid over the skin texture.
   UI images live in texture packs: `media/texturepacks/*.pack` start with `PZPK`, a version (1) and a page count, then
   per page its name, entries (name, x, y, w, h, offset x, offset y, full w, full h) and a PNG of the page.
+- **Swings and what is held** (design D14):
+  - `Events.OnWeaponSwing(character, weapon)` `[bytecode]`: `SwipeStatePlayer` triggers it as a player's swing,
+    shot or shove starts; no vanilla Lua listens to it. `OnWeaponSwingHitPoint` fires at the hit,
+    `OnPlayerAttackFinished` at the end.
+  - The player's animation set picks a swing by the animation variable `Weapon` (`AnimSets/player/melee/1handed`,
+    `2handed`, `heavy`, `ranged/handgun`, `firearm`: `1handed`, `knife`, `2handed`, `spear`, `heavy`, `handgun`,
+    `firearm`) and shoves on `bDoShove` (`shove/ShoveDefault.xml`: `Bob_Shove`). Lua reads them with
+    `getVariableString` / `getVariableBoolean` `[install]` (`ISInventoryPaneContextMenu`: `PerformingAction`). The
+    swings: `Bob_Attack1Hand01_Hit`, `Bob_AttackKnife01_Hit`, `Bob_AttackBat01_Hit`, `Bob_AttackSpear02_Hit`,
+    `Bob_Attack2H_Heavy01_Hit` (2.5 s), `Bob_AttackHandgun`, `Bob_AttackRifle`.
+  - Weapons are static models (`media/scripts/generated/models_weapons.txt`: `mesh = weapons/2handed/Baseballbat`)
+    held at the right hand's prop bone `Bip01_Prop1`, their own origin in the grip; `attachment Bip01_Prop2` places
+    the off hand's. `Events.OnEquipPrimary(player, item)` `[install]` (`FishingHandler.lua`).
+- **Lying on the floor** (design D14): `isOnFloor()` `[install]` (`XpUpdate.lua`), on the front `isFallOnFront()`
+  `[bytecode]`; `IsoZombie.isProne()` is on the floor, crawling or eating. The game's own idles:
+  `Zombie_Idle_FloorOnBack`, `Zombie_Idle_FloorOnFront`.
 - **Loading a texture** `[bytecode]`: `getTexture(path)` is `Texture.getSharedTexture(path)`, which loads with flags
   4 (compressed: `GL_COMPRESSED_RGBA` when the driver has `GL_ARB_texture_compression`) whenever
   `TextureID.useCompression` is on, the game's texture compression option (`textureCompression` in `options.ini`, on by
   default). `Texture.getSharedTexture(path, flags)` takes the flags: 1 nearest minifying, 2 nearest magnifying,
   4 compressed, 64 mipmaps; 0 is uncompressed and smooth. `Texture` is exposed to Lua (vanilla calls its static
   `Texture.getWhite()`); nothing in vanilla Lua passes flags, so the mod asks in `pcall` (`FigureSprites`). A texture
-  is shared by path: whoever loads it first decides its flags.
+  is shared by path: whoever loads it first decides its flags. Flag 32 clamps its edges (`GL_CLAMP_TO_EDGE`); without
+  it the texture wraps round (`GL_REPEAT`, `TextureID`), so smoothing at a frame on the right or bottom edge of an
+  atlas would pull in the far side: the generators keep frames a pixel apart and off those edges.
 - **What a character looks like** (design D11, read by `PlayerLook`):
   - `player:getHumanVisual()`: `getSkinTextureIndex()` (0-based; the skins are `textures/Body/MaleBody01..05`,
     `FemaleBody01..05`) `[install]` (`CharacterCreationMain.lua:1796`), `getHairModel()` and `getBeardModel()` give the

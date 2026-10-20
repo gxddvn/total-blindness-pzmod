@@ -62,6 +62,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V24 | Design D10 from concepts: people and zombies as the game's own models in black and white, the player among the furniture, the car's dashboard | IN PROGRESS |
 | V25 | Design D11 from concepts: the player's own look (body, skin, hair, beard, hat, bag, clothes by class) and crouching | IN PROGRESS |
 | V26 | Design D12 from a concept: figures twice as fine and smoothed, the face's features, textures loaded uncompressed | IN PROGRESS |
+| V27 | Design D14 from a concept: your swing and shove, the weapon in your hands, zombies lying on their back or front | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -869,3 +870,37 @@ around the player and also darkens the character. See design D4.
   keeps zombies and world sounds of the player's floor, `SoundRenderer` draws only their rings and silhouettes, and
   `EcholocationRenderer` only that floor's pulses (a newer pulse elsewhere no longer hides part of one here) and live
   figures still on it. Lua tests: 202.
+
+**V27 swings, weapons in hand, zombies lying (2026-10-20, design D14), awaiting the final test:**
+- The owner: «немає анімації удару, я не розумію коли я бью», and lying zombies stood. A concept
+  (`concept-d14-combat.png`); the owner took B, the swing with the weapon in hand, «але коли немає зброї повинна бути
+  анімація пихання», and the lying zombies as shown.
+- **Swings.** `gen_looks.py` renders eight more poses for every layer, three frames each, from the game's own
+  animations as its animation set picks them by the variable `Weapon` (one-handed, knife, two-handed, spear, heavy,
+  handgun, rifle) and the shove (`Bob_Shove`). They are not cycles: a mirrored facing shows the same moment, flipped
+  (`LookFrames.poses` now says which poses are strides). `PlayerAvatar` starts a swing on `OnWeaponSwing` (read from
+  the bytecode: `SwipeStatePlayer` triggers it; no vanilla Lua listens), its pose by `getVariableString("Weapon")` and
+  `getVariableBoolean("bDoShove")` (nothing held, or shoving: the shove), and shows its frames over 250 to 900 ms.
+- **The weapon in hand.** Seven of the game's own weapons (a pipe, a hunting knife, a baseball bat, a fire axe, a
+  crafted spear, an M9, a hunting rifle) render as layers carried by the right hand's prop bone `Bip01_Prop1`, shaded
+  only; `PlayerLook` adds the one the `Weapon` variable names, over the rest, and reads the look again on
+  `OnEquipPrimary`.
+- **Lying zombies.** `gen_figures.py` renders `Zombie_Idle_FloorOnBack` and `_FloorOnFront` (a larger canvas, so one
+  lying towards the camera is not cut off; the zombie texture grew to 2048x2048); `EcholocationScan` has characters on
+  the floor (`isOnFloor`) lie on their back or front (`isFallOnFront`, in `pcall`), so pulses and heard figures show
+  them so; a person lying shows sitting on the ground.
+- **Every facing its own swing.** `--check` against `--preview` showed a mirrored facing holding the bat in the left
+  hand and swinging another way: swings now render all eight facings in every layer (as poses held still do), and the
+  weapons all eight in every pose, each with only its own swing and the shove (the rest of its frames empty, so they
+  take no texture). `LookSprites.frameIndex` mirrors strides only. After that the swings, shoves and poses held still
+  put together from the textures match the direct renders pixel for pixel, the formerly mirrored facings included.
+- **Textures as full as they go.** A group's frames (a layer's, or the body's parts') fill as many 4096 x 2048
+  textures as they need, each as full as it goes (shelves, each frame on the first with room), and the rest the
+  smallest power of two that holds it; each frame names its texture in `LookFrames.lua` (`textures`; per layer its
+  list), so no texture is bigger than 4096 x 2048 (before: four for the body at half full, and 4096 x 4096 for a
+  boiler suit or a poncho). Frames keep a pixel off the right and bottom edges, as the textures wrap round
+  (`GL_REPEAT` without flag 32 [bytecode]). `--cache` keeps the rendered frames to pack again without rendering.
+  112 layers in 101 textures, 122 MB on disk; a dressed player's look 165-200 MB of video memory (the woman of the
+  concept 164, with a bat 180, the man with a backpack and a cap 198); the package 128 MB; about an hour on 10 cores.
+- Lua tests: 209 (new: swings and shoves, the weapon in the look, lying zombies, every facing its own swing, a layer's
+  frames over several textures).

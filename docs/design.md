@@ -68,6 +68,29 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D14: Your swing, the weapon in your hands, zombies lying down (owner, 2026-10-20)
+
+«Немає анімації удару, я не розумію коли я бью» and «коли зомбі лежить теж не показує що він лежить». A concept
+([concept/concept-d14-combat.png](concept/concept-d14-combat.png)) showed the swing without a weapon (A) and with it in
+hand (B), and a zombie on its back and on its front; the owner: «варіант В, але коли немає зброї повинна бути анімація
+пихання», and the zombies as shown:
+- **Your swing** is the game's own (by the animation variable `Weapon` the game picks its swings by): one-handed,
+  knife, two-handed, spear, heavy, handgun, rifle, three frames each (raised, striking, gone through), from the moment
+  the game starts the swing (`OnWeaponSwing`). With nothing in hand, or shoving, it is the game's shove.
+- **What you hold shows in your right hand** whenever you hold it, as the closest of seven of the game's own weapons
+  (a pipe, a knife, a bat, an axe, a spear, a pistol, a rifle).
+- **The same hand and the game's own swing in every facing.** Found checking the frames against the game's own
+  render: a mirror image (how three of the eight facings of a stride are drawn) holds the weapon in the left hand and
+  swings another way. Swings are rendered in all eight facings, as poses held still are, and the weapon in all eight
+  in every pose.
+- **A zombie lying on the floor** (knocked down, or lying still like the dead) lies on its back or front, as the game
+  has it. A person lying shows sitting on the ground (no frames of their own).
+- **The cost:** the mod grows from 71 to 128 MB; your own look takes about 165-200 MB of video memory instead of 140
+  (frames that need more than one 4096 x 2048 texture fill as many as they need, not one twice as big), the zombies'
+  frames 8 MB more (48 MB with the people's). Textures stay loaded once used, as the game's own do: every new kind of
+  clothing worn adds its own.
+- Refines D10 and D11.
+
 ### D13: Only your own floor (owner's report, 2026-10-20)
 
 «Коли ти знаходишся на інших поверхах будинку, а зомбі десь зверху чи знизу, то в тебе вони зявляються перед носом,

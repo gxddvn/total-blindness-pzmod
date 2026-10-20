@@ -119,17 +119,24 @@ Run it again after a game update that changes characters. `tools/xmodel.py` read
 ### The player's own look
 
 `tools/gen_looks.py` renders the layers the player's own figure is put together from (design D11), twice as fine as
-zoom 1 and smoothed (design D12: `RES`, `SS`; the face's features from the skin's texture), about half an hour on all
+zoom 1 and smoothed (design D12: `RES`, `SS`; the face's features from the skin's texture), about an hour on all
 cores: the body in fifteen parts (head, torso, hips, the limbs left and right), about twenty clothing classes,
-six hats and four bags per sex, fifteen hair shapes and nine beards, in ten poses (standing, walking, running, two ways
-of sitting, four of crouching), each layer in five facings (the other three are mirror images; one-sided bags in
-eight), plus each layer's halo at half size. It writes one texture per layer to `media/ui/TotalBlindness/Look/` (a
-group that needs more than 4096 x 2048, the body's parts, is split in two), `LookFrames.lua` (where each frame is) and `LookData.lua` (which item draws as which class,
-which body parts it hides, its colours, the hair styles and their hat versions). Which mesh an item draws as is decided
-by words in its model's name (`GARMENT_WORDS`, `HAT_WORDS`), hair by its style's name (`HAIR_WORDS`).
-`--preview OUT.png --look man|woman --pose sneakwalk --frame 3 --direction 6` renders a look straight from the game's
-files; `--check OUT.png` with the same options puts it together from the generated textures the way the mod draws it
-(the two should match).
+six hats and four bags per sex, fifteen hair shapes, nine beards and seven weapons in the right hand (design D14), in
+eighteen poses (standing, walking, running, two ways of sitting, four of crouching, and eight swings of three frames:
+seven by the kind of weapon and the shove), plus each layer's halo at half size. Strides render five facings (the
+other three are their mirror images half a stride on); poses held still and swings all eight (mirrored, the other
+knee would be down, the weapon in the other hand), as do one-sided bags and the weapons, which have only their own
+swing and the shove. It writes the textures to `media/ui/TotalBlindness/Look/`: a layer's own, the smallest power of
+two its frames fit in, or when they need more than 4096 x 2048, as many of those as they fill and a smaller one for
+the rest (`m_trousers_a`, `_b`); the body's parts share theirs (`m_body_a`, `_b`, ...). Each frame names its texture
+in `LookFrames.lua`; `LookData.lua` says which item draws as which class, which body parts it hides, its colours,
+the hair styles and their hat versions. Which mesh an item draws as is decided by words in its model's name
+(`GARMENT_WORDS`, `HAT_WORDS`), hair by its style's name (`HAIR_WORDS`). `--cache FRAMES.bin` keeps the rendered
+frames (about 2 GB in memory, 185 MB on disk), and a later run with it packs them again without rendering (frames
+of other layers or poses are rendered again; drop the file after changing the rendering itself).
+`--preview OUT.png --look man|woman|fighter --pose atk_2handed --frame 2 --direction 3` renders a look straight from
+the game's files; `--check OUT.png` with the same options puts it together from the generated textures the way the
+mod draws it (the two should match).
 
 ## CI on GitHub
 

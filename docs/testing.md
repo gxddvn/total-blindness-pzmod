@@ -118,6 +118,12 @@ afterwards before Claude has read `console.txt`.
 5b. **Your look follows your clothes:** take off your jacket or shirt, put on a hat or a cap, a hoodie with the hood
    up (the hair goes under it), a backpack (behind you when you face the camera, on your back when you face away), a
    long coat, shorts. Each change shows within a second or two. *Screenshot two outfits.*
+5d. **Swings** (design D14, the [concept](concept/concept-d14-combat.png)): with empty hands press attack: your
+   figure shoves. Hold a bat (or a pipe, a knife, an axe, a spear, a gun): it shows in your right hand, walking and
+   standing too, and each swing or shot shows raised, striking, gone through. Turn round while holding it and swing
+   facing each way: it stays in the right hand, and the swing is the game's own every way. *Screenshot mid-swing.*
+   Knock a zombie
+   down and pulse: it lies on its back or front, as it lies. *Screenshot.*
 5c. **Crouching** (the [concept](concept/concept-d11-1-crouch.png)): sneak (crouch) standing still: the figure crouches.
    Sneak walking: it walks crouched, the feet keep pace. Crouch next to a wall or a counter: it goes low, as the game
    does by cover, and moves low along it. Run while crouched: it runs crouched. *Screenshot crouched still, sneaking,

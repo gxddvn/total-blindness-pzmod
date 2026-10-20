@@ -1956,6 +1956,41 @@ function shot() {
       label(g, i * cw + 16, 28, title, sub, 0.74);
       g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, 1, cw - 2, ch + head - 2);
     });
+  } else if (layout === 'd14combat') {
+    // 1: your swing (now you stand while you hit): the game's own swing, without the weapon and with it in hand;
+    // 2: a zombie lying on the floor (now it stands): on its back, on its front. The owner's close zoom.
+    const zoom = +(Q.get('zoom') || 0.45), cw = 250, ch = 560, head = 62, rowHead = 40, cx = 960, cy = 520;
+    const rows = [
+      ['1. Удар: зараз фігура просто стоїть, поки ти б\'єш', [
+        ['atk_now_2x', 'Зараз', 'стоїть під час удару'],
+        ['atk_a1_2x', 'A · замах', 'лише тіло, без зброї'], ['atk_a2_2x', 'A · удар', ''], ['atk_a3_2x', 'A · після', ''],
+        ['atk_b1_2x', 'B · замах', 'з битою в руках'], ['atk_b2_2x', 'B · удар', ''], ['atk_b3_2x', 'B · після', '']]],
+      ['2. Зомбі лежить: зараз він стоїть', [
+        ['z_now_2x', 'Зараз', 'стоїть, хоч лежить'], ['z_back_2x', 'Як хочу', 'на спині'],
+        ['z_front_2x', 'Як хочу', 'на животі']]]];
+    canvas.width = cw * 7; canvas.height = rows.length * (ch + head + rowHead);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    const zombieImage = SPRITES.room_z0;
+    rows.forEach(([about, panels], r) => {
+      const oy = r * (ch + head + rowHead);
+      g.save(); g.font = '600 19px -apple-system, "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#c9d6e6';
+      g.fillText(about, 16, oy + 27); g.restore();
+      panels.forEach(([sprite, title, sub], i) => {
+        const off = offscreen();
+        const isZombie = r === 1;
+        if (isZombie) SPRITES.room_z0 = SPRITES[sprite];
+        renderFrame(off.getContext('2d'), options({ style: 'g', scene: 'room', radius: 4, floor: 1, zoom, real: true,
+          selfSprite: isZombie ? 'atk_now_2x' : sprite }));
+        // the zombie stands 2.25 tiles east and 1 south of the player: its panel looks there
+        const px = isZombie ? cx + (2.25 - 1) * 64 / zoom : cx, py = isZombie ? cy + (2.25 + 1) * 32 / zoom + 70 : cy;
+        g.imageSmoothingEnabled = true;
+        g.drawImage(off, px - cw / 2, py - ch / 2, cw, ch, i * cw, oy + rowHead + head, cw, ch);
+        label(g, i * cw + 12, oy + rowHead + 28, title, sub, 0.66);
+        g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, oy + rowHead + 1, cw - 2, ch + head - 2);
+      });
+    });
+    SPRITES.room_z0 = zombieImage;
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
     renderFrame(off.getContext('2d'), o);
@@ -2026,6 +2061,8 @@ if (SHOT) {
   if (Q.has('figs2')) loads.push(loadSprites(Q.get('figs2'), ['sneak_now', 'sneak_idle', 'sneak_walk', 'sneak_low',
     'sneak_run', 'look_default', 'look_woman_A', 'look_woman_B', 'look_man_A', 'look_man_B']));
   if (Q.has('figs3')) loads.push(loadSprites(Q.get('figs3'), ['look_now', 'look_a', 'look_b_2x']));
+  if (Q.has('figs4')) loads.push(loadSprites(Q.get('figs4'), ['atk_now_2x', 'atk_a1_2x', 'atk_a2_2x', 'atk_a3_2x',
+    'atk_b1_2x', 'atk_b2_2x', 'atk_b3_2x', 'z_now_2x', 'z_back_2x', 'z_front_2x']));
   if (Q.has('dash')) loads.push(loadSprites(Q.get('dash'), ['dashboard', 'rj-vehicle_engineguage', 'rj-vehicle_fuelguage-full',
     'vehicle_spedometer', 'ignition', 'icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light',
     'icon_enginetrouble_light', 'icon_trunk_light']));
