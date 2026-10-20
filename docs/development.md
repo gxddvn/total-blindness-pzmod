@@ -109,19 +109,22 @@ loads the crouching and own-look sprites of design D11 (`sneak_*`, `look_*`; `re
 
 `tools/gen_figures.py` renders the figures the mod draws for people and zombies (design D10) from the installed game:
 the body (`media/models_X/Skinned/MaleBody.x`), vanilla animations (`media/anims_X`), clothes as the game lays them
-(textures over the skin, trousers and hair as meshes), in black and white with an outline, in eight directions. It
-writes `media/ui/TotalBlindness_Figures.png` and `client/TotalBlindness/FigureFrames.lua` (a few minutes, pure Python).
+(textures over the skin, trousers and hair as meshes), in black and white with an outline, in eight directions, twice as
+fine as zoom 1 and drawn three times finer still, then averaged (design D12: `RES`, `SS`). It writes
+`media/ui/TotalBlindness_Figures_person.png`, `_zombie.png` and `client/TotalBlindness/FigureFrames.lua` (under a
+minute on all cores, pure Python).
 Run it again after a game update that changes characters. `tools/xmodel.py` reads the game's text `.x` files and
 `tools/render_figure.py` poses and draws one figure; both are pure Python, no image libraries.
 
 ### The player's own look
 
-`tools/gen_looks.py` renders the layers the player's own figure is put together from (design D11), about three minutes
-on all cores: the body in fifteen parts (head, torso, hips, the limbs left and right), about twenty clothing classes,
+`tools/gen_looks.py` renders the layers the player's own figure is put together from (design D11), twice as fine as
+zoom 1 and smoothed (design D12: `RES`, `SS`; the face's features from the skin's texture), about half an hour on all
+cores: the body in fifteen parts (head, torso, hips, the limbs left and right), about twenty clothing classes,
 six hats and four bags per sex, fifteen hair shapes and nine beards, in ten poses (standing, walking, running, two ways
 of sitting, four of crouching), each layer in five facings (the other three are mirror images; one-sided bags in
-eight), plus each layer's halo at half size. It writes one texture per layer to `media/ui/TotalBlindness/Look/`
-(about 15 MB together), `LookFrames.lua` (where each frame is) and `LookData.lua` (which item draws as which class,
+eight), plus each layer's halo at half size. It writes one texture per layer to `media/ui/TotalBlindness/Look/` (a
+group that needs more than 4096 x 2048, the body's parts, is split in two), `LookFrames.lua` (where each frame is) and `LookData.lua` (which item draws as which class,
 which body parts it hides, its colours, the hair styles and their hat versions). Which mesh an item draws as is decided
 by words in its model's name (`GARMENT_WORDS`, `HAT_WORDS`), hair by its style's name (`HAIR_WORDS`).
 `--preview OUT.png --look man|woman --pose sneakwalk --frame 3 --direction 6` renders a look straight from the game's

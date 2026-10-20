@@ -61,6 +61,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V23 | Design D9 from concepts: the floor a pulse went over, pulses from the player's own sounds, characters that stay while heard, the player as a walking white silhouette | IN PROGRESS |
 | V24 | Design D10 from concepts: people and zombies as the game's own models in black and white, the player among the furniture, the car's dashboard | IN PROGRESS |
 | V25 | Design D11 from concepts: the player's own look (body, skin, hair, beard, hat, bag, clothes by class) and crouching | IN PROGRESS |
+| V26 | Design D12 from a concept: figures twice as fine and smoothed, the face's features, textures loaded uncompressed | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -839,3 +840,26 @@ around the player and also darkens the character. See design D4.
   waiting for textures, the look's composition, hats, masks and hair, bags by facing, tints, unknown items, style
   names, re-reading on a change, failures and retries, crouching gaits). Python: the generator's masks, classes, hair
   and packing.
+
+**V26 sharp figures up close (2026-10-20, design D12), awaiting the final test:**
+- The owner saw D11 in the game (no mod errors): «трохи шакально». Up close the frames, made for zoom 1, were stretched
+  about 2.2 times, with stepped edges and a flat face; the game's texture compression (on by default, off on the
+  owner's machine) would also have cut them into blocks. A concept at the owner's zoom (`concept-d12-sharper.png`);
+  the owner took variant 2 for their own look and for zombies and people.
+- **Twice as fine, smoothed.** `render_figure.render` takes `res` (frame pixels per zoom-1 pixel) and `ss` (drawn that
+  many times finer and averaged); its outline is now stamped from the figure's edge only, fast on big canvases.
+  `gen_figures.py` renders at 2x and 3x3 into a texture per set (`TotalBlindness_Figures_person.png` 4096x2048,
+  `_zombie.png` 2048x1024; under a minute on all cores); `gen_looks.py` likewise, each body pixel going whole to the
+  part covering most of it with the whole body's coverage, so the outline is smooth and the parts meet without seams;
+  the face's eyes, brows and mouth come from the skin's texture, folds and seams from the clothes' textures (stronger
+  than before). A group of layers needing more than 4096x2048 (the body's parts) goes into two textures. 72 textures,
+  64 MB on disk (from 15); a dressed player's look about 140 MB of video memory, the people's and zombies' frames 40 MB
+  (from 16).
+- **Poses held still face all eight ways** in every layer (a mirror image would put the other knee down); strides keep
+  five facings and mirror three. `LookSprites.frameIndex` and the generator's frame order follow it; `--check` puts
+  looks together from the textures as the mod does and matched the direct renders, the mirrored strides included (a
+  crouched walk's mirror is a little different: the game's sneaking stride is not symmetric).
+- **Uncompressed.** `FigureSprites` loads every figure and look texture with `Texture.getSharedTexture(path, 0)`
+  (`getTexture` if that fails, logged once); the dark gap of the look scales with the frames.
+- Lua tests: 197 (new: per-set textures, loading uncompressed and falling back, frames for held poses in every
+  facing, finer frames at zoom 1).

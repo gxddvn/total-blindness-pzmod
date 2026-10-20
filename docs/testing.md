@@ -112,6 +112,9 @@ afterwards before Claude has read `console.txt`.
    Stop, or push against a wall: it stands. Turn all the way round: it faces each of eight ways and never turns into a
    stick figure (the V24 bug). Sit on a chair, get into a car, sit on the ground: it sits. *Screenshot standing, one
    mid-stride, one sitting.* The bottom-left debug line shows `Echolocation 0 (range 4.0)`.
+5a2. **Sharp up close** (design D12, the [concept](concept/concept-d12-sharper.png)): zoom all the way in: your
+   figure stays sharp, its edges smooth, its face has eyes and a mouth, its clothes their folds; a pulse's zombie the
+   same. *Screenshot zoomed in.*
 5b. **Your look follows your clothes:** take off your jacket or shirt, put on a hat or a cap, a hoodie with the hood
    up (the hair goes under it), a backpack (behind you when you face the camera, on your back when you face away), a
    long coat, shorts. Each change shows within a second or two. *Screenshot two outfits.*

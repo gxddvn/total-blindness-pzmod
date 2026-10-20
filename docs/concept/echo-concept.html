@@ -1346,7 +1346,7 @@ let REAL = false;
 function loadSprites(dir, names) {
   return Promise.all(names.map((n) => new Promise((done) => {
     const img = new Image();
-    img.onload = () => { SPRITES[n] = img; done(); };
+    img.onload = () => { img.res = /_2x$/.test(n) ? 2 : 1; SPRITES[n] = img; done(); };
     img.onerror = () => done();
     img.src = 'file://' + dir.replace(/\/$/, '') + '/' + n + '.png';
   })));
@@ -1355,7 +1355,8 @@ function loadSprites(dir, names) {
 // renderPoly does with a grey colour.
 let spriteScratch = null;
 function drawSprite(img, x, y, z, brightness) {
-  const foot = P(x, y, z), w = img.width / ZOOM, h = img.height / ZOOM, b = clamp(brightness, 0, 1);
+  const res = img.res || 1, foot = P(x, y, z), w = img.width / ZOOM / res, h = img.height / ZOOM / res,
+    b = clamp(brightness, 0, 1);
   let src = img;
   if (b < 0.999) {
     spriteScratch = spriteScratch || document.createElement('canvas');
@@ -1936,6 +1937,25 @@ function shot() {
         g.strokeRect(c * cw * k + 1, oy + rowHead + 1, cw * k - 2, ch * k + head - 2);
       });
     });
+  } else if (layout === 'd12sharp') {
+    // Sharper own figure: the owner's woman walking at their close zoom (the game stretches 1x frames about 2.2 times),
+    // now, smoothed with face and folds at the same size, and the same at twice the frames' resolution.
+    const zoom = +(Q.get('zoom') || 0.45), cw = 440, ch = 620, head = 62, cx = 960, cy = 520;
+    const panels = [['look_now', 'Зараз', 'зубчасті краї, рівне обличчя, розмито'],
+      ['look_a', 'Варіант 1', 'згладжено, обличчя й складки одягу; пам\'ять та сама'],
+      ['look_b_2x', 'Варіант 2', 'те саме удвічі різкіше; мод +45 МБ, відеопам\'ять ×4']];
+    canvas.width = cw * panels.length; canvas.height = ch + head;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([sprite, title, sub], i) => {
+      const off = offscreen();
+      renderFrame(off.getContext('2d'), options({ style: 'g', scene: 'room', radius: 4, floor: 1, zoom, real: true,
+        selfSprite: sprite }));
+      g.imageSmoothingEnabled = true;
+      g.drawImage(off, cx - cw / 2, cy - ch / 2, cw, ch, i * cw, head, cw, ch);
+      label(g, i * cw + 16, 28, title, sub, 0.74);
+      g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, 1, cw - 2, ch + head - 2);
+    });
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
     renderFrame(off.getContext('2d'), o);
@@ -2005,6 +2025,7 @@ if (SHOT) {
     'self_sit', 'room_z0', 'yard_z0', 'yard_z1', 'yard_z2']));
   if (Q.has('figs2')) loads.push(loadSprites(Q.get('figs2'), ['sneak_now', 'sneak_idle', 'sneak_walk', 'sneak_low',
     'sneak_run', 'look_default', 'look_woman_A', 'look_woman_B', 'look_man_A', 'look_man_B']));
+  if (Q.has('figs3')) loads.push(loadSprites(Q.get('figs3'), ['look_now', 'look_a', 'look_b_2x']));
   if (Q.has('dash')) loads.push(loadSprites(Q.get('dash'), ['dashboard', 'rj-vehicle_engineguage', 'rj-vehicle_fuelguage-full',
     'vehicle_spedometer', 'ignition', 'icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light',
     'icon_enginetrouble_light', 'icon_trunk_light']));

@@ -477,6 +477,13 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   (`m_BaseTextures` in `media/clothing/clothingItems/*.xml`: T-shirts, shirts, shoes) are laid over the skin texture.
   UI images live in texture packs: `media/texturepacks/*.pack` start with `PZPK`, a version (1) and a page count, then
   per page its name, entries (name, x, y, w, h, offset x, offset y, full w, full h) and a PNG of the page.
+- **Loading a texture** `[bytecode]`: `getTexture(path)` is `Texture.getSharedTexture(path)`, which loads with flags
+  4 (compressed: `GL_COMPRESSED_RGBA` when the driver has `GL_ARB_texture_compression`) whenever
+  `TextureID.useCompression` is on, the game's texture compression option (`textureCompression` in `options.ini`, on by
+  default). `Texture.getSharedTexture(path, flags)` takes the flags: 1 nearest minifying, 2 nearest magnifying,
+  4 compressed, 64 mipmaps; 0 is uncompressed and smooth. `Texture` is exposed to Lua (vanilla calls its static
+  `Texture.getWhite()`); nothing in vanilla Lua passes flags, so the mod asks in `pcall` (`FigureSprites`). A texture
+  is shared by path: whoever loads it first decides its flags.
 - **What a character looks like** (design D11, read by `PlayerLook`):
   - `player:getHumanVisual()`: `getSkinTextureIndex()` (0-based; the skins are `textures/Body/MaleBody01..05`,
     `FemaleBody01..05`) `[install]` (`CharacterCreationMain.lua:1796`), `getHairModel()` and `getBeardModel()` give the

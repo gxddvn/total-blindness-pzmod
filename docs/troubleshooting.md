@@ -72,8 +72,11 @@ With `-debug`, Lua errors also show an on-screen error counter.
   not shown, only tones. If a big item is missing or plainly wrong (a coat drawn as a cap), send its name and a
   screenshot.
 - **Your character does not crouch.** Look for `reading the player's posture (sneaking)` or `(near a wall) failed`.
-- **People and zombies are line figures, not the game's models.** Look for `figure frames not found`
-  (`media/ui/TotalBlindness_Figures.png` is missing from the mod) or `without fills` (the game refused the quad call).
+- **People and zombies are line figures, not the game's models.** Look for `figure frames (person) not found` or
+  `(zombie)` (`media/ui/TotalBlindness_Figures_person.png` or `_zombie.png` is missing from the mod) or `without fills`
+  (the game refused the quad call).
+- **Figures look blocky or smeared up close.** Look for `loading textures uncompressed failed`: the frames then load as
+  the game loads other textures, compressed when its texture compression option is on (Options, Display).
   Line figures only when facing some ways (north, north-east, north-west, west) were the first V24 build's bug (the
   game's `%`, docs/game-api.md §8), fixed since; if they come back, send a screenshot with the way the figure faced.
 - **Furniture in front of you does not cover you** (or covers you when it is behind you). Look for `drawing pulses

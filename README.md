@@ -9,8 +9,8 @@ own picture, while the real world goes on. The click is a real noise, so zombies
 > **Status: prototype.** All of spec v2 and the spec v3 picture in its look G are built and statically checked (unit
 > tests, the game's own files and bytecode, code reviews). Look G was chosen from a concept and seen in the game once;
 > the floor, the echoes of your own sounds, characters you keep hearing (design D9), people and zombies as the
-> game's own models in black and white (design D10) and your own look with crouching (design D11) are built from
-> concepts and not yet seen in the game.
+> game's own models in black and white (design D10), your own look with crouching (design D11, seen once) and
+> sharper figures up close (design D12) are built from concepts; D12 is not yet seen in the game.
 > See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
 
 ## How it plays

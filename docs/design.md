@@ -68,6 +68,23 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D12: Sharp figures up close (owner, 2026-10-19)
+
+After seeing D11 in the game the owner found their character «трохи шакально». Up close the game stretched the frames
+(made for zoom 1) about 2.2 times, their edges were stepped, the face was a flat patch; with the game's texture
+compression (on by default; off on the owner's machine) they would have been blocky too. A concept at the owner's zoom
+([concept/concept-d12-sharper.png](concept/concept-d12-sharper.png)) showed now, smoothed at the same size (variant 1)
+and the same twice as fine (variant 2); the owner took variant 2, for zombies and other people too:
+- **Frames twice as fine** (384 px a level), drawn three times finer still and averaged down: sharp up close, smooth
+  edges, the face's eyes, brows and mouth from the skin's own texture, folds and seams from the clothes' textures.
+- **Textures load uncompressed** (`Texture.getSharedTexture(path, 0)`; `getTexture` when that fails).
+- **Poses held still face all eight ways** (standing, sitting, crouched, low): a mirror image would put the other knee
+  down, and the figure would change knees as it turned. Strides keep five facings and mirror the other three half a
+  stride on.
+- **The cost:** the mod grows by about 45 MB; your own look takes about 140 MB of video memory instead of 35, the
+  people's and zombies' frames 40 MB instead of 16.
+- Refines D10 and D11.
+
 ### D11: You as everyone sees you, crouching too (owner, 2026-10-19)
 
 After playing D10 the owner found three things: «під деякими углами все одно бачимо стару графіку» (also zombies «іноді
