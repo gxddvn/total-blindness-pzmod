@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Generates the mod's figure frames (design D10): people and zombies as the game's own models in black and white with
-an outline, seen from the game's isometric camera in eight directions, packed into one texture
-(media/ui/TotalBlindness_Figures.png) with their places in client/TotalBlindness/FigureFrames.lua.
+an outline, seen from the game's isometric camera in eight directions, packed into a texture per set
+(media/ui/TotalBlindness_Figures_person.png, _zombie.png) with their places in
+client/TotalBlindness/FigureFrames.lua.
 
 Every frame is rendered by tools/render_figure.py from the installed game's files: the body model, vanilla animations
 and clothes (people: a checked shirt, jeans, shoes, short hair, a white outline with a dark gap; zombies: a zombie's
 skin, a white T-shirt, jeans, shoes, a red outline). Echolocation shows shapes, not clothes, so every person and
-every zombie wears the same. Frames are at zoom 1 with 2x tiles (192 px a level); the mod scales them with the zoom.
+every zombie wears the same. Frames are twice as fine as zoom 1 with 2x tiles (384 px a level, sharp up close),
+drawn three times finer still and averaged down (smooth edges); the mod scales them with the zoom.
 
 Usage (a few minutes; needs the game installed):
     python3 tools/gen_figures.py
 """
 import math
+import multiprocessing
 import os
 import sys
 import tempfile
@@ -21,9 +24,10 @@ import render_figure  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOD = os.path.join(ROOT, "Contents", "mods", "TotalBlindness", "42", "media")
-ATLAS = os.path.join(MOD, "ui", "TotalBlindness_Figures.png")
+UI = os.path.join(MOD, "ui")
 FRAMES_LUA = os.path.join(MOD, "lua", "client", "TotalBlindness", "FigureFrames.lua")
-TEXTURE_PATH = "media/ui/TotalBlindness_Figures.png"
+TEXTURE_PREFIX = "media/ui/"
+RES, SS = 2, 3  # frames twice as fine as zoom 1 with 2x tiles (sharp up close), drawn three times finer and averaged
 
 # Facing directions, 1..8: east, south-east, south, ... going clockwise on the map (y points south), as the Lua side
 # picks them from a character's facing vector (FigureSprites.direction).
@@ -53,8 +57,7 @@ POSES = {
     },
 }
 LOOKS = {"person": PERSON, "zombie": ZOMBIE}
-CANVAS = (260, 260)   # every frame is rendered here, the feet at (130, 221), then cropped
-ATLAS_WIDTH = 2048
+CANVAS = (260, 260)   # every frame is rendered here at zoom 1 (RES times as many pixels), the feet at 50 %, 85 %
 PAD = 1
 
 
@@ -66,81 +69,94 @@ def crop(w, h, rgba):
     return min(xs), min(ys), max(xs) + 1, max(ys) + 1
 
 
-def main():
-    frames = []  # (set, pose, direction, index, w, h, rgba, anchor_x, anchor_y)
-    tmp = tempfile.mkdtemp(prefix="tb_figures_")
-    total = sum(len(phases) for poses in POSES.values() for _, phases in poses.values()) * len(DIRECTIONS)
-    done = 0
-    for set_name, poses in POSES.items():
-        for pose, (anim, phases) in poses.items():
-            for d, facing in enumerate(DIRECTIONS, start=1):
-                for k, phase in enumerate(phases, start=1):
-                    out = os.path.join(tmp, f"{set_name}_{pose}_{d}_{k}.png")
-                    render_figure.render(out, anim, phase, facing, size=CANVAS, **LOOKS[set_name])
-                    w, h, rgba = render_figure.read_png(out)
-                    x0, y0, x1, y1 = crop(w, h, rgba)
-                    cw, ch = x1 - x0, y1 - y0
-                    cut = bytearray(cw * ch * 4)
-                    for y in range(ch):
-                        cut[y * cw * 4:(y + 1) * cw * 4] = rgba[((y0 + y) * w + x0) * 4:((y0 + y) * w + x1) * 4]
-                    anchor_x, anchor_y = w / 2 - x0, h * 0.85 - y0
-                    frames.append((set_name, pose, d, k, cw, ch, cut, anchor_x, anchor_y))
-                    done += 1
-                    print(f"{done}/{total} {set_name} {pose} dir {d} frame {k}", flush=True)
-    # Shelf packing, tallest first.
-    order = sorted(range(len(frames)), key=lambda i: -frames[i][5])
-    places = [None] * len(frames)
+def render_job(job):
+    set_name, pose, d, k, anim, phase, tmp = job
+    out = os.path.join(tmp, f"{set_name}_{pose}_{d}_{k}.png")
+    render_figure.render(out, anim, phase, DIRECTIONS[d - 1], size=CANVAS, res=RES, ss=SS, **LOOKS[set_name])
+    w, h, rgba = render_figure.read_png(out)
+    x0, y0, x1, y1 = crop(w, h, rgba)
+    cw, ch = x1 - x0, y1 - y0
+    cut = bytearray(cw * ch * 4)
+    for y in range(ch):
+        cut[y * cw * 4:(y + 1) * cw * 4] = rgba[((y0 + y) * w + x0) * 4:((y0 + y) * w + x1) * 4]
+    return (set_name, pose, d, k), (cw, ch, bytes(cut), w / 2 - x0, h * 0.85 - y0)
+
+
+def pack(sizes):
+    """Shelf-packs [(w, h)] tallest first into a power-of-two texture: (places, width, height)."""
+    total = sum(w * h for w, h in sizes) or 1
+    width = 64
+    while width * width < total * 1.15 or width < max(w for w, _ in sizes) + 2:
+        width *= 2
+    order = sorted(range(len(sizes)), key=lambda i: -sizes[i][1])
+    places = [None] * len(sizes)
     x = y = shelf = 0
     for i in order:
-        w, h = frames[i][4], frames[i][5]
-        if x + w + PAD > ATLAS_WIDTH:
+        w, h = sizes[i]
+        if x + w + PAD > width:
             x, y, shelf = 0, y + shelf + PAD, 0
         places[i] = (x, y)
         x += w + PAD
         shelf = max(shelf, h)
-    used = y + shelf
     height = 1
-    while height < used:
+    while height < y + shelf:
         height *= 2
-    if height > 4096:
-        raise SystemExit(f"the frames need {used} px of height: more than one texture")
-    atlas = bytearray(ATLAS_WIDTH * height * 4)
-    for i, f in enumerate(frames):
-        fx, fy = places[i]
-        w, h, rgba = f[4], f[5], f[6]
-        for row in range(h):
-            start = ((fy + row) * ATLAS_WIDTH + fx) * 4
-            atlas[start:start + w * 4] = rgba[row * w * 4:(row + 1) * w * 4]
-    os.makedirs(os.path.dirname(ATLAS), exist_ok=True)
-    render_figure.write_png(ATLAS, ATLAS_WIDTH, height, atlas)
-    # The Lua table: set -> pose -> direction -> frames { x, y, w, h, ax, ay } in atlas pixels.
+    return places, width, height
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="tb_figures_")
+    jobs = [(set_name, pose, d, k, anim, phase, tmp)
+            for set_name, poses in POSES.items() for pose, (anim, phases) in poses.items()
+            for d in range(1, len(DIRECTIONS) + 1) for k, phase in enumerate(phases, start=1)]
+    frames = {}
+    with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        for n, (key, frame) in enumerate(pool.imap_unordered(render_job, jobs), start=1):
+            frames[key] = frame
+            print(f"{n}/{len(jobs)} {' '.join(map(str, key))}", flush=True)
+    # One texture per set: people and zombies are never drawn from the same quad, and each fits a 4096 texture.
     lines = ["-- Generated by tools/gen_figures.py from the installed game's own models and animations: do not edit.",
-             "-- Each frame: its place in the texture (x, y, w, h) and where the feet are in it (ax, ay), in pixels at",
-             "-- zoom 1 with 2x tiles (192 px a level). Directions 1..8: east, south-east, south, ... clockwise on the map.",
+             "-- Each set has its texture; each frame its place in it (x, y, w, h) and where the feet are in it (ax, ay),",
+             f"-- in pixels at zoom 1 with 2x tiles times {RES} ({192 * RES} px a level). Directions 1..8: east,",
+             "-- south-east, south, ... clockwise on the map.",
              "return {",
-             f'    texture = "{TEXTURE_PATH}",',
-             f"    width = {ATLAS_WIDTH},",
-             f"    height = {height},",
-             "    levelPx = 192,",
+             f"    levelPx = {192 * RES},",
              "    sets = {"]
     for set_name, poses in POSES.items():
+        keys = [key for key in sorted(frames) if key[0] == set_name]
+        places, width, height = pack([(frames[key][0], frames[key][1]) for key in keys])
+        if height > 4096 or width > 4096:
+            raise SystemExit(f"{set_name}: the frames need {width}x{height}: more than one texture")
+        atlas = bytearray(width * height * 4)
+        placed = {}
+        for key, (fx, fy) in zip(keys, places):
+            w, h, rgba = frames[key][0], frames[key][1], frames[key][2]
+            for row in range(h):
+                start = ((fy + row) * width + fx) * 4
+                atlas[start:start + w * 4] = rgba[row * w * 4:(row + 1) * w * 4]
+            placed[key] = (fx, fy)
+        name = f"TotalBlindness_Figures_{set_name}.png"
+        render_figure.write_png(os.path.join(UI, name), width, height, atlas)
+        print(f"{name}: {width}x{height}, {os.path.getsize(os.path.join(UI, name)) // 1024} KB", flush=True)
         lines.append(f"        {set_name} = {{")
+        lines.append(f'            texture = "{TEXTURE_PREFIX}{name}", width = {width}, height = {height},')
+        lines.append("            poses = {")
         for pose, (_, phases) in poses.items():
-            lines.append(f"            {pose} = {{")
+            lines.append(f"                {pose} = {{")
             for d in range(1, len(DIRECTIONS) + 1):
                 parts = []
                 for k in range(1, len(phases) + 1):
-                    i = next(j for j, f in enumerate(frames) if f[:4] == (set_name, pose, d, k))
-                    fx, fy = places[i]
-                    f = frames[i]
-                    parts.append(f"{{ {fx}, {fy}, {f[4]}, {f[5]}, {f[7]:.1f}, {f[8]:.1f} }}")
-                lines.append("                { " + ", ".join(parts) + " },")
-            lines.append("            },")
+                    w, h, _, ax, ay = frames[(set_name, pose, d, k)]
+                    fx, fy = placed[(set_name, pose, d, k)]
+                    parts.append(f"{{ {fx}, {fy}, {w}, {h}, {ax:.1f}, {ay:.1f} }}")
+                lines.append("                    { " + ", ".join(parts) + " },")
+            lines.append("                },")
+        lines.append("            },")
         lines.append("        },")
     lines += ["    },", "}", ""]
     with open(FRAMES_LUA, "w") as out:
         out.write("\n".join(lines))
-    print(f"{len(frames)} frames in {ATLAS_WIDTH}x{height} -> {ATLAS}, {FRAMES_LUA}")
+    print(f"{len(frames)} frames -> {FRAMES_LUA}")
 
 
 if __name__ == "__main__":

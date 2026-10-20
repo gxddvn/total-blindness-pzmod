@@ -341,41 +341,78 @@ def vertex_normals(points, triangles):
     return [[-v[0], -v[1], -v[2]] for v in normals]
 
 
-def finish(canvas, outline, width, levels, gap=0):
-    """The figure in greys with an outline `width` px wide around it, `gap` px off it; returns rgba bytes."""
-    w, h = canvas.w, canvas.h
+def downsample(canvas, ss):
+    """The canvas ss x ss pixels to one: (grey, coverage, w, h), the grey averaged over what the figure covers."""
+    if ss == 1:
+        return canvas.gray, [1.0 if a else 0.0 for a in canvas.alpha], canvas.w, canvas.h
+    w, h = canvas.w // ss, canvas.h // ss
+    total = [0.0] * (w * h)
+    count = [0] * (w * h)
+    cw = canvas.w
+    for k, a in enumerate(canvas.alpha):
+        if a:
+            i = (k // cw // ss) * w + (k % cw) // ss
+            if i < w * h:
+                total[i] += canvas.gray[k]
+                count[i] += 1
+    n = ss * ss
+    gray = [total[i] / count[i] if count[i] else 0.0 for i in range(w * h)]
+    return gray, [count[i] / n for i in range(w * h)], w, h
+
+
+def finish_pixels(gray, alpha, w, h, outline, width, levels, gap=0):
+    """The figure in greys (alpha: how much of each pixel it covers) with an outline `width` px wide around it,
+    `gap` px off it; returns rgba bytes. Edges blend into the outline, or into the clear gap when there is one."""
     lo, hi = levels
     rgba = bytearray(w * h * 4)
-    inside = canvas.alpha
+    inside = [a >= 0.5 for a in alpha]
     reach = gap + width
-    # Distance from each outside pixel to the figure, up to `reach` (+1 for a soft outer edge).
-    near = [math.inf] * (w * h)
+    # Distance from each outside pixel to the figure, up to `reach` (+1 for a soft outer edge): the nearest inside
+    # pixel of an outside one is always on the figure's edge, so only the edge is stamped around.
     offsets = [(dx, dy, math.hypot(dx, dy)) for dx in range(-reach - 1, reach + 2)
                for dy in range(-reach - 1, reach + 2) if math.hypot(dx, dy) <= reach + 1]
-    offsets.sort(key=lambda o: o[2])
-    for y in range(h):
-        for x in range(w):
-            if inside[y * w + x]:
-                continue
-            for dx, dy, d in offsets:
-                xx, yy = x + dx, y + dy
-                if 0 <= xx < w and 0 <= yy < h and inside[yy * w + xx]:
-                    near[y * w + x] = d
-                    break
-    ring = [0.0] * (w * h)
-    for i in range(w * h):
-        d = near[i]
-        if d <= reach + 1 and d > gap:
-            ring[i] = max(0.0, min(1.0, reach + 1 - d, d - gap))
-    for i in range(w * h):
-        if inside[i]:
-            # Brightness lifted towards the light end (gamma), so dark clothes still read on black.
-            g = int(255 * min(1.0, lo + (hi - lo) * canvas.gray[i] ** 0.55))
-            rgba[i * 4:i * 4 + 4] = bytes((g, g, g, 255))
-        elif ring[i] > 0 and outline is not None:
-            rgba[i * 4:i * 4 + 4] = bytes((int(255 * outline[0]), int(255 * outline[1]), int(255 * outline[2]),
-                                           int(255 * ring[i])))
+    near = {}
+    for k in range(w * h):
+        if not inside[k]:
+            continue
+        x, y = k % w, k // w
+        if (x > 0 and inside[k - 1]) and (x < w - 1 and inside[k + 1]) and (y > 0 and inside[k - w]) and \
+                (y < h - 1 and inside[k + w]):
+            continue
+        for dx, dy, d in offsets:
+            xx, yy = x + dx, y + dy
+            if 0 <= xx < w and 0 <= yy < h:
+                kk = yy * w + xx
+                if not inside[kk] and d < near.get(kk, math.inf):
+                    near[kk] = d
+    ring_colour = tuple(int(255 * c) for c in outline) if outline is not None else None
+    for k in range(w * h):
+        a = alpha[k]
+        ring = 0.0
+        d = near.get(k)
+        if ring_colour is not None and d is not None and gap < d <= reach + 1:
+            ring = max(0.0, min(1.0, reach + 1 - d, d - gap))
+        if ring_colour is not None and gap == 0 and 0 < a < 1:
+            ring = 1.0  # no gap: a soft edge blends into the outline
+        if a <= 0:
+            if ring > 0:
+                rgba[k * 4:k * 4 + 4] = bytes(ring_colour + (int(255 * ring),))
+            continue
+        # Brightness lifted towards the light end (gamma), so dark clothes still read on black.
+        v = min(1.0, lo + (hi - lo) * gray[k] ** 0.55)
+        if ring > 0:
+            out_a = a + ring * (1 - a)
+            rgb = [(v * a + ring_colour[c] / 255 * ring * (1 - a)) / out_a for c in range(3)]
+        else:
+            out_a, rgb = a, [v, v, v]
+        rgba[k * 4:k * 4 + 4] = bytes((int(255 * rgb[0]), int(255 * rgb[1]), int(255 * rgb[2]), int(255 * out_a)))
     return rgba
+
+
+def finish(canvas, outline, width, levels, gap=0):
+    """The figure in greys with an outline `width` px wide around it, `gap` px off it; returns rgba bytes."""
+    gray, alpha, w, h = downsample(canvas, 1)
+    return finish_pixels(gray, alpha, w, h, outline, width, levels, gap)
 
 
 # Assets ----------------------------------------------------------------------------------------------------------
@@ -396,10 +433,12 @@ def texture(rel, tint=None):
 
 def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trousers=None, hair=None,
            outline=(1, 1, 1), width=2, zoom=1.0, size=(220, 260), levels=(0.12, 1.0), gap=0, body_name="MaleBody",
-           meshes=(), statics=(), tones=None):
+           meshes=(), statics=(), tones=None, res=1, ss=1):
     """meshes: skinned clothes, bags, hair or beards as (model under models_X, texture under textures, tint or None);
     statics: things a bone carries (a hat on Bip01_Head) as (model, bone, texture, tint), their model in the bone's
-    own space; tones: a grey for each body region (REGIONS) in place of the skin and the clothes laid on it."""
+    own space; tones: a grey for each body region (REGIONS) in place of the skin and the clothes laid on it.
+    res: the picture's pixels per pixel at zoom 1 (2: twice as fine, outline as wide on screen); ss: drawn ss times
+    finer and averaged down, so its edges are smooth."""
     body = load(f"models_X/Skinned/{body_name}.x")
     animation = load(f"anims_X/{anim}.x")
     tracks = next(iter(animation["animations"].values()))
@@ -411,7 +450,8 @@ def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trouse
     standing = skin(body, mesh, bone_worlds(body, {}, 0))  # the bind pose stands: it sets the size, whatever the pose
     height = max(p[1] for p in standing) - min(p[1] for p in standing)
     scale = HEIGHT_LEVELS * TILES_PER_LEVEL / max(height, 1e-6)
-    canvas = Canvas(size[0], size[1], size[0] / 2, size[1] * 0.85, zoom)
+    px = res * ss
+    canvas = Canvas(size[0] * px, size[1] * px, size[0] * px / 2, size[1] * px * 0.85, zoom / px)
     skin_tex = texture("Body/" + skin_name)
     for rel in overlays:
         skin_tex.over(texture("clothes/" + rel))
@@ -446,7 +486,8 @@ def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trouse
                        x * m[2] + y * m[6] + z * m[10] + m[14]] for x, y, z in piece["vertices"]]
             draw_mesh(canvas, points, vertex_normals(points, piece["triangles"]), piece["triangles"], piece["uvs"],
                       tex, facing, scale)
-    write_png(out, size[0], size[1], finish(canvas, outline, width, levels, gap))
+    gray, alpha, w, h = downsample(canvas, ss)
+    write_png(out, w, h, finish_pixels(gray, alpha, w, h, outline, width * res, levels, gap * res))
 
 
 def main(argv=None):

@@ -65,9 +65,10 @@ class LookTests(unittest.TestCase):
     def test_frames_follow_the_order_the_mod_reads_them_in(self):
         keys = gen_looks.frame_keys(gen_looks.RENDERED)
         self.assertEqual(keys[0], ("stand", 1, 1))
-        self.assertEqual(keys[5], ("walk", 1, 1), "after standing's five facings")
-        self.assertEqual(keys[5 + 8], ("walk", 2, 1))
-        self.assertEqual(len(keys), 5 * sum(len(p) for _, p in gen_looks.POSES.values()))
+        self.assertEqual(keys[2], ("stand", 3, 1), "a pose held still has all eight facings")
+        self.assertEqual(keys[8], ("walk", 1, 1), "after standing's eight")
+        self.assertEqual(keys[8 + 8], ("walk", 2, 1))
+        self.assertEqual(len(keys), sum((8 if len(p) == 1 else 5) * len(p) for _, p in gen_looks.POSES.values()))
 
 
 if __name__ == "__main__":

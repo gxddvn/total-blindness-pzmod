@@ -43,6 +43,9 @@ CANVAS = (260, 260)
 ANCHOR = (130, 221)             # the feet, as tools/gen_figures.py's frames
 LIGHT = (0.35, 0.35, 0.868)     # from above, straight from the camera's side: the same for a facing and its mirror
 OUTLINE, GAP = 2, 1             # the people's outline (white, px) and the dark gap inside it, at full size
+AMBIENT = 0.38                  # the light every surface gets; the rest comes from LIGHT by its angle
+RES, SS = 2, 3                  # frames twice as fine as zoom 1 (sharp up close), drawn three times finer and averaged
+GAMMA = 0.55                    # how much the greys are lifted (shade)
 
 # Facings 1..8: east, south-east, south ... clockwise (y points south), as FigureSprites.direction picks them.
 DIRECTIONS = [(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)) for k in range(8)]
@@ -337,9 +340,11 @@ def painted_regions(rel, female):
 class Frame:
     """One pose seen one way: the body's depth and regions, then any number of layers against it."""
 
-    def __init__(self, female, anim, phase, facing):
+    def __init__(self, female, anim, phase, facing, px=1, skin=None):
+        """px: pixels per frame pixel (supersampling or a finer frame); skin: a texture shading the body (the face)."""
         self.female = female
         self.facing = facing
+        self.px = px
         body = rf.load("models_X/Skinned/{}.x".format("FemaleBody" if female else "MaleBody"))
         animation = rf.load(f"anims_X/{anim}.x")
         tracks = next(iter(animation["animations"].values()))
@@ -351,15 +356,17 @@ class Frame:
         standing = rf.skin(body, mesh, rf.bone_worlds(body, {}, 0))
         height = max(p[1] for p in standing) - min(p[1] for p in standing)
         self.scale = rf.HEIGHT_LEVELS * rf.TILES_PER_LEVEL / max(height, 1e-6)
-        w, h = CANVAS
+        w, h = CANVAS[0] * px, CANVAS[1] * px
         self.w, self.h = w, h
+        self.anchor = (ANCHOR[0] * px, ANCHOR[1] * px)
         self.depth = [1e9] * (w * h)
         self.region = [-1] * (w * h)
         self.gray = [0.0] * (w * h)
         self.posed = rf.skin(body, mesh, self.worlds)
         self.vregions = [PARTS.index(r) for r in vertex_parts(mesh)]
         self.triangles = mesh["triangles"]
-        self._raster(self.posed, self.triangles, self.depth, self.gray, self.region, self.vregions)
+        self._raster(self.posed, self.triangles, self.depth, self.gray, self.region, self.vregions,
+                     skin, mesh["uvs"] if skin is not None else None)
         self._depths = {frozenset(): self.depth}
 
     def body_depth(self, hidden):
@@ -380,7 +387,9 @@ class Frame:
         out = []
         for p in points:
             wx, wy, wh = (-p[2] * fx - p[0] * rx) * s, (-p[2] * fy - p[0] * ry) * s, p[1] * s
-            out.append((ANCHOR[0] + (wx - wy) * 64, ANCHOR[1] + (wx + wy) * 32 - wh / rf.TILES_PER_LEVEL * 192,
+            k = self.px
+            out.append((self.anchor[0] + (wx - wy) * 64 * k,
+                        self.anchor[1] + ((wx + wy) * 32 - wh / rf.TILES_PER_LEVEL * 192) * k,
                         -0.612 * (wx + wy) - 0.5 * wh))
         return out, (fx, fy, rx, ry)
 
@@ -395,7 +404,7 @@ class Frame:
         for nv in normals:
             nx, ny, nz = -nv[2] * fx - nv[0] * rx, -nv[2] * fy - nv[0] * ry, nv[1]
             length = math.sqrt(nx * nx + ny * ny + nz * nz) or 1
-            lit.append(0.38 + 0.62 * max(0.0, (nx * lx + ny * ly + nz * lz) / length))
+            lit.append(AMBIENT + (1 - AMBIENT) * max(0.0, (nx * lx + ny * ly + nz * lz) / length))
         w, h = self.w, self.h
         written = set()
         for a, b, c in triangles:
@@ -499,7 +508,7 @@ class Detail(rf.Texture):
         self.mean = max(total / max(count, 1) / 255, 0.05)
 
     def detail(self, g):
-        return max(0.7, min(1.3, (g / self.mean) ** 0.35))
+        return max(0.5, min(1.6, (g / self.mean) ** 0.6))
 
 
 class Plain:
@@ -513,8 +522,8 @@ class Plain:
 
 
 def shade(g):
-    """A layer's stored grey for lighting g (0.38..1): the figure's gamma lift, before the tone multiplies it."""
-    return 0.12 + 0.88 * max(0.0, min(1.0, g)) ** 0.55
+    """A layer's stored grey for lighting g (AMBIENT..1): the figure's gamma lift, before the tone multiplies it."""
+    return 0.12 + 0.88 * max(0.0, min(1.0, g)) ** GAMMA
 
 
 def tone_of(albedo):
@@ -589,28 +598,68 @@ def layer_specs(items, beards):
     return specs
 
 
-def crop(pixels, w, value):
-    """pixels {k: grey} -> (x0, y0, cw, ch, rgba) with value(grey) as the grey, or None."""
-    if not pixels:
+def smooth(pixels, w, ss):
+    """A layer's pixels drawn ss times finer (w: that width) -> {k: (grey, coverage)} at the frame's own pixels."""
+    ow = w // ss
+    acc = {}
+    for k, g in pixels.items():
+        i = (k // w // ss) * ow + (k % w) // ss
+        a = acc.get(i)
+        if a is None:
+            acc[i] = [g, 1]
+        else:
+            a[0] += g
+            a[1] += 1
+    n = ss * ss
+    return {i: (a[0] / a[1], a[1] / n) for i, a in acc.items()}
+
+
+def smooth_parts(regions, w, ss):
+    """The body's parts drawn ss times finer -> {part index: {k: (grey, coverage)}}: each pixel goes whole to the part
+    covering most of it, with the whole body's coverage, so the body's outline is smooth and its parts meet seamlessly."""
+    ow = w // ss
+    acc = {}
+    for part, pixels in regions.items():
+        for k, g in pixels.items():
+            i = (k // w // ss) * ow + (k % w) // ss
+            cell = acc.setdefault(i, {})
+            a = cell.get(part)
+            if a is None:
+                cell[part] = [g, 1]
+            else:
+                a[0] += g
+                a[1] += 1
+    n = ss * ss
+    out = {}
+    for i, cell in acc.items():
+        part, (total, count) = max(cell.items(), key=lambda item: item[1][1])
+        out.setdefault(part, {})[i] = (total / count, sum(a[1] for a in cell.values()) / n)
+    return out
+
+
+def crop(fill, w):
+    """fill {k: (grey, coverage)} -> (x0, y0, cw, ch, rgba): the grey lifted (shade), the coverage as alpha; or None."""
+    if not fill:
         return None
-    xs = [k % w for k in pixels]
-    ys = [k // w for k in pixels]
+    xs = [k % w for k in fill]
+    ys = [k // w for k in fill]
     x0, y0, x1, y1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
     cw, ch = x1 - x0, y1 - y0
     rgba = bytearray(cw * ch * 4)
-    for k, g in pixels.items():
+    for k, (g, coverage) in fill.items():
         i = ((k // w - y0) * cw + (k % w - x0)) * 4
-        v = value(g)
-        rgba[i:i + 4] = bytes((v, v, v, 255))
+        v = int(255 * shade(g))
+        rgba[i:i + 4] = bytes((v, v, v, min(255, int(255 * coverage + 0.5))))
     return x0, y0, cw, ch, bytes(rgba)
 
 
-def halo_crop(pixels, w, h):
-    """The halo (the figure grown by the outline and its gap), white, at half size: (x0, y0, cw, ch, rgba) with x0,
-    y0 at full size and even, or None."""
-    if not pixels:
+def halo_crop(fill, w, h):
+    """The halo (what the layer covers at least half of, grown by the outline and its gap), white, at half size:
+    (x0, y0, cw, ch, rgba) with x0, y0 at full size and even, or None."""
+    inside = {k for k, (_, coverage) in fill.items() if coverage >= 0.5}
+    if not inside:
         return None
-    grown = dilate(pixels, w, h, OUTLINE + GAP)
+    grown = dilate(inside, w, h, (OUTLINE + GAP) * RES)
     xs = [k % w for k in grown]
     ys = [k // w for k in grown]
     x0, y0 = min(xs) // 2 * 2, min(ys) // 2 * 2
@@ -626,25 +675,31 @@ def halo_crop(pixels, w, h):
     return x0, y0, cw, ch, bytes(rgba)
 
 
+def skin_detail(female):
+    """The skin's own shading (the face's eyes, brows and mouth, the hands' knuckles), as a texture's detail."""
+    return Detail(texture_path("Body/FemaleBody01" if female else "Body/MaleBody01"))
+
+
 def render_job(job):
-    """Renders every layer of one sex in one pose, phase and facing."""
+    """Renders every layer of one sex in one pose, phase and facing, smoothed down to the frames' own pixels."""
     female, pose, k, direction, specs = job
     anim, phases = POSES[pose]
-    frame = Frame(female, anim, phases[k - 1], DIRECTIONS[direction - 1])
-    w, h = frame.w, frame.h
+    frame = Frame(female, anim, phases[k - 1], DIRECTIONS[direction - 1], px=RES * SS, skin=skin_detail(female))
+    fine = frame.w
+    w, h = frame.w // SS, frame.h // SS
     out = {}
     sex = "f" if female else "m"
-    regions = frame.regions()
+    parts = smooth_parts(frame.regions(), fine, SS)
     for r, name in enumerate(PARTS):
-        # each region its own halo: a region hidden under clothes may stick out of them, and must not be outlined
-        pixels = regions.get(r, {})
-        out[f"{sex}_body_{name}"] = (crop(pixels, w, lambda g: int(255 * shade(g))), halo_crop(pixels, w, h))
+        # each part its own halo: a part hidden under clothes may stick out of them, and must not be outlined
+        fill = parts.get(r, {})
+        out[f"{sex}_body_{name}"] = (crop(fill, w), halo_crop(fill, w, h))
     for lid, spec in specs.items():
-        if spec["female"] != female or direction not in spec["dirs"]:
+        if spec["female"] != female or direction not in pose_dirs(pose, spec["dirs"]):
             continue
         texture = detail_texture(spec["texture"])
-        pixels = frame.layer(spec["model"], texture, spec["bone"], spec["hidden"])
-        out[lid] = (crop(pixels, w, lambda g: int(255 * shade(g))), halo_crop(pixels, w, h))
+        fill = smooth(frame.layer(spec["model"], texture, spec["bone"], spec["hidden"]), fine, SS)
+        out[lid] = (crop(fill, w), halo_crop(fill, w, h))
     return (female, pose, k, direction), out
 
 
@@ -675,8 +730,16 @@ def pack(pieces):
     return places, width, height
 
 
+def pose_dirs(pose, dirs):
+    """The facings a layer has frames for in a pose: all eight for a pose held still (crouched on one knee, sitting:
+    a mirror image would put the other knee down, and the figure would change knees as it turns), else the layer's
+    own (five, the rest mirrored half a stride on, or eight)."""
+    return tuple(range(1, 9)) if len(POSES[pose][1]) == 1 else dirs
+
+
 def frame_keys(dirs):
-    return [(pose, d, k) for pose, (_, phases) in POSES.items() for d in dirs for k in range(1, len(phases) + 1)]
+    return [(pose, d, k) for pose, (_, phases) in POSES.items() for d in pose_dirs(pose, dirs)
+            for k in range(1, len(phases) + 1)]
 
 
 def main_generate(processes):
@@ -689,7 +752,8 @@ def main_generate(processes):
         for pose, (_, phases) in POSES.items():
             for k in range(1, len(phases) + 1):
                 for d in range(1, 9):
-                    sex_specs = {lid: s for lid, s in specs.items() if s["female"] == female and d in s["dirs"]}
+                    sex_specs = {lid: s for lid, s in specs.items()
+                                 if s["female"] == female and d in pose_dirs(pose, s["dirs"])}
                     if d in RENDERED or sex_specs:
                         jobs.append((female, pose, k, d, sex_specs))
     print(f"{len(specs)} layers, {len(jobs)} frames to render", flush=True)
@@ -731,9 +795,29 @@ def model_rel(norm):
     return "/".join(out)
 
 
+MAX_TEXTURE = (4096, 2048)  # a texture no bigger than this; a group of layers that needs more is split in two
+
+
+def pack_group(ids, dirs_of, results):
+    """The pieces of a group of layers and their places: (owners, places, width, height)."""
+    pieces, owners = [], []
+    for lid in ids:
+        female = lid.startswith("f_")
+        for key in frame_keys(dirs_of[lid]):
+            fill, halo = results[(female, key[0], key[2], key[1])].get(lid, (None, None))
+            for part, crop_ in (("fill", fill), ("halo", halo)):
+                if crop_ is not None:
+                    pieces.append((crop_[2], crop_[3]))
+                    owners.append((lid, key, part, crop_))
+    places, width, height = pack(pieces)
+    return owners, places, width, height
+
+
 def write_all(results, specs, items, beards):
     os.makedirs(LOOK_DIR, exist_ok=True)
-    # textures: one per layer; the body's regions and halo share one per sex
+    for old in glob.glob(os.path.join(LOOK_DIR, "*.png")):
+        os.remove(old)
+    # textures: one per layer; the body's parts share one per sex, or two when they need more than MAX_TEXTURE
     groups = {}
     for sex in ("m", "f"):
         groups[f"{sex}_body"] = [f"{sex}_body_{r}" for r in PARTS]
@@ -743,26 +827,32 @@ def write_all(results, specs, items, beards):
     for sex in ("m", "f"):
         for r in PARTS:
             dirs_of[f"{sex}_body_{r}"] = RENDERED
+    anchor = (ANCHOR[0] * RES, ANCHOR[1] * RES)
     layers_lua = {}
     total_bytes = 0
-    for texture, ids in groups.items():
-        pieces, owners = [], []
-        for lid in ids:
-            female = lid.startswith("f_")
-            for key in frame_keys(dirs_of[lid]):
-                fill, halo = results[(female, key[0], key[2], key[1])].get(lid, (None, None))
-                for part, crop_ in (("fill", fill), ("halo", halo)):
-                    if crop_ is not None:
-                        pieces.append((crop_[2], crop_[3]))
-                        owners.append((lid, key, part, crop_))
-        places, width, height = pack(pieces)
+    queue = list(groups.items())
+    while queue:
+        texture, ids = queue.pop(0)
+        owners, places, width, height = pack_group(ids, dirs_of, results)
+        if width * height > MAX_TEXTURE[0] * MAX_TEXTURE[1] and len(ids) > 1:
+            # split by area, the biggest layers shared out first
+            area = {lid: sum(o[3][2] * o[3][3] for o in owners if o[0] == lid) for lid in ids}
+            halves = ([], [])
+            sums = [0, 0]
+            for lid in sorted(ids, key=lambda i: -area[i]):
+                j = 0 if sums[0] <= sums[1] else 1
+                halves[j].append(lid)
+                sums[j] += area[lid]
+            queue[0:0] = [(texture + "_a", [i for i in ids if i in halves[0]]),
+                          (texture + "_b", [i for i in ids if i in halves[1]])]
+            continue
         atlas = bytearray(width * height * 4)
         placed = {}
         for (lid, key, part, (x0, y0, cw, ch, rgba)), (px, py) in zip(owners, places):
             for row in range(ch):
                 start = ((py + row) * width + px) * 4
                 atlas[start:start + cw * 4] = rgba[row * cw * 4:(row + 1) * cw * 4]
-            placed[(lid, key, part)] = (px, py, cw, ch, ANCHOR[0] - x0, ANCHOR[1] - y0)
+            placed[(lid, key, part)] = (px, py, cw, ch, anchor[0] - x0, anchor[1] - y0)
         path = os.path.join(LOOK_DIR, texture + ".png")
         rf.write_png(path, width, height, atlas)
         total_bytes += os.path.getsize(path)
@@ -778,19 +868,21 @@ def write_all(results, specs, items, beards):
         print(f"{texture}: {width}x{height}, {os.path.getsize(path) // 1024} KB", flush=True)
     write_frames_lua(layers_lua)
     write_data_lua(specs, items, beards)
-    print(f"{len(groups)} textures, {total_bytes // 1024} KB -> {LOOK_DIR}; {FRAMES_LUA}; {DATA_LUA}")
+    print(f"{len(layers_lua)} layers, {total_bytes // 1024} KB -> {LOOK_DIR}; {FRAMES_LUA}; {DATA_LUA}")
 
 
 def write_frames_lua(layers_lua):
     lines = ["-- Generated by tools/gen_looks.py from the installed game's own models and animations: do not edit.",
              "-- The layers of the player's own look (design D11): the body by region (*_body_*), clothes by class, hair",
              "-- and beards. Each layer: its texture, the texture's size, how many",
-             "-- facings it was rendered in (5: east, south-east, south-west, west, north-west, the rest mirrored; 8: all),",
+             "-- facings it was rendered in (5: east, south-east, south-west, west, north-west, the rest mirrored half a",
+             "-- stride on, except poses held still, which have all eight; 8: all),",
              "-- and its frames, pose by pose (`poses`), facing by facing, phase by phase: the fill's place and size in",
              "-- the texture and where the feet are in it, then the halo's (its size at half, its feet at full size), all",
-             "-- 0 where the layer shows nothing. Pixels at zoom 1 with 2x tiles (192 px a level).",
+             f"-- in pixels {RES} times as fine as zoom 1 with 2x tiles ({192 * RES} a level), smoothed (design D12).",
+             "-- 0 where the layer shows nothing.",
              "return {",
-             "    levelPx = 192,",
+             f"    levelPx = {192 * RES},",
              "    poses = { " + ", ".join(f'{{ "{p}", {len(ph)} }}' for p, (_, ph) in POSES.items()) + " },",
              "    layers = {"]
     for lid in sorted(layers_lua):
@@ -997,37 +1089,62 @@ def look_layers(look, items, specs, direction):
     return body + [(lid, albedo) for _, lid, albedo in worn]
 
 
+def draw_layers(chosen, piece_of, out):
+    """Puts a look together as LookSprites draws it and writes it: chosen [(layer id, albedo)] back to front;
+    piece_of(id) -> (fill, halo), each (rgba, w, h, left, top, scale) in the canvas' pixels or None."""
+    W, H = CANVAS[0] * RES, CANVAS[1] * RES
+    canvas = [[0.0, 0.0, 0.0, 0.0] for _ in range(W * H)]
+
+    def blit(piece, colour, dx=0, dy=0):
+        rgba, cw, ch, left, top, scale = piece
+        for yy in range(ch * scale):
+            for xx in range(cw * scale):
+                i = ((yy // scale) * cw + xx // scale) * 4
+                a = rgba[i + 3] / 255
+                cx, cy = left + xx + dx, top + yy + dy
+                if a <= 0 or not (0 <= cx < W and 0 <= cy < H):
+                    continue
+                c = canvas[cy * W + cx]
+                for j in range(3):
+                    c[j] = c[j] * (1 - a) + rgba[i + j] / 255 * colour[j] * a
+                c[3] = a + c[3] * (1 - a)
+
+    pieces = [(lid, albedo, piece_of(lid)) for lid, albedo in chosen]
+    for _lid, _albedo, (fill, halo) in pieces:
+        if halo:
+            blit(halo, (1, 1, 1))
+    for _lid, _albedo, (fill, halo) in pieces:
+        if fill:
+            for dx, dy in ((GAP * RES, 0), (-GAP * RES, 0), (0, GAP * RES), (0, -GAP * RES)):
+                blit(fill, (0, 0, 0), dx, dy)
+    for _lid, albedo, (fill, halo) in pieces:
+        if fill:
+            t = tone_of(albedo)
+            blit(fill, (t, t, t))
+    rgba = bytearray(W * H * 4)
+    for i, c in enumerate(canvas):
+        rgba[i * 4:i * 4 + 4] = bytes(int(255 * min(1, v)) for v in c)
+    rf.write_png(out, W, H, rgba)
+
+
 def preview(out, look_name, pose, k, direction):
-    """The look rendered straight from the game's files, as the layers would put it together."""
+    """The look rendered straight from the game's files (as render_job renders its layers) and put together."""
     items = read_clothing()
     look = PREVIEW_LOOKS[look_name]
     beards = {n: s["model"] for n, s in read_beards().items()}
     specs = layer_specs(items, beards)
-    anim, phases = POSES[pose]
-    frame = Frame(look["female"], anim, phases[(k - 1) % len(phases)], DIRECTIONS[direction - 1])
-    regions = frame.regions()
-    layers = []
-    for lid, albedo in look_layers(look, items, specs, direction):
-        if "_body_" in lid:
-            pixels = regions.get(PARTS.index(lid.split("_body_")[1]), {})
-        else:
-            spec = specs[lid]
-            pixels = frame.layer(spec["model"], detail_texture(spec["texture"]), spec["bone"], spec["hidden"])
-        layers.append((pixels, tone_of(albedo)))
-    w, h = frame.w, frame.h
-    rgba = bytearray(w * h * 4)
-    union = set()
-    for pixels, _ in layers:
-        union |= set(pixels)
-    for k2 in dilate(union, w, h, OUTLINE + GAP):
-        rgba[k2 * 4:k2 * 4 + 4] = bytes((255, 255, 255, 255))
-    for k2 in dilate(union, w, h, GAP):
-        rgba[k2 * 4:k2 * 4 + 4] = bytes((0, 0, 0, 255))
-    for pixels, tone in layers:
-        for k2, g in pixels.items():
-            v = int(255 * min(1.0, shade(g) * tone))
-            rgba[k2 * 4:k2 * 4 + 4] = bytes((v, v, v, 255))
-    rf.write_png(out, w, h, rgba)
+    sex_specs = {lid: sp for lid, sp in specs.items() if sp["female"] == look["female"]}
+    if direction not in RENDERED:
+        sex_specs = {lid: dict(sp, dirs=tuple(range(1, 9))) for lid, sp in sex_specs.items()}
+    phases = POSES[pose][1]
+    _key, crops = render_job((look["female"], pose, (k - 1) % len(phases) + 1, direction, sex_specs))
+
+    def piece_of(lid):
+        fill, halo = crops.get(lid, (None, None))
+        return ((fill[4], fill[2], fill[3], fill[0], fill[1], 1) if fill else None,
+                (halo[4], halo[2], halo[3], halo[0], halo[1], 2) if halo else None)
+
+    draw_layers(look_layers(look, items, specs, direction), piece_of, out)
 
 
 def read_frames_lua():
@@ -1044,18 +1161,19 @@ def frame_of(layer, pose, direction, k):
     """(frame numbers, flipped) as LookSprites picks them: a mirrored facing takes its twin's frame, flipped, half a
     stride on."""
     _texture, _w, _h, dirs, frames = layer
+    own = RENDERED if dirs == 5 else tuple(range(1, 9))
     flip = False
     phases = len(POSES[pose][1])
-    if dirs == 5 and direction in MIRROR:
+    order = pose_dirs(pose, own)
+    if direction not in order:
         direction = MIRROR[direction]
         flip = True
-        k = (k - 1 + phases // 2) % phases + 1 if phases > 1 else 1
-    order = RENDERED if dirs == 5 else tuple(range(1, 9))
+        k = (k - 1 + phases // 2) % phases + 1
     index = 0
     for p, (_, ph) in POSES.items():
         if p == pose:
             break
-        index += dirs * len(ph)
+        index += len(pose_dirs(p, own)) * len(ph)
     index += order.index(direction) * phases + (k - 1)
     return frames[index], flip
 
@@ -1068,49 +1186,33 @@ def check(out, look_name, pose, k, direction):
     specs = layer_specs(items, beards)
     layers = read_frames_lua()
     textures = {}
-    w, h = CANVAS
-    canvas = [[0, 0, 0, 0] for _ in range(w * h)]
+    anchor = (ANCHOR[0] * RES, ANCHOR[1] * RES)
 
-    def blit(texture, x, y, cw, ch, ax, ay, flip, colour, scale=1):
-        if (texture) not in textures:
+    def cut(texture, x, y, cw, ch, flip):
+        if texture not in textures:
             textures[texture] = rf.read_png(os.path.join(ROOT, "Contents", "mods", "TotalBlindness", "42", texture))
         tw, _th, px = textures[texture]
-        left = ANCHOR[0] - (scale * cw - ax if flip else ax)
-        top = ANCHOR[1] - ay
-        for yy in range(ch * scale):
-            for xx in range(cw * scale):
-                sx = (cw - 1 - xx // scale) if flip else xx // scale
-                i = ((y + yy // scale) * tw + x + sx) * 4
-                a = px[i + 3] / 255
-                if a <= 0:
-                    continue
-                cx, cy = left + xx, top + yy
-                if 0 <= cx < w and 0 <= cy < h:
-                    c = canvas[cy * w + cx]
-                    for j in range(3):
-                        src = px[i + j] / 255 * colour[j]
-                        c[j] = c[j] * (1 - a) + src * a
-                    c[3] = max(c[3], a)
+        rgba = bytearray(cw * ch * 4)
+        for yy in range(ch):
+            for xx in range(cw):
+                sx = x + (cw - 1 - xx if flip else xx)
+                i = ((y + yy) * tw + sx) * 4
+                rgba[(yy * cw + xx) * 4:(yy * cw + xx) * 4 + 4] = px[i:i + 4]
+        return bytes(rgba)
 
-    chosen = look_layers(look, items, specs, direction)
-    for lid, _albedo in chosen:
-        (fx, fy, fw, fh, fax, fay, hx, hy, hw, hh, hax, hay), flip = frame_of(layers[lid], pose, direction, k)
+    def piece_of(lid):
+        layer = layers[lid]
+        (fx, fy, fw, fh, fax, fay, hx, hy, hw, hh, hax, hay), flip = frame_of(layer, pose, direction, k)
+        fill = halo = None
+        if fw:
+            left = anchor[0] - (fw - fax if flip else fax)
+            fill = (cut(layer[0], fx, fy, fw, fh, flip), fw, fh, left, anchor[1] - fay, 1)
         if hw:
-            blit(layers[lid][0], hx, hy, hw, hh, hax, hay, flip, (1, 1, 1), 2)
-    for lid, _albedo in chosen:
-        (fx, fy, fw, fh, fax, fay, *_), flip = frame_of(layers[lid], pose, direction, k)
-        if fw:
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                blit(layers[lid][0], fx, fy, fw, fh, fax - dx, fay - dy, flip, (0, 0, 0))
-    for lid, albedo in chosen:
-        (fx, fy, fw, fh, fax, fay, *_), flip = frame_of(layers[lid], pose, direction, k)
-        if fw:
-            t = tone_of(albedo)
-            blit(layers[lid][0], fx, fy, fw, fh, fax, fay, flip, (t, t, t))
-    rgba = bytearray(w * h * 4)
-    for i, c in enumerate(canvas):
-        rgba[i * 4:i * 4 + 4] = bytes(int(255 * min(1, v)) for v in c)
-    rf.write_png(out, w, h, rgba)
+            left = anchor[0] - (hw * 2 - hax if flip else hax)
+            halo = (cut(layer[0], hx, hy, hw, hh, flip), hw, hh, left, anchor[1] - hay, 2)
+        return fill, halo
+
+    draw_layers(look_layers(look, items, specs, direction), piece_of, out)
 
 
 def main(argv=None):
