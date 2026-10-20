@@ -52,4 +52,25 @@ function tests.crouching_has_its_own_poses_and_strides()
     T.eq(PlayerAvatar.gait(true, true, true, true, settings), "sneaklowwalk", "low wins over running")
 end
 
+function tests.a_swing_is_the_weapons_and_empty_hands_shove()
+    local attacks = { ["2handed"] = "atk_2handed", knife = "atk_knife", handgun = "atk_handgun" }
+    T.eq(PlayerAvatar.swingPose("2handed", false, attacks), "atk_2handed", "a bat swings")
+    T.eq(PlayerAvatar.swingPose("knife", false, attacks), "atk_knife", "a knife stabs")
+    T.eq(PlayerAvatar.swingPose("", false, attacks), "atk_shove", "empty hands shove (the owner, 2026-10-20)")
+    T.eq(PlayerAvatar.swingPose(nil, false, attacks), "atk_shove", "nothing known: a shove")
+    T.eq(PlayerAvatar.swingPose("2handed", true, attacks), "atk_shove", "a shove with a weapon in hand is a shove")
+    T.eq(PlayerAvatar.swingPose("trumpet", false, attacks), "atk_shove", "anything else: a shove")
+    T.eq(PlayerAvatar.swingPose("knife", false, nil), "atk_shove", "no table: a shove")
+end
+
+function tests.a_swing_goes_through_its_three_frames_then_ends()
+    T.eq(PlayerAvatar.swingFrame("atk_2handed", 0), 1, "raised")
+    T.eq(PlayerAvatar.swingFrame("atk_2handed", 200), 2, "striking")
+    T.eq(PlayerAvatar.swingFrame("atk_2handed", 400), 3, "gone through")
+    T.eq(PlayerAvatar.swingFrame("atk_2handed", 450), nil, "over")
+    T.truthy(PlayerAvatar.swingFrame("atk_heavy", 800) ~= nil, "a heavy swing takes longer")
+    T.eq(PlayerAvatar.swingFrame("atk_firearm", 300), nil, "a shot is quick")
+    T.eq(PlayerAvatar.swingFrame("atk_2handed", -5), nil, "not yet")
+end
+
 return tests

@@ -20,6 +20,8 @@ EchoShapes.WALK = "walk"
 EchoShapes.ATTACK = "attack"
 EchoShapes.CRAWL = "crawl"
 EchoShapes.SIT = "sit"
+EchoShapes.LIE_BACK = "lieback"   -- on the floor (knocked down, or lying still): on its back
+EchoShapes.LIE_FRONT = "liefront" -- or on its front
 
 -- Shape kinds.
 EchoShapes.WALL = "wall"

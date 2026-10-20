@@ -11,7 +11,8 @@ local DATA = {
     classes = { trousers = { order = 10, hides = "hips thighs_l thighs_r" }, jacket = { order = 30, hides = "torso" },
         backpack = { order = 60, hides = "", bag = true, frontm = "5 6 7", frontf = "6" },
         cap = { order = 80, hides = "", hat = true } },
-    order = { hair = 70, beard = 75, bagBehind = 5 },
+    order = { hair = 70, beard = 75, weapon = 85, bagBehind = 5 },
+    weapons = { ["2handed"] = "bat", knife = "knife" },
     hair = {
         male = { crewcut = { "m_short", { Group01 = "crewcut", default = "bald" } }, bald = { false, {} } },
         female = { long = { "f_long", { Group01 = "long", default = "hatlong" } }, hatlong = { "f_hatlong", {} } },
@@ -123,6 +124,17 @@ function tests.hats_decide_the_hair_under_them()
     local woman = ids(PlayerLook.compose({ female = true, skin = 0, hair = "Long", items = { { name = "Beanie" } } },
         2, DATA))
     T.truthy(string.find(woman, "f_hatlong", 1, true), "long hair under a hat: the game's hat version of it")
+end
+
+function tests.what_the_hand_holds_is_drawn_over_the_rest()
+    local look = ids(PlayerLook.compose(man({ { name = "Cap" } }, { weapon = "2handed" }), 2, DATA))
+    T.truthy(string.find(look, "m_cap m_weapon_bat", 1, true), "a bat in hand, after the cap")
+    T.eq(string.find(ids(PlayerLook.compose(man(nil, { weapon = "" }), 2, DATA)), "weapon", 1, true), nil,
+        "empty hands: nothing")
+    T.eq(string.find(ids(PlayerLook.compose(man(nil, { weapon = "trumpet" }), 2, DATA)), "weapon", 1, true), nil,
+        "something the table does not know: nothing")
+    T.truthy(string.find(ids(PlayerLook.compose({ female = true, skin = 0, hair = "Long", weapon = "knife",
+        items = {} }, 2, DATA)), "f_weapon_knife", 1, true), "a woman's knife")
 end
 
 function tests.a_mask_hides_the_beard_only_and_leaves_the_hair_to_the_hat()

@@ -3,7 +3,8 @@
 ---game's own models in black and white with a white outline (PlayerLook, LookSprites), standing where the character
 ---stands and facing as they face; walking, running and sneaking (crouched, low by a wall, running crouched) go through
 ---the game's own animations frame by frame with the distance the character covers, so the feet never slide; it stands
----when they stop (or push against a wall), sits on a chair or in a car, and on the ground. Until the look's textures
+---when they stop (or push against a wall), sits on a chair or in a car, and on the ground; it swings what it holds
+---when the player strikes, or shoves with empty hands (design D14). Until the look's textures
 ---have loaded, or when it cannot be read, it is the default person (FigureSprites), and without frames the echo's
 ---white silhouette with swinging limbs. Nothing of the live world shows: the world, the character in it, is black
 ---(ScanShader).
@@ -21,6 +22,7 @@ local EchoPainter = require("TotalBlindness/EchoPainter")
 local FigureSprites = require("TotalBlindness/FigureSprites")
 local LookSprites = require("TotalBlindness/LookSprites")
 local PlayerLook = require("TotalBlindness/PlayerLook")
+local LookData = require("TotalBlindness/LookData")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 
@@ -110,6 +112,70 @@ function PlayerAvatar.step(phase, motion, moved, dt, moving, stride, easeMs)
     return phase, motion
 end
 
+-- A swing (design D14): how long its three frames (raised, striking, gone through) show, by its pose, in ms.
+local SWING_MS = { atk_1handed = 450, atk_knife = 400, atk_2handed = 450, atk_spear = 500, atk_heavy = 900,
+    atk_handgun = 300, atk_firearm = 250, atk_shove = 450 }
+local SWING_FRAMES = 3
+
+---Pure: the swing's pose for what the game swings with (its animation variable Weapon, "" for nothing; shoving
+---when it shoves): a shove with nothing in hand.
+function PlayerAvatar.swingPose(weapon, shoving, attacks)
+    if shoving or weapon == nil or weapon == "" then
+        return "atk_shove"
+    end
+    return (attacks or {})[weapon] or "atk_shove"
+end
+
+---Pure: the swing's frame (1..SWING_FRAMES) `elapsed` ms into it, or nil once it is over.
+function PlayerAvatar.swingFrame(pose, elapsed)
+    local length = SWING_MS[pose] or 450
+    if elapsed < 0 or elapsed >= length then
+        return nil
+    end
+    return math.min(SWING_FRAMES, math.floor(elapsed / length * SWING_FRAMES) + 1)
+end
+
+local swingFailed, shoveFailed = false, false
+
+local function weaponOf(player)
+    return player:getVariableString("Weapon")
+end
+
+local function shovingOf(player)
+    return player:getVariableBoolean("bDoShove")
+end
+
+---Events.OnWeaponSwing(character, weapon): a local blind player's swing or shove starts (SwipeStatePlayer; no vanilla
+---Lua listens to it, the game's own anim variables say what it swings with).
+function PlayerAvatar.onWeaponSwing(character, _weapon)
+    if swingFailed or character == nil then
+        return
+    end
+    for playerIndex = 0, 3 do
+        local walker = walkers[playerIndex]
+        if walker ~= nil and walker.player == character then
+            local ok, weapon = pcall(weaponOf, character)
+            if not ok then
+                swingFailed = true
+                Log.warn("reading the player's swing failed; their figure no longer swings: " .. tostring(weapon))
+                return
+            end
+            local shoving = false
+            if not shoveFailed then
+                local read, value = pcall(shovingOf, character)
+                if read then
+                    shoving = value == true
+                else
+                    shoveFailed = true
+                    Log.warn("reading whether the player shoves failed; they swing what they hold: " .. tostring(value))
+                end
+            end
+            walker.swing = PlayerAvatar.swingPose(weapon, shoving, LookData.attacks)
+            walker.swingAt = getTimestampMs()
+        end
+    end
+end
+
 -- The default figure's pose for each of the look's (its frames have no crouching).
 local DEFAULT_POSE = { sneak = "stand", sneaklow = "stand", sneakwalk = "walk", sneaklowwalk = "walk",
     sneakrun = "run" }
@@ -175,6 +241,16 @@ local function pose(walker, player, now)
         shape.pose = EchoShapes.WALK
         shape.skeleton = EchoPainter.walkSkeleton(walker.skeleton, walker.phase, amplitude,
             running and settings.runLean * walker.motion or 0)
+    end
+    -- A swing shows over whatever the legs do (the default figure has none: it goes on standing or walking); not
+    -- seated, nor when the look's frames have no such swing.
+    if walker.swing ~= nil then
+        local frame = PlayerAvatar.swingFrame(walker.swing, now - walker.swingAt)
+        if frame ~= nil and sitting == nil and LookSprites.phases(walker.swing) > 0 then
+            walker.lookPose, walker.lookFrame = walker.swing, frame
+        else
+            walker.swing = nil
+        end
     end
 end
 

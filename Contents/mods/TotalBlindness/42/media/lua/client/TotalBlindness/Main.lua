@@ -107,6 +107,12 @@ Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
 Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnClothingUpdated.Add(PlayerLook.onClothingUpdated)
+Events.OnEquipPrimary.Add(PlayerLook.onEquip)
+if Events.OnWeaponSwing ~= nil then
+    Events.OnWeaponSwing.Add(PlayerAvatar.onWeaponSwing)
+else
+    Log.warn("Events.OnWeaponSwing is not available; the player's figure will not swing")
+end
 if Events.OnWeaponSwingHitPoint ~= nil then
     Events.OnWeaponSwingHitPoint.Add(OwnSounds.onSwingHitPoint)
 else

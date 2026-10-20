@@ -20,17 +20,48 @@ local CHARACTER_KINDS = {
     [GeometryScanner.PERSON] = true,
 }
 
----How a character stood at the pulse, for its silhouette (EchoPainter).
+local frontFailed = false
+
+---Tests only: forget that reading a side failed.
+function EcholocationScan._resetFailures()
+    frontFailed = false
+end
+
+local function fallenOnFront(object)
+    return object:isFallOnFront()
+end
+
+-- Lying on the floor (knocked down, or lying still like the dead): on its back or front. isOnFloor has a vanilla Lua
+-- caller (XpUpdate.lua); isFallOnFront only the bytecode (IsoGameCharacter), so it is read in pcall, and when it
+-- cannot be, everyone lies on their back.
+local function lying(object)
+    if frontFailed then
+        return EchoShapes.LIE_BACK
+    end
+    local ok, front = pcall(fallenOnFront, object)
+    if not ok then
+        frontFailed = true
+        Log.warn("reading which side a character lies on failed; they are drawn on their back: " .. tostring(front))
+        return EchoShapes.LIE_BACK
+    end
+    return front and EchoShapes.LIE_FRONT or EchoShapes.LIE_BACK
+end
+
+---How a character stood (or lay) at the pulse, for its silhouette (EchoPainter).
 local function poseOf(object, kind)
     if kind == GeometryScanner.ZOMBIE then
         if object:isCrawling() then
             return EchoShapes.CRAWL
+        elseif object:isOnFloor() then
+            return lying(object)
         elseif object:isAttacking() then
             return EchoShapes.ATTACK
         end
         return EchoShapes.WALK
     elseif kind == GeometryScanner.PERSON then
-        if object:isSitOnGround() or object:isSittingOnFurniture() then
+        if object:isOnFloor() then
+            return lying(object)
+        elseif object:isSitOnGround() or object:isSittingOnFurniture() then
             return EchoShapes.SIT
         end
         return object:isPlayerMoving() and EchoShapes.WALK or EchoShapes.STAND

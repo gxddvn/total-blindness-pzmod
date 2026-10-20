@@ -385,6 +385,12 @@ local ZOMBIE_POSES = {
     [EchoShapes.SIT] = SITTING,
 }
 
+-- Lying, a line figure is drawn flat as one crawling.
+ZOMBIE_POSES[EchoShapes.LIE_BACK] = ZOMBIE_POSES[EchoShapes.CRAWL]
+ZOMBIE_POSES[EchoShapes.LIE_FRONT] = ZOMBIE_POSES[EchoShapes.CRAWL]
+PERSON_POSES[EchoShapes.LIE_BACK] = ZOMBIE_POSES[EchoShapes.CRAWL]
+PERSON_POSES[EchoShapes.LIE_FRONT] = ZOMBIE_POSES[EchoShapes.CRAWL]
+
 ---A skeleton for walkSkeleton to fill, one per walking figure: no tables are made per frame.
 function EchoPainter.newSkeleton()
     return skeleton({ 0, 0 }, { 0, 0 }, { 0, 0 }, { { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 },
@@ -564,8 +570,10 @@ end
 
 -- The game's own frames (FigureSprites): which pose a figure's pose is drawn with, per set.
 local FRAME_POSES = {
-    person = { stand = "stand", walk = "walk", sit = "sit", attack = "stand", crawl = "sitground" },
-    zombie = { stand = "stand", walk = "walk", attack = "attack", crawl = "crawl", sit = "stand" },
+    person = { stand = "stand", walk = "walk", sit = "sit", attack = "stand", crawl = "sitground",
+        lieback = "sitground", liefront = "sitground" },
+    zombie = { stand = "stand", walk = "walk", attack = "attack", crawl = "crawl", sit = "stand",
+        lieback = "floorback", liefront = "floorfront" },
 }
 local FADE_OUT = 0.15 -- below this strength a frame also fades out, as solids stop being drawn
 

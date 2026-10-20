@@ -20,17 +20,23 @@ local function capture()
     return quads
 end
 
+-- A frame's numbers: the fill's texture (which of the layer's), x, y, w, h, feet x, y, then the halo's.
 local function frameOf(id, index)
     local numbers = {}
-    for n in string.gmatch(LookFrames.layers[id][5], "%-?%d+") do
+    for n in string.gmatch(LookFrames.layers[id][3], "%-?%d+") do
         numbers[#numbers + 1] = tonumber(n)
     end
-    local at = (index - 1) * 12
+    local at = (index - 1) * 14
     local f = {}
-    for i = 1, 12 do
+    for i = 1, 14 do
         f[i] = numbers[at + i]
     end
     return f
+end
+
+-- The width of the texture a frame's fill (part 1) or halo (part 8) is in.
+local function widthOf(id, f, part)
+    return LookFrames.textures[LookFrames.layers[id][1][f[part]]][2]
 end
 
 function tests.every_layer_has_a_frame_for_every_pose_facing_and_phase()
@@ -38,14 +44,17 @@ function tests.every_layer_has_a_frame_for_every_pose_facing_and_phase()
     for id, entry in pairs(LookFrames.layers) do
         local expected = 0
         for _, pose in ipairs(LookFrames.poses) do
-            expected = expected + ((entry[4] == 8 or pose[2] == 1) and 8 or 5) * pose[2]
+            expected = expected + ((entry[2] == 8 or not pose[3]) and 8 or 5) * pose[2]
         end
         local frames = 0
-        for _ in string.gmatch(entry[5], "[^;]+") do
+        for _ in string.gmatch(entry[3], "[^;]+") do
             frames = frames + 1
         end
-        T.truthy(entry[4] == 5 or entry[4] == 8, id .. ": five or eight facings")
+        T.truthy(entry[2] == 5 or entry[2] == 8, id .. ": five or eight facings")
         T.eq(frames, expected, id .. ": a frame for each pose, facing and phase")
+        for _, name in ipairs(entry[1]) do
+            T.truthy(LookFrames.textures[name] ~= nil, id .. ": its texture " .. name .. " is listed")
+        end
         count = count + 1
     end
     T.truthy(count > 60, "bodies, clothes, hats, bags, hair and beards")
@@ -78,6 +87,21 @@ function tests.strides_mirror_their_twin_half_a_stride_on_poses_held_still_do_no
     T.eq(LookSprites.frameIndex(5, "dance", 1, 1), nil, "no such pose")
 end
 
+function tests.a_swing_has_its_own_frames_in_every_facing()
+    local east = LookSprites.frameIndex(5, "atk_2handed", 1, 2)
+    local i, flip = LookSprites.frameIndex(5, "atk_2handed", 3, 2)
+    T.eq(i, east + 2 * 3, "swinging south: its own second frame, two facings of three frames on")
+    T.eq(flip, false, "not mirrored: the weapon would be in the other hand")
+    T.eq(LookSprites.frameIndex(5, "atk_2handed", 8, 4), east + 7 * 3 - 1, "frame numbers wrap round the swing")
+    T.eq(LookSprites.phases("atk_shove"), 3, "a shove has its three frames")
+    T.eq(LookFrames.layers.m_weapon_bat[2], 8, "the weapon in the right hand faces all eight ways")
+    T.truthy(LookFrames.layers.f_weapon_rifle ~= nil, "weapons in hand")
+    local spear = frameOf("m_weapon_bat", LookSprites.frameIndex(8, "atk_spear", 2, 2))
+    T.eq(spear[4], 0, "a bat has no frames for a spear's thrust")
+    local bat = frameOf("m_weapon_bat", LookSprites.frameIndex(8, "atk_2handed", 2, 2))
+    T.truthy(bat[4] > 0, "its own swing")
+end
+
 function tests.a_look_is_outlined_once_edged_dark_then_toned_back_to_front()
     local quads = capture()
     local look = { { "m_body_head", 0.8 }, { "m_cap", 0.4 } }
@@ -91,15 +115,14 @@ function tests.a_look_is_outlined_once_edged_dark_then_toned_back_to_front()
     end
     T.near(quads[11].r, 0.8, 1e-9, "then the head in its tone")
     T.near(quads[12].r, 0.4, 1e-9, "the cap over it in its own")
-    local fill = frameOf("m_body_head", LookSprites.frameIndex(5, "stand", 2, 1))
+    local f = frameOf("m_body_head", LookSprites.frameIndex(5, "stand", 2, 1))
     local footX, footY = 500 + 64, 400 + 32
     local scale = 192 / LookFrames.levelPx -- the frames are finer than zoom 1 (design D12)
-    T.near(quads[11].x1, footX - fill[5] * scale, 1e-9, "the layer's feet where the character stands: across")
-    T.near(quads[11].y1, footY - fill[6] * scale, 1e-9, "and down")
-    T.near(quads[11].u1, fill[1] / LookFrames.layers.m_body_head[2], 1e-9, "its piece of the texture")
+    T.near(quads[11].x1, footX - f[6] * scale, 1e-9, "the layer's feet where the character stands: across")
+    T.near(quads[11].y1, footY - f[7] * scale, 1e-9, "and down")
+    T.near(quads[11].u1, f[2] / widthOf("m_body_head", f, 1), 1e-9, "its piece of its texture")
     T.near(quads[3].x1, quads[11].x1 + 1, 1e-9, "a dark copy one screen pixel aside at zoom 1")
-    local halo = frameOf("m_body_head", LookSprites.frameIndex(5, "stand", 2, 1))
-    T.near(quads[1].x3 - quads[1].x1, halo[9] * 2 * scale, 1e-9, "the halo, stored at half size, drawn full size")
+    T.near(quads[1].x3 - quads[1].x1, f[11] * 2 * scale, 1e-9, "the halo, stored at half size, drawn full size")
     T.truthy(left <= quads[11].x1 and right >= quads[11].x3 and top <= quads[11].y1 and bottom >= quads[11].y3,
         "the box drawn holds the figure")
     LookSprites._reset()
@@ -110,13 +133,49 @@ function tests.a_mirrored_stride_flips_its_frame()
     local look = { { "m_body_torso", 1 } }
     LookSprites.ready(look)
     LookSprites.draw(PROJ, look, "walk", 3, 1, 1, 0, 0)
-    local fill = frameOf("m_body_torso", 9 + 4)
+    local f = frameOf("m_body_torso", 9 + 4)
     local fillQuad = quads[#quads]
-    local width = LookFrames.layers.m_body_torso[2]
-    T.near(fillQuad.u1, (fill[1] + fill[3]) / width, 1e-9, "the left edge shows the frame's right")
-    T.near(fillQuad.u3, fill[1] / width, 1e-9, "and the right its left")
+    local width = widthOf("m_body_torso", f, 1)
+    T.near(fillQuad.u1, (f[2] + f[4]) / width, 1e-9, "the left edge shows the frame's right")
+    T.near(fillQuad.u3, f[2] / width, 1e-9, "and the right its left")
     local scale = 192 / LookFrames.levelPx
-    T.near(fillQuad.x1, 500 + 64 - (fill[3] - fill[5]) * scale, 1e-9, "the feet mirrored too")
+    T.near(fillQuad.x1, 500 + 64 - (f[4] - f[6]) * scale, 1e-9, "the feet mirrored too")
+    LookSprites._reset()
+end
+
+function tests.a_layer_s_frames_may_lie_in_several_textures()
+    local quads = capture()
+    local real = getTexture
+    local made = {}
+    getTexture = function(path)
+        made[path] = made[path] or { getHeight = function() return 64 end, getXStart = function() return 0 end,
+            getXEnd = function() return 1 end, getYStart = function() return 0 end, getYEnd = function() return 1 end }
+        return made[path]
+    end
+    local names = LookFrames.layers.m_trousers[1]
+    T.eq(#names, 2, "trousers fill one texture and a little of another")
+    local found
+    for _, pose in ipairs(LookFrames.poses) do
+        for d = 1, 8 do
+            for k = 1, pose[2] do
+                local i, flip = LookSprites.frameIndex(5, pose[1], d, k)
+                if found == nil and not flip and frameOf("m_trousers", i)[1] == 2 then
+                    found = { pose[1], d, k, i }
+                end
+            end
+        end
+    end
+    T.truthy(found ~= nil, "a frame in the second")
+    local look = { { "m_trousers", 1 } }
+    T.eq(LookSprites.ready(look), true, "both loaded")
+    T.truthy(made[LookFrames.textures[names[1]][1]] ~= nil and made[LookFrames.textures[names[2]][1]] ~= nil,
+        "both asked for")
+    LookSprites.draw(PROJ, look, found[1], found[2], found[3], 0, 0, 0)
+    local f = frameOf("m_trousers", found[4])
+    local fill = quads[#quads]
+    T.eq(fill.texture, made[LookFrames.textures[names[2]][1]], "the fill drawn from the second texture")
+    T.near(fill.u1, f[2] / LookFrames.textures[names[2]][2], 1e-9, "at its place there")
+    getTexture = real
     LookSprites._reset()
 end
 

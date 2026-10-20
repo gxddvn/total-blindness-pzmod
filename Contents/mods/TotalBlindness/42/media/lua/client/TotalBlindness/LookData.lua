@@ -34,7 +34,11 @@ return {
         fullhelmet = { order = 80, hides = "", hat = true },
         beanie = { order = 80, hides = "", hat = true },
     },
-    order = { hair = 70, beard = 75, bagBehind = 5 },
+    order = { hair = 70, beard = 75, weapon = 85, bagBehind = 5 },
+    -- what is held and how it swings, by the game's own animation variable Weapon (design D14); a swing
+    -- without one is a shove
+    weapons = { ["1handed"] = "club", ["knife"] = "knife", ["2handed"] = "bat", ["heavy"] = "axe", ["chainsaw"] = "axe", ["spear"] = "spear", ["handgun"] = "pistol", ["firearm"] = "rifle" },
+    attacks = { ["1handed"] = "atk_1handed", ["knife"] = "atk_knife", ["2handed"] = "atk_2handed", ["heavy"] = "atk_heavy", ["chainsaw"] = "atk_heavy", ["spear"] = "atk_spear", ["handgun"] = "atk_handgun", ["firearm"] = "atk_firearm", ["throwing"] = "atk_1handed", shove = "atk_shove" },
     -- hair: style (lower case: the game compares them so) -> { layer (false: none), the style worn under a
     -- hat of each category }
     hair = {

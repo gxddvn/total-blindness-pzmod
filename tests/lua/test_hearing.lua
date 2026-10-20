@@ -137,6 +137,7 @@ function tests.a_zombie_heard_clearly_stays_as_a_silhouette()
         function zombie:getZ() return 0 end
         function zombie:getDir() return { dx = function() return -1 end, dy = function() return 0 end } end
         function zombie:isCrawling() return false end
+        function zombie:isOnFloor() return false end
         function zombie:isAttacking() return false end
         Hearing.onWorldSound(13, 10, 0, 20, 20, zombie)
         T.eq(#sent, 0, "a zombie's sound is no echo of the player's")
@@ -145,16 +146,52 @@ function tests.a_zombie_heard_clearly_stays_as_a_silhouette()
     end)
 end
 
-local function zombieAt(x, y, z)
+local function zombieAt(x, y, z, floor, front)
     local zombie = { classes = { IsoZombie = true } }
     function zombie:getX() return x end
     function zombie:getY() return y end
     function zombie:getZ() return z end
     function zombie:getDir() return { dx = function() return -1 end, dy = function() return 0 end } end
     function zombie:isCrawling() return false end
+    function zombie:isOnFloor() return floor == true end
+    function zombie:isFallOnFront() return front == true end
     function zombie:isAttacking() return true end
     function zombie:isDead() return false end
     return zombie
+end
+
+-- «коли зомбі лежить теж не показує що він лежить» (the owner, 2026-10-20, design D14).
+function tests.a_zombie_heard_lying_lies_on_its_back_or_front()
+    inWorld(function(_, _, _, HeardFigures)
+        local back, front = zombieAt(13.5, 10.5, 0, true, false), zombieAt(12.5, 11.5, 0, true, true)
+        Hearing.onWorldSound(13, 10, 0, 20, 20, back)
+        Hearing.onWorldSound(12, 11, 0, 20, 20, front)
+        local poses = {}
+        HeardFigures.forEach(0, 100000, 3000, 1500, function(record)
+            poses[record.source] = record.figure.pose
+        end)
+        T.eq(poses[back], "lieback", "on its back")
+        T.eq(poses[front], "liefront", "on its front")
+    end)
+end
+
+function tests.a_crawler_crawls_and_an_unreadable_side_lies_on_its_back()
+    local EcholocationScan = require("TotalBlindness/EcholocationScan")
+    inWorld(function(_, _, _, HeardFigures)
+        local crawler = zombieAt(13.5, 10.5, 0, true, true)
+        function crawler:isCrawling() return true end
+        local odd = zombieAt(12.5, 11.5, 0, true, true)
+        function odd:isFallOnFront() error("no such method") end
+        Hearing.onWorldSound(13, 10, 0, 20, 20, crawler)
+        Hearing.onWorldSound(12, 11, 0, 20, 20, odd)
+        local poses = {}
+        HeardFigures.forEach(0, 100000, 3000, 1500, function(record)
+            poses[record.source] = record.figure.pose
+        end)
+        T.eq(poses[crawler], "crawl", "crawling on the floor is crawling")
+        T.eq(poses[odd], "lieback", "a side that cannot be read: on its back")
+    end)
+    EcholocationScan._resetFailures()
 end
 
 -- Drawn where they are, a floor up or down, they would stand by the player (the owner, 2026-10-20).

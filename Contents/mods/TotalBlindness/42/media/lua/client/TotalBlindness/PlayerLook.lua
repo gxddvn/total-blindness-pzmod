@@ -12,8 +12,10 @@ local LookData = require("TotalBlindness/LookData")
 local PlayerLook = {}
 
 local REFRESH_MS = 2000
+local AFTER_EQUIP_MS = 500 -- read again this soon after an item is equipped: the game may set its Weapon variable later
 local RETRY_MS = 5000 -- after reading or putting together a player's look failed
 local GREY = { 0.45, 0.45, 0.45 } -- an item whose colours are not known
+local WEAPON_ALBEDO = 0.45 -- a weapon in hand: wood and steel in one grey
 
 local looks = {}    -- playerIndex -> { player, desc, readAt, stale, failedAt, composed = { [facing] = look | false } }
 local warned = {}   -- what failed -> true once logged
@@ -121,6 +123,11 @@ function PlayerLook.compose(desc, direction, data)
     if not noHair and hairStyle ~= nil and hairStyle[1] then
         worn[#worn + 1] = { data.order.hair, 0, hairStyle[1], luminance(data.hairTexture, desc.hairColor) }
     end
+    -- What the right hand holds, by the game's own animation variable Weapon (design D14).
+    local weapon = data.weapons ~= nil and data.weapons[desc.weapon or ""]
+    if weapon then
+        worn[#worn + 1] = { data.order.weapon, 0, sex .. "weapon_" .. weapon, WEAPON_ALBEDO }
+    end
     local beard = data.beards[string.lower(desc.beard or "")]
     if not female and beard ~= nil and hatCategory ~= "nohairnobeard" and not noBeard then
         worn[#worn + 1] = { data.order.beard, 0, beard, luminance(data.hairTexture, desc.beardColor or desc.hairColor) }
@@ -174,6 +181,11 @@ local function model(clothing, female)
     return clothing:hasModel() and clothing:getModel(female) or nil
 end
 
+-- The animation variable the game picks its swings by (AnimSets/player/melee, ranged): "" when nothing is held.
+local function weaponOf(player)
+    return player:getVariableString("Weapon")
+end
+
 -- The i-th worn item as the look needs it, or nil for what is not clothing.
 local function readItem(worn, i, female)
     local item = worn:get(i):getItem()
@@ -187,14 +199,15 @@ local function readItem(worn, i, female)
         model = maybe("item model", model, clothing, female) }
 end
 
----What the game shows of a character: { female, skin, hair, hairColor, beard, beardColor, items = { { name, choice,
----base, tint, model } } }, the items in the order they are worn.
+---What the game shows of a character: { female, skin, hair, hairColor, beard, beardColor, weapon, items = { { name,
+---choice, base, tint, model } } }, the items in the order they are worn.
 function PlayerLook.describe(player)
     local visual = player:getHumanVisual()
     local female = player:isFemale()
     local desc = { female = female, skin = visual:getSkinTextureIndex(), hair = visual:getHairModel(),
         hairColor = colourOf(visual:getHairColor()), beard = visual:getBeardModel(),
-        beardColor = maybe("beard colour", beardColour, visual), items = {} }
+        beardColor = maybe("beard colour", beardColour, visual), weapon = maybe("weapon", weaponOf, player),
+        items = {} }
     local worn = player:getWornItems()
     for i = 0, worn:size() - 1 do
         local ok, entry = pcall(readItem, worn, i, female)
@@ -208,7 +221,8 @@ function PlayerLook.describe(player)
 end
 
 local function signature(desc)
-    local parts = { tostring(desc.female), tostring(desc.skin), tostring(desc.hair), tostring(desc.beard) }
+    local parts = { tostring(desc.female), tostring(desc.skin), tostring(desc.hair), tostring(desc.beard),
+        tostring(desc.weapon) }
     for _, c in ipairs({ desc.hairColor or {}, desc.beardColor or {} }) do
         parts[#parts + 1] = string.format("%.2f,%.2f,%.2f", c[1] or 0, c[2] or 0, c[3] or 0)
     end
@@ -234,6 +248,9 @@ function PlayerLook.forPlayer(playerIndex, player, direction, now)
             return nil
         end
         entry.failedAt, entry.stale = nil, true
+    end
+    if entry.recheckAt ~= nil and now >= entry.recheckAt then
+        entry.recheckAt, entry.stale = nil, true
     end
     if entry.stale or now - entry.readAt >= REFRESH_MS then
         entry.readAt, entry.stale = now, false
@@ -271,6 +288,16 @@ function PlayerLook.onClothingUpdated(player)
     for _, entry in pairs(looks) do
         if entry.player == player then
             entry.stale = true
+        end
+    end
+end
+
+---OnEquipPrimary: the look is read again on the next frame, and once more a moment later.
+---@param player IsoGameCharacter
+function PlayerLook.onEquip(player)
+    for _, entry in pairs(looks) do
+        if entry.player == player then
+            entry.stale, entry.recheckAt = true, getTimestampMs() + AFTER_EQUIP_MS
         end
     end
 end
