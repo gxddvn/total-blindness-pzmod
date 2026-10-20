@@ -40,7 +40,8 @@ ZOMBIE = dict(skin_name="MaleBody01a",
               overlays=("Shirt_Tshirt_Textures/TShirt_White", "Shoes_Socks_Textres/BlackShoes"),
               trousers="Denim", hair=("CrewCut", 0.5), outline=(1, 0.5, 0.44))
 
-# set -> pose -> (animation, phases): one frame per phase and direction.
+# set -> pose -> (animation, phases): one frame per phase and direction. Zombies also lie on the floor on their back
+# or front.
 POSES = {
     "person": {
         "stand": ("Bob/Bob_Idle", [0.0]),
@@ -54,10 +55,13 @@ POSES = {
         "walk": ("Zombie/Zombie_Walk", [0.15, 0.65]),
         "attack": ("Zombie/Zombie_Idle_Lunge", [0.45]),
         "crawl": ("Zombie/Zombie_Crawl", [0.2]),
+        "floorback": ("Zombie/Zombie_Idle_FloorOnBack", [0.0]),    # knocked down or playing dead (design D14)
+        "floorfront": ("Zombie/Zombie_Idle_FloorOnFront", [0.0]),
     },
 }
 LOOKS = {"person": PERSON, "zombie": ZOMBIE}
-CANVAS = (260, 260)   # every frame is rendered here at zoom 1 (RES times as many pixels), the feet at 50 %, 85 %
+CANVAS = (300, 300)   # every frame is rendered here at zoom 1 (RES times as many pixels), the feet at 50 %, 85 %: room
+                      # for one lying towards the camera
 PAD = 1
 
 

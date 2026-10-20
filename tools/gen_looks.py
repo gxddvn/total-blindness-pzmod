@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generates the layers the player's own look is put together from (design D11): the body by region, hair, beards and
-clothes, each rendered from the installed game's own models and animations in every pose and facing the player's
-figure takes, packed into one texture per layer (media/ui/TotalBlindness/Look/*.png) with their places in
-client/TotalBlindness/LookFrames.lua, and what the mod needs to choose and tone them in
-client/TotalBlindness/LookData.lua.
+"""Generates the layers the player's own look is put together from (design D11): the body by region, hair, beards,
+clothes and the weapon in hand (D14), each rendered from the installed game's own models and animations in every pose
+and facing the player's figure takes, packed into textures (media/ui/TotalBlindness/Look/*.png: a layer's own, or as
+few as hold it; the body's parts share theirs) with their places in client/TotalBlindness/LookFrames.lua, and what
+the mod needs to choose and tone them in client/TotalBlindness/LookData.lua.
 
 A layer holds only its own pixels where the body does not hide them, lit but colourless (grey shading); the mod
 multiplies each by a tone taken from what the player wears (skin, hair colour, the item's texture and tint), draws
@@ -12,22 +12,27 @@ Clothes that are meshes come in classes (a jacket, a long coat, trousers, a cap.
 mesh, hiding the body regions the game hides under it. Clothes that are textures on the body (T-shirts, shirts,
 dresses, shoes) give their tone to the regions they cover.
 
-Frames are at zoom 1 with 2x tiles (192 px a level), as tools/gen_figures.py's; halos at half that. The light is
-symmetric about the camera's axis, so a facing and its mirror image (east and south, south-west and north-east, west
-and north) share frames: the mod flips them (a stride half a cycle on). Bags worn on one side render all eight.
+Frames are RES times as fine as zoom 1 with 2x tiles (192 px a level there), as tools/gen_figures.py's; halos at half
+that. The light is symmetric about the camera's axis, so in a stride a facing and its mirror image (east and south,
+south-west and north-east, west and north) share frames: the mod flips them half a cycle on. Poses held still and
+swings render all eight facings (a mirror image would be the other knee, the other hand), as do bags worn on one side
+and the weapon in the right hand.
 
-Usage (needs the game installed; a few minutes):
-    python3 tools/gen_looks.py
+Usage (needs the game installed; about an hour on all cores):
+    python3 tools/gen_looks.py [--cache FRAMES.bin]   # keeps the rendered frames there, or packs them again from it
     python3 tools/gen_looks.py --preview OUT.png --look woman|man [--pose walk --frame 3 --direction 4]
     python3 tools/gen_looks.py --check OUT.png --look man ...   # the same figure, from the generated textures
 """
 import argparse
 import glob
+import hashlib
 import math
 import multiprocessing
 import os
+import pickle
 import re
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_figure as rf  # noqa: E402
@@ -65,6 +70,34 @@ POSES = {
     "sneaklowwalk": ("Bob/Bob_WalkLowSneak", [k / 8 for k in range(8)]),
     "sneakrun": ("Bob/Bob_RunSneak", [k / 8 for k in range(8)]),
 }
+# Strides go round: a mirrored facing takes its twin's frame half a cycle on. Everything else is not a cycle.
+CYCLIC = ("walk", "run", "sneakwalk", "sneaklowwalk", "sneakrun")
+# A swing (design D14), by the game's own animation variable Weapon (AnimSets/player/melee, ranged: the set it picks),
+# and a shove without a weapon: the swing raised, striking, gone through.
+ATTACKS = {
+    "1handed": ("Bob/Bob_Attack1Hand01_Hit", [0.125, 0.25, 0.375]),
+    "knife": ("Bob/Bob_AttackKnife01_Hit", [0.125, 0.25, 0.375]),
+    "2handed": ("Bob/Bob_AttackBat01_Hit", [0.125, 0.25, 0.3]),
+    "spear": ("Bob/Bob_AttackSpear02_Hit", [0.125, 0.3, 0.5]),
+    "heavy": ("Bob/Bob_Attack2H_Heavy01_Hit", [0.125, 0.25, 0.375]),
+    "handgun": ("Bob/Bob_AttackHandgun", [0.0, 0.25, 0.5]),
+    "firearm": ("Bob/Bob_AttackRifle", [0.0, 0.25, 0.5]),
+    "shove": ("Bob/Bob_Shove", [0.25, 0.5, 0.625]),
+}
+for _name, _anim in ATTACKS.items():
+    POSES["atk_" + _name] = _anim
+# What is held, by the same variable: one of the game's own weapons for each, carried by the right hand's prop bone.
+WEAPONS = {
+    "club": "weapons/1handed/LeadPipe", "knife": "weapons/1handed/HuntingKnife",
+    "bat": "weapons/2handed/Baseballbat", "axe": "weapons/2handed/FireAxe", "spear": "weapons/2handed/SpearCrafted",
+    "pistol": "weapons/firearm/M9_Pistol", "rifle": "weapons/firearm/MSR788_Rifle",
+}
+WEAPON_OF = {"1handed": "club", "knife": "knife", "2handed": "bat", "heavy": "axe", "chainsaw": "axe",
+             "spear": "spear", "handgun": "pistol", "firearm": "rifle"}
+ATTACK_OF = {"1handed": "atk_1handed", "knife": "atk_knife", "2handed": "atk_2handed", "heavy": "atk_heavy",
+             "chainsaw": "atk_heavy", "spear": "atk_spear", "handgun": "atk_handgun", "firearm": "atk_firearm",
+             "throwing": "atk_1handed"}
+WEAPON_BONE = "Bip01_Prop1"
 
 REGIONS = ("head", "torso", "upperarms", "forearms", "hands", "hips", "thighs", "calves", "feet")
 # The body's layers: its regions, the limbs' left and right apart (a crop of both arms would be mostly empty).
@@ -119,7 +152,7 @@ HATS = {
     "fullhelmet": ("Static/Clothes/M_CrashHelmetFull", "Static/Clothes/F_CrashHelmetFull"),
     "beanie": ("Static/Clothes/M_ShowerCap", "Static/Clothes/F_ShowerCap"),
 }
-ORDER_HAIR, ORDER_BEARD, ORDER_HAT, ORDER_BAG_BEHIND = 70, 75, 80, 5
+ORDER_HAIR, ORDER_BEARD, ORDER_HAT, ORDER_WEAPON, ORDER_BAG_BEHIND = 70, 75, 80, 85, 5
 
 # Which class a clothing item's model belongs to, by words in the model's name (the first that matches).
 HAT_WORDS = (("baseballcapreverse", "capreverse"),
@@ -575,7 +608,7 @@ def representative_textures(items):
 
 
 def layer_specs(items, beards):
-    """Every layer: id -> dict(female, model, texture, bone, hidden, dirs)."""
+    """Every layer: id -> dict(female, model, texture, bone, hidden, dirs[, skip: poses it has no frames in])."""
     reps = representative_textures(items)
     specs = {}
     for female in (False, True):
@@ -589,6 +622,15 @@ def layer_specs(items, beards):
             model = fem if female and os.path.exists(os.path.join(rf.MEDIA, "models_X", fem + ".x")) else male
             specs[f"{sex}_{cls}"] = dict(female=female, model=model, texture=reps.get((cls, female)),
                                          bone="Bip01_Head", hidden=frozenset(), dirs=RENDERED)
+        for cls, model in WEAPONS.items():
+            # shading only: a weapon's texture is laid out for its own mesh, and any of it would do. In the right
+            # hand, so in all eight facings (a mirror image would hold it in the left); of the swings, only its own
+            # and the shove
+            swings = {ATTACK_OF[kind] for kind, c in WEAPON_OF.items() if c == cls} | {"atk_shove"}
+            specs[f"{sex}_weapon_{cls}"] = dict(female=female, model=model, texture=None, bone=WEAPON_BONE,
+                                                hidden=frozenset(), dirs=tuple(range(1, 9)),
+                                                skip=frozenset(p for p in POSES
+                                                               if p.startswith("atk_") and p not in swings))
     for cls, model in HAIRS.items():
         specs[cls] = dict(female=cls.startswith("f_"), model=model, texture=HAIR_TEXTURE, bone=None,
                           hidden=frozenset(), dirs=RENDERED)
@@ -689,11 +731,12 @@ def render_job(job):
     w, h = frame.w // SS, frame.h // SS
     out = {}
     sex = "f" if female else "m"
-    parts = smooth_parts(frame.regions(), fine, SS)
-    for r, name in enumerate(PARTS):
-        # each part its own halo: a part hidden under clothes may stick out of them, and must not be outlined
-        fill = parts.get(r, {})
-        out[f"{sex}_body_{name}"] = (crop(fill, w), halo_crop(fill, w, h))
+    if direction in pose_dirs(pose, RENDERED):
+        parts = smooth_parts(frame.regions(), fine, SS)
+        for r, name in enumerate(PARTS):
+            # each part its own halo: a part hidden under clothes may stick out of them, and must not be outlined
+            fill = parts.get(r, {})
+            out[f"{sex}_body_{name}"] = (crop(fill, w), halo_crop(fill, w, h))
     for lid, spec in specs.items():
         if spec["female"] != female or direction not in pose_dirs(pose, spec["dirs"]):
             continue
@@ -705,36 +748,82 @@ def render_job(job):
 
 # Packing and writing ---------------------------------------------------------------------------------------------
 
-def pack(pieces):
-    """Shelf-packs [(w, h)] tallest first into a power-of-two texture: (places, width, height)."""
-    total = sum(w * h for w, h in pieces) or 1
-    width = 64
-    while width * width < total * 1.15 or width < max((w for w, _ in pieces), default=1) + 2:
-        width *= 2
-    order = sorted(range(len(pieces)), key=lambda i: -pieces[i][1])
+MAX_TEXTURE = (4096, 2048)  # no texture bigger: frames that need more fill several, each as full as it goes
+
+
+def texture_sizes(limit):
+    """The power-of-two texture sizes up to limit, the smallest first (of two the same size, the wider)."""
+    sizes = [(64 << i, 64 << j) for i in range(8) for j in range(8)
+             if 64 << i <= limit[0] and 64 << j <= limit[1]]
+    return sorted(sizes, key=lambda s: (s[0] * s[1], -s[0]))
+
+
+def shelve(pieces, width, height, partial=False):
+    """Packs [(w, h)] tallest first onto shelves across width x height, each piece on the first shelf with room left:
+    the places, or None if they do not fit (partial: the pieces that do not fit get None, the rest still go in).
+    Pieces stay a pixel apart and off the right and bottom edges, as a texture loaded without flag 32 wraps round
+    (GL_REPEAT [bytecode]) and its smoothing would pull in the far side."""
     places = [None] * len(pieces)
-    x = y = shelf = 0
-    for i in order:
+    shelves = []  # [top, the width taken]
+    top = 0
+    for i in sorted(range(len(pieces)), key=lambda i: (-pieces[i][1], -pieces[i][0])):
         w, h = pieces[i]
         if w == 0:
             places[i] = (0, 0)
             continue
-        if x + w + 1 > width:
-            x, y, shelf = 0, y + shelf + 1, 0
-        places[i] = (x, y)
-        x += w + 1
-        shelf = max(shelf, h)
-    height = 1
-    while height < y + shelf:
-        height *= 2
-    return places, width, height
+        for shelf in shelves:
+            if shelf[1] + w + 1 <= width:
+                places[i] = (shelf[1], shelf[0])
+                shelf[1] += w + 1
+                break
+        else:
+            if w + 1 > width or top + h + 1 > height:
+                if partial:
+                    continue
+                return None
+            places[i] = (0, top)
+            shelves.append([top, w + 1])
+            top += h + 1
+    return places
+
+
+def pack(pieces, limit=None):
+    """[(w, h)] packed into the smallest power-of-two texture up to limit (MAX_TEXTURE) they fit in: (places, width,
+    height), or None if none does."""
+    area = sum((w + 1) * (h + 1) for w, h in pieces if w)
+    for width, height in texture_sizes(limit or MAX_TEXTURE):
+        if width * height >= area:
+            places = shelve(pieces, width, height)
+            if places is not None:
+                return places, width, height
+    return None
+
+
+def fill_textures(pieces):
+    """[(w, h)] over as few textures as hold them: MAX_TEXTURE ones, each as full as it goes, then the smallest power
+    of two the rest fit in: [(width, height, {piece index: place})]."""
+    out = []
+    rest = list(range(len(pieces)))
+    while rest:
+        sizes = [pieces[i] for i in rest]
+        packed = pack(sizes)
+        if packed is not None:
+            places, width, height = packed
+            out.append((width, height, dict(zip(rest, places))))
+            break
+        placed = {i: p for i, p in zip(rest, shelve(sizes, *MAX_TEXTURE, partial=True)) if p is not None}
+        if not placed:
+            raise SystemExit(f"a frame of {sizes[0][0]}x{sizes[0][1]} does not fit in {MAX_TEXTURE[0]}x{MAX_TEXTURE[1]}")
+        out.append((MAX_TEXTURE[0], MAX_TEXTURE[1], placed))
+        rest = [i for i in rest if i not in placed]
+    return out
 
 
 def pose_dirs(pose, dirs):
-    """The facings a layer has frames for in a pose: all eight for a pose held still (crouched on one knee, sitting:
-    a mirror image would put the other knee down, and the figure would change knees as it turns), else the layer's
-    own (five, the rest mirrored half a stride on, or eight)."""
-    return tuple(range(1, 9)) if len(POSES[pose][1]) == 1 else dirs
+    """The facings a layer has frames for in a pose: a stride the layer's own (five, the rest mirrored half a stride
+    on, or eight); anything else all eight, as its mirror image would be another pose: the other knee down (crouched
+    on one knee, sitting), the swing with the other hand (design D14), and the figure would change as it turned."""
+    return dirs if pose in CYCLIC else tuple(range(1, 9))
 
 
 def frame_keys(dirs):
@@ -742,19 +831,39 @@ def frame_keys(dirs):
             for k in range(1, len(phases) + 1)]
 
 
-def main_generate(processes):
+def frames_key(specs):
+    """What the rendered frames are of: the poses, the resolution and every layer as specified (its model, texture,
+    facings, the poses it skips...). Frames cached under another key are rendered again; a change to the rendering
+    itself is not seen, so drop the cache then."""
+    def canon(value):
+        return tuple(sorted(value)) if isinstance(value, (set, frozenset)) else value
+    layers = sorted((lid, sorted((k, canon(v)) for k, v in s.items())) for lid, s in specs.items())
+    return hashlib.sha1(repr((RES, SS, list(POSES.items()), CYCLIC, layers)).encode()).hexdigest()
+
+
+def main_generate(processes, cache=None):
     items = read_clothing()
     beard_styles = read_beards()
     beards = {name: s for name, s in beard_styles.items()}
     specs = layer_specs(items, {name: s["model"] for name, s in beards.items()})
+    key = frames_key(specs)
+    if cache and os.path.exists(cache):
+        with open(cache, "rb") as f:
+            cached = pickle.loads(zlib.decompress(f.read()))
+        if isinstance(cached, dict) and cached.get("key") == key:
+            print(f"{len(cached['results'])} rendered frames from {cache}", flush=True)
+            write_all(cached["results"], specs, items, beards)
+            return
+        print(f"{cache} holds frames of other layers or poses: rendering again", flush=True)
     jobs = []
     for female in (False, True):
         for pose, (_, phases) in POSES.items():
             for k in range(1, len(phases) + 1):
                 for d in range(1, 9):
                     sex_specs = {lid: s for lid, s in specs.items()
-                                 if s["female"] == female and d in pose_dirs(pose, s["dirs"])}
-                    if d in RENDERED or sex_specs:
+                                 if s["female"] == female and d in pose_dirs(pose, s["dirs"])
+                                 and pose not in s.get("skip", ())}
+                    if d in pose_dirs(pose, RENDERED) or sex_specs:
                         jobs.append((female, pose, k, d, sex_specs))
     print(f"{len(specs)} layers, {len(jobs)} frames to render", flush=True)
     results = {}
@@ -763,6 +872,9 @@ def main_generate(processes):
             results[key] = out
             if n % 50 == 0 or n == len(jobs):
                 print(f"{n}/{len(jobs)}", flush=True)
+    if cache:
+        with open(cache, "wb") as f:
+            f.write(zlib.compress(pickle.dumps({"key": key, "results": results}, pickle.HIGHEST_PROTOCOL), 1))
     write_all(results, specs, items, beards)
 
 
@@ -795,29 +907,23 @@ def model_rel(norm):
     return "/".join(out)
 
 
-MAX_TEXTURE = (4096, 2048)  # a texture no bigger than this; a group of layers that needs more is split in two
-
-
-def pack_group(ids, dirs_of, results):
-    """The pieces of a group of layers and their places: (owners, places, width, height)."""
-    pieces, owners = [], []
-    for lid in ids:
-        female = lid.startswith("f_")
-        for key in frame_keys(dirs_of[lid]):
-            fill, halo = results[(female, key[0], key[2], key[1])].get(lid, (None, None))
-            for part, crop_ in (("fill", fill), ("halo", halo)):
-                if crop_ is not None:
-                    pieces.append((crop_[2], crop_[3]))
-                    owners.append((lid, key, part, crop_))
-    places, width, height = pack(pieces)
-    return owners, places, width, height
+def layer_pieces(lid, dirs, results):
+    """A layer's pieces in the order the mod reads its frames: [(lid, key, "fill" | "halo", crop)]."""
+    female = lid.startswith("f_")
+    out = []
+    for key in frame_keys(dirs):
+        fill, halo = results[(female, key[0], key[2], key[1])].get(lid, (None, None))
+        for part, crop_ in (("fill", fill), ("halo", halo)):
+            if crop_ is not None:
+                out.append((lid, key, part, crop_))
+    return out
 
 
 def write_all(results, specs, items, beards):
     os.makedirs(LOOK_DIR, exist_ok=True)
     for old in glob.glob(os.path.join(LOOK_DIR, "*.png")):
         os.remove(old)
-    # textures: one per layer; the body's parts share one per sex, or two when they need more than MAX_TEXTURE
+    # textures: a layer's own, or as few as hold its frames; the body's parts, always drawn together, share theirs
     groups = {}
     for sex in ("m", "f"):
         groups[f"{sex}_body"] = [f"{sex}_body_{r}" for r in PARTS]
@@ -828,66 +934,69 @@ def write_all(results, specs, items, beards):
         for r in PARTS:
             dirs_of[f"{sex}_body_{r}"] = RENDERED
     anchor = (ANCHOR[0] * RES, ANCHOR[1] * RES)
-    layers_lua = {}
+    textures_lua, layers_lua = {}, {}
     total_bytes = 0
-    queue = list(groups.items())
-    while queue:
-        texture, ids = queue.pop(0)
-        owners, places, width, height = pack_group(ids, dirs_of, results)
-        if width * height > MAX_TEXTURE[0] * MAX_TEXTURE[1] and len(ids) > 1:
-            # split by area, the biggest layers shared out first
-            area = {lid: sum(o[3][2] * o[3][3] for o in owners if o[0] == lid) for lid in ids}
-            halves = ([], [])
-            sums = [0, 0]
-            for lid in sorted(ids, key=lambda i: -area[i]):
-                j = 0 if sums[0] <= sums[1] else 1
-                halves[j].append(lid)
-                sums[j] += area[lid]
-            queue[0:0] = [(texture + "_a", [i for i in ids if i in halves[0]]),
-                          (texture + "_b", [i for i in ids if i in halves[1]])]
-            continue
-        atlas = bytearray(width * height * 4)
+    for group, ids in groups.items():
+        owners = [p for lid in ids for p in layer_pieces(lid, dirs_of[lid], results)]
+        filled = fill_textures([(c[2], c[3]) for *_, c in owners])
         placed = {}
-        for (lid, key, part, (x0, y0, cw, ch, rgba)), (px, py) in zip(owners, places):
-            for row in range(ch):
-                start = ((py + row) * width + px) * 4
-                atlas[start:start + cw * 4] = rgba[row * cw * 4:(row + 1) * cw * 4]
-            placed[(lid, key, part)] = (px, py, cw, ch, anchor[0] - x0, anchor[1] - y0)
-        path = os.path.join(LOOK_DIR, texture + ".png")
-        rf.write_png(path, width, height, atlas)
-        total_bytes += os.path.getsize(path)
+        for n, (width, height, places) in enumerate(filled):
+            texture = group if len(filled) == 1 else f"{group}_{chr(ord('a') + n)}"
+            atlas = bytearray(width * height * 4)
+            for i, (px, py) in places.items():
+                lid, key, part, (x0, y0, cw, ch, rgba) = owners[i]
+                for row in range(ch):
+                    start = ((py + row) * width + px) * 4
+                    atlas[start:start + cw * 4] = rgba[row * cw * 4:(row + 1) * cw * 4]
+                placed[(lid, key, part)] = (texture, px, py, cw, ch, anchor[0] - x0, anchor[1] - y0)
+            path = os.path.join(LOOK_DIR, texture + ".png")
+            rf.write_png(path, width, height, atlas)
+            total_bytes += os.path.getsize(path)
+            textures_lua[texture] = (width, height)
+            print(f"{texture}: {width}x{height}, {os.path.getsize(path) // 1024} KB", flush=True)
         for lid in ids:
-            frames = []
+            used, frames = [], []
             for key in frame_keys(dirs_of[lid]):
-                fill = placed.get((lid, key, "fill"))
-                halo = placed.get((lid, key, "halo"))
-                f = ",".join(str(v) for v in (fill or (0, 0, 0, 0, 0, 0)))
-                hl = ",".join(str(v) for v in (halo or (0, 0, 0, 0, 0, 0)))
-                frames.append(f + "," + hl)
-            layers_lua[lid] = (texture, width, height, len(dirs_of[lid]), ";".join(frames))
-        print(f"{texture}: {width}x{height}, {os.path.getsize(path) // 1024} KB", flush=True)
-    write_frames_lua(layers_lua)
+                numbers = []
+                for part in ("fill", "halo"):
+                    p = placed.get((lid, key, part))
+                    if p is None:
+                        numbers += [0] * 7
+                        continue
+                    if p[0] not in used:
+                        used.append(p[0])
+                    numbers += [used.index(p[0]) + 1, *p[1:]]
+                frames.append(",".join(str(v) for v in numbers))
+            layers_lua[lid] = (used, len(dirs_of[lid]), ";".join(frames))
+    write_frames_lua(textures_lua, layers_lua)
     write_data_lua(specs, items, beards)
-    print(f"{len(layers_lua)} layers, {total_bytes // 1024} KB -> {LOOK_DIR}; {FRAMES_LUA}; {DATA_LUA}")
+    print(f"{len(layers_lua)} layers in {len(textures_lua)} textures, {total_bytes // 1024} KB -> {LOOK_DIR}; "
+          f"{FRAMES_LUA}; {DATA_LUA}")
 
 
-def write_frames_lua(layers_lua):
+def write_frames_lua(textures_lua, layers_lua):
     lines = ["-- Generated by tools/gen_looks.py from the installed game's own models and animations: do not edit.",
-             "-- The layers of the player's own look (design D11): the body by region (*_body_*), clothes by class, hair",
-             "-- and beards. Each layer: its texture, the texture's size, how many",
-             "-- facings it was rendered in (5: east, south-east, south-west, west, north-west, the rest mirrored half a",
-             "-- stride on, except poses held still, which have all eight; 8: all),",
-             "-- and its frames, pose by pose (`poses`), facing by facing, phase by phase: the fill's place and size in",
-             "-- the texture and where the feet are in it, then the halo's (its size at half, its feet at full size), all",
-             f"-- in pixels {RES} times as fine as zoom 1 with 2x tiles ({192 * RES} a level), smoothed (design D12).",
+             "-- The layers of the player's own look (design D11): the body by part (*_body_*), clothes by class, hats,",
+             "-- bags, hair, beards and the weapon in hand (D14). `textures`: each texture's path and size. Each layer:",
+             "-- the textures its frames are in, how many facings it was rendered in (5: east, south-east, south-west,",
+             "-- west, north-west, a stride's other three mirrored half a stride on, while poses held still and swings",
+             "-- have all eight; 8: all), and its frames, pose by pose (`poses`: name, frames, whether it is a stride),",
+             "-- facing by facing, frame by frame: the fill (which of the layer's textures, its place and size there,",
+             "-- where the feet are in it), then the halo (the same; its size at half, its feet at full size), all in",
+             f"-- pixels {RES} times as fine as zoom 1 with 2x tiles ({192 * RES} a level), smoothed (design D12).",
              "-- 0 where the layer shows nothing.",
              "return {",
              f"    levelPx = {192 * RES},",
-             "    poses = { " + ", ".join(f'{{ "{p}", {len(ph)} }}' for p, (_, ph) in POSES.items()) + " },",
-             "    layers = {"]
+             "    poses = { " + ", ".join(f'{{ "{p}", {len(ph)}, {"true" if p in CYCLIC else "false"} }}'
+                                       for p, (_, ph) in POSES.items()) + " },",
+             "    textures = {"]
+    for name in sorted(textures_lua):
+        width, height = textures_lua[name]
+        lines.append(f'        {name} = {{ "{TEXTURE_PREFIX}{name}.png", {width}, {height} }},')
+    lines += ["    },", "    layers = {"]
     for lid in sorted(layers_lua):
-        texture, width, height, dirs, frames = layers_lua[lid]
-        lines.append(f'        {lid} = {{ "{TEXTURE_PREFIX}{texture}.png", {width}, {height}, {dirs},')
+        used, dirs, frames = layers_lua[lid]
+        lines.append(f'        {lid} = {{ {{ {", ".join(chr(34) + t + chr(34) for t in used)} }}, {dirs},')
         lines.append(f'            "{frames}" }},')
     lines += ["    },", "}", ""]
     with open(FRAMES_LUA, "w") as out:
@@ -949,7 +1058,13 @@ def write_data_lua(specs, items, beards):
     for cls in HATS:
         lines.append(f'        {cls} = {{ order = {ORDER_HAT}, hides = "", hat = true }},')
     lines.append("    },")
-    lines.append(f"    order = {{ hair = {ORDER_HAIR}, beard = {ORDER_BEARD}, bagBehind = {ORDER_BAG_BEHIND} }},")
+    lines.append(f"    order = {{ hair = {ORDER_HAIR}, beard = {ORDER_BEARD}, weapon = {ORDER_WEAPON}, "
+                 f"bagBehind = {ORDER_BAG_BEHIND} }},")
+    lines.append("    -- what is held and how it swings, by the game's own animation variable Weapon (design D14); a swing")
+    lines.append("    -- without one is a shove")
+    lines.append("    weapons = { " + ", ".join(f"[{lua_str(k)}] = {lua_str(v)}" for k, v in WEAPON_OF.items()) + " },")
+    lines.append("    attacks = { " + ", ".join(f"[{lua_str(k)}] = {lua_str(v)}" for k, v in ATTACK_OF.items())
+                 + ', shove = "atk_shove" },')
     # hair
     lines.append("    -- hair: style (lower case: the game compares them so) -> { layer (false: none), the style worn under a")
     lines.append("    -- hat of each category }")
@@ -1018,6 +1133,8 @@ def write_data_lua(specs, items, beards):
 
 PREVIEW_LOOKS = {
     # the concept's two characters (docs/concept/concept-d11-2-own-look.png)
+    "fighter": dict(female=True, skin=2, hair=("Long", (0.15, 0.12, 0.1)), beard=None, weapon="2handed",
+                    items=[("Trousers_Denim", 0, None), ("Jacket_Black", 0, None), ("Shoes_Black", 0, None)]),
     "woman": dict(female=True, skin=2, hair=("Long", (0.85, 0.75, 0.5)), beard=None,
                   items=[("Trousers_Denim", 0, None), ("Jacket_Black", 0, None), ("Shoes_Black", 0, None)]),
     "man": dict(female=False, skin=3, hair=("CrewCut", (0.3, 0.25, 0.2)), beard=("Full", (0.25, 0.2, 0.15)),
@@ -1084,6 +1201,8 @@ def look_layers(look, items, specs, direction):
     if look["beard"] and hat_category != "nohairnobeard" and not no_beard:
         beard, colour = look["beard"]
         worn.append((ORDER_BEARD, "beard_" + beard.lower(), luminance(tuple(a * b for a, b in zip(hair_white, colour)))))
+    if look.get("weapon") in WEAPON_OF:
+        worn.append((ORDER_WEAPON, f"{sex}_weapon_{WEAPON_OF[look['weapon']]}", 0.45))
     worn.sort(key=lambda w: w[0])
     body = [(f"{sex}_body_{p}", region[region_of(p)]) for p in PARTS if p not in hidden]
     return body + [(lid, albedo) for _, lid, albedo in worn]
@@ -1148,19 +1267,22 @@ def preview(out, look_name, pose, k, direction):
 
 
 def read_frames_lua():
-    """LookFrames.lua as written: layer id -> (texture path, width, height, facings, [frame numbers])."""
+    """LookFrames.lua as written: ({texture: (path, width, height)}, {layer id: ([its textures], facings, [frames:
+    the fill's texture number, x, y, w, h, feet x, y, then the halo's])})."""
     text = open(FRAMES_LUA).read()
-    out = {}
-    for m in re.finditer(r'(\w+) = \{ "([^"]+)", (\d+), (\d+), (\d+),\n\s+"([^"]*)" \}', text):
-        frames = [[int(v) for v in f.split(",")] for f in m.group(6).split(";")]
-        out[m.group(1)] = (m.group(2), int(m.group(3)), int(m.group(4)), int(m.group(5)), frames)
-    return out
+    textures = {m.group(1): (m.group(2), int(m.group(3)), int(m.group(4)))
+                for m in re.finditer(r'(\w+) = \{ "([^"]+)", (\d+), (\d+) \}', text)}
+    layers = {}
+    for m in re.finditer(r'(\w+) = \{ \{ ([^}]*) \}, (\d+),\n\s+"([^"]*)" \}', text):
+        frames = [[int(v) for v in f.split(",")] for f in m.group(4).split(";")]
+        layers[m.group(1)] = (re.findall(r'"(\w+)"', m.group(2)), int(m.group(3)), frames)
+    return textures, layers
 
 
 def frame_of(layer, pose, direction, k):
     """(frame numbers, flipped) as LookSprites picks them: a mirrored facing takes its twin's frame, flipped, half a
     stride on."""
-    _texture, _w, _h, dirs, frames = layer
+    _textures, dirs, frames = layer
     own = RENDERED if dirs == 5 else tuple(range(1, 9))
     flip = False
     phases = len(POSES[pose][1])
@@ -1168,7 +1290,8 @@ def frame_of(layer, pose, direction, k):
     if direction not in order:
         direction = MIRROR[direction]
         flip = True
-        k = (k - 1 + phases // 2) % phases + 1
+        if pose in CYCLIC:
+            k = (k - 1 + phases // 2) % phases + 1
     index = 0
     for p, (_, ph) in POSES.items():
         if p == pose:
@@ -1184,13 +1307,14 @@ def check(out, look_name, pose, k, direction):
     look = PREVIEW_LOOKS[look_name]
     beards = {n: s["model"] for n, s in read_beards().items()}
     specs = layer_specs(items, beards)
-    layers = read_frames_lua()
+    paths, layers = read_frames_lua()
     textures = {}
     anchor = (ANCHOR[0] * RES, ANCHOR[1] * RES)
 
     def cut(texture, x, y, cw, ch, flip):
         if texture not in textures:
-            textures[texture] = rf.read_png(os.path.join(ROOT, "Contents", "mods", "TotalBlindness", "42", texture))
+            textures[texture] = rf.read_png(os.path.join(ROOT, "Contents", "mods", "TotalBlindness", "42",
+                                                         paths[texture][0]))
         tw, _th, px = textures[texture]
         rgba = bytearray(cw * ch * 4)
         for yy in range(ch):
@@ -1201,15 +1325,15 @@ def check(out, look_name, pose, k, direction):
         return bytes(rgba)
 
     def piece_of(lid):
-        layer = layers[lid]
-        (fx, fy, fw, fh, fax, fay, hx, hy, hw, hh, hax, hay), flip = frame_of(layer, pose, direction, k)
+        names = layers[lid][0]
+        (ft, fx, fy, fw, fh, fax, fay, ht, hx, hy, hw, hh, hax, hay), flip = frame_of(layers[lid], pose, direction, k)
         fill = halo = None
         if fw:
             left = anchor[0] - (fw - fax if flip else fax)
-            fill = (cut(layer[0], fx, fy, fw, fh, flip), fw, fh, left, anchor[1] - fay, 1)
+            fill = (cut(names[ft - 1], fx, fy, fw, fh, flip), fw, fh, left, anchor[1] - fay, 1)
         if hw:
             left = anchor[0] - (hw * 2 - hax if flip else hax)
-            halo = (cut(layer[0], hx, hy, hw, hh, flip), hw, hh, left, anchor[1] - hay, 2)
+            halo = (cut(names[ht - 1], hx, hy, hw, hh, flip), hw, hh, left, anchor[1] - hay, 2)
         return fill, halo
 
     draw_layers(look_layers(look, items, specs, direction), piece_of, out)
@@ -1218,6 +1342,7 @@ def check(out, look_name, pose, k, direction):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--processes", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    parser.add_argument("--cache", help="keep the rendered frames in this file, or pack them again from it")
     parser.add_argument("--preview")
     parser.add_argument("--check")
     parser.add_argument("--look", default="woman", choices=sorted(PREVIEW_LOOKS))
@@ -1230,7 +1355,7 @@ def main(argv=None):
     elif args.check:
         check(args.check, args.look, args.pose, args.frame, args.direction)
     else:
-        main_generate(args.processes)
+        main_generate(args.processes, args.cache)
 
 
 if __name__ == "__main__":

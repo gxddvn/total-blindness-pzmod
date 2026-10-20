@@ -1,10 +1,15 @@
-"""The player's own look (design D11): how tools/gen_looks.py sorts the game's clothes, hair and masks into layers."""
+"""The player's own look (design D11): how tools/gen_looks.py sorts the game's clothes, hair and masks into layers,
+and packs their frames."""
+import contextlib
+import io
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import gen_looks  # noqa: E402
+import render_figure  # noqa: E402
 
 
 class LookTests(unittest.TestCase):
@@ -58,9 +63,88 @@ class LookTests(unittest.TestCase):
         self.assertEqual(height & (height - 1), 0)
         boxes = [(x, y, x + w, y + h) for (x, y), (w, h) in zip(places, pieces) if w]
         for i, a in enumerate(boxes):
-            self.assertTrue(a[2] <= width and a[3] <= height)
+            self.assertTrue(a[2] < width and a[3] < height, "off the right and bottom edges: the texture wraps round")
             for b in boxes[i + 1:]:
-                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+                self.assertFalse(a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3], (a, b))
+
+    def test_packing_takes_the_smallest_texture_that_holds_the_pieces(self):
+        self.assertEqual(gen_looks.pack([(20, 30)] * 4)[1:], (64, 64))
+        self.assertEqual(gen_looks.pack([(100, 60)] * 9)[1:], (1024, 64), "of two the same size, the wider")
+        self.assertIsNone(gen_looks.pack([(5000, 10)]), "wider than any texture")
+        places, width, height = gen_looks.pack([(300, 200), (100, 40), (100, 40)])
+        self.assertEqual((width, height), (512, 256))
+        self.assertEqual(places[1:], [(301, 0), (402, 0)], "short pieces fill the room left on a taller shelf")
+
+    def test_pieces_too_many_for_one_texture_fill_several(self):
+        pieces = [(1000, 500)] * 20 + [(30, 20)] * 7  # sixteen of the big ones fill a texture
+        filled = gen_looks.fill_textures(pieces)
+        self.assertEqual(len(filled), 2)
+        self.assertEqual(filled[0][:2], gen_looks.MAX_TEXTURE, "the first as big as a texture may be, and full")
+        self.assertEqual(len(filled[0][2]), 16 + 7, "the small ones fill the room the big ones leave")
+        self.assertLess(filled[1][0] * filled[1][1], 4096 * 2048, "the rest in a smaller one")
+        self.assertEqual(sorted(i for *_, places in filled for i in places), list(range(len(pieces))), "each once")
+        for width, height, places in filled:
+            boxes = [(x, y, x + pieces[i][0], y + pieces[i][1]) for i, (x, y) in places.items()]
+            for n, a in enumerate(boxes):
+                self.assertTrue(a[2] < width and a[3] < height)
+                for b in boxes[n + 1:]:
+                    self.assertFalse(a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3], (a, b))
+        self.assertEqual(gen_looks.fill_textures([]), [])
+        with self.assertRaises(SystemExit):
+            gen_looks.fill_textures([(5000, 10)])
+
+    def test_frames_come_back_from_their_textures_as_they_went_in(self):
+        g = gen_looks
+        saved = (g.LOOK_DIR, g.FRAMES_LUA, g.write_data_lua, g.MAX_TEXTURE)
+        with tempfile.TemporaryDirectory() as tmp:
+            g.LOOK_DIR, g.FRAMES_LUA = tmp, os.path.join(tmp, "LookFrames.lua")
+            g.write_data_lua = lambda *_: None
+            g.MAX_TEXTURE = (64, 64)  # small: the body's frames need two
+            try:
+                results = {(female, pose, k, d): {} for female in (False, True)
+                           for pose, d, k in g.frame_keys(tuple(range(1, 9)))}
+
+                def piece(n, w, h):
+                    return 100 + n, 200 + n, w, h, bytes((n, n * 7, 50, 255)) * (w * h)
+                put = [("m_body_head", ("stand", 3, 1), piece(1, 30, 40), piece(2, 15, 20)),
+                       ("m_body_torso", ("walk", 2, 5), piece(3, 50, 30), None),
+                       ("m_body_torso", ("atk_shove", 7, 2), piece(4, 20, 50), piece(5, 10, 25)),
+                       ("m_cap", ("walk", 4, 1), piece(6, 12, 8), piece(7, 6, 4))]
+                for lid, (pose, d, k), fill, halo in put:
+                    results[(False, pose, k, d)][lid] = (fill, halo)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    g.write_all(results, {"m_cap": {"dirs": g.RENDERED}}, None, None)
+                textures, layers = g.read_frames_lua()
+                self.assertEqual(sorted(textures), ["m_body_a", "m_body_b", "m_cap"], "the body's frames over two")
+                self.assertEqual(layers["m_cap"][0], ["m_cap"])
+                anchor = (g.ANCHOR[0] * g.RES, g.ANCHOR[1] * g.RES)
+                for lid, (pose, d, k), fill, halo in put:
+                    numbers, flip = g.frame_of(layers[lid], pose, d, k)
+                    self.assertFalse(flip, "a facing of its own")
+                    for crop_, at in ((fill, 0), (halo, 7)):
+                        if crop_ is None:
+                            self.assertEqual(numbers[at:at + 7], [0] * 7, "nothing there")
+                            continue
+                        t, x, y, w, h, ax, ay = numbers[at:at + 7]
+                        tw, _th, px = render_figure.read_png(os.path.join(tmp, layers[lid][0][t - 1] + ".png"))
+                        got = b"".join(px[((y + r) * tw + x) * 4:((y + r) * tw + x + w) * 4] for r in range(h))
+                        self.assertEqual((w, h, got), crop_[2:], f"{lid} {pose}: its pixels")
+                        self.assertEqual((ax, ay), (anchor[0] - crop_[0], anchor[1] - crop_[1]), "its feet")
+                self.assertEqual(g.frame_of(layers["m_body_head"], "walk", 1, 1)[0], [0] * 14, "an empty frame")
+            finally:
+                g.LOOK_DIR, g.FRAMES_LUA, g.write_data_lua, g.MAX_TEXTURE = saved
+
+    def test_the_weapon_in_hand_faces_all_eight_ways_with_only_its_own_swing(self):
+        specs = gen_looks.layer_specs({}, {})
+        bat = specs["m_weapon_bat"]
+        self.assertEqual(bat["dirs"], tuple(range(1, 9)), "in the right hand: a mirror image would hold it in the left")
+        self.assertTrue({"atk_2handed", "atk_shove"}.isdisjoint(bat["skip"]), "its swing and the shove")
+        self.assertIn("atk_spear", bat["skip"])
+        self.assertNotIn("atk_heavy", specs["f_weapon_axe"]["skip"], "an axe swings heavy, as a chainsaw does")
+        self.assertNotIn("skip", specs["m_trousers"], "clothes have every pose")
+        self.assertEqual(gen_looks.pose_dirs("atk_2handed", gen_looks.RENDERED), tuple(range(1, 9)),
+                         "a swing faces all eight ways: mirrored, it would be the other hand")
+        self.assertEqual(gen_looks.pose_dirs("walk", gen_looks.RENDERED), gen_looks.RENDERED, "a stride is mirrored")
 
     def test_frames_follow_the_order_the_mod_reads_them_in(self):
         keys = gen_looks.frame_keys(gen_looks.RENDERED)
@@ -68,7 +152,10 @@ class LookTests(unittest.TestCase):
         self.assertEqual(keys[2], ("stand", 3, 1), "a pose held still has all eight facings")
         self.assertEqual(keys[8], ("walk", 1, 1), "after standing's eight")
         self.assertEqual(keys[8 + 8], ("walk", 2, 1))
-        self.assertEqual(len(keys), sum((8 if len(p) == 1 else 5) * len(p) for _, p in gen_looks.POSES.values()))
+        self.assertEqual(keys.index(("atk_1handed", 3, 1)), keys.index(("atk_1handed", 1, 1)) + 2 * 3,
+                         "a swing has its own frames in every facing")
+        self.assertEqual(len(keys), sum((5 if pose in gen_looks.CYCLIC else 8) * len(p)
+                                        for pose, (_, p) in gen_looks.POSES.items()))
 
 
 if __name__ == "__main__":
