@@ -50,6 +50,7 @@ local function newPlayer(index, x, y)
     function p:isPlayerMoving() return self.moving end
     function p:isSpeaking() return self.speaking end
     function p:isDoingActionThatCanBeCancelled() return self.acting end
+    function p:getVehicle() return nil end
     return p
 end
 
@@ -199,6 +200,61 @@ function tests.a_swing_echoes_from_the_player_even_on_the_move()
     T.eq(#sent, 1, "one pulse from the player's sounds per moment")
     OwnSounds.onSwingHitPoint(newPlayer(5, 0, 0), nil)
     T.eq(#sent, 1, "nobody else's swing")
+    restore()
+end
+
+-- «навіть якщо в людини вкачана ехо ... на 15 блоків ... то авто ріже це» (the owner, 2026-10-21, design D15).
+function tests.a_shot_from_a_car_with_its_engine_running_reaches_no_further_than_its_echoes()
+    stub()
+    OwnSounds.reset(0)
+    local player = newPlayer(0, 2.5, 2.5)
+    local car = { running = true }
+    function car:isEngineRunning() return self.running end
+    function car:getScript() return { getExtents = function() return { z = function() return 4.5 end } end } end
+    function player:getVehicle() return car end
+    getSpecificPlayer = function(i) return i == 0 and player or nil end
+    clock = 60000
+    OwnSounds.onSwingHitPoint(player, { getSoundRadius = function() return 50 end })
+    T.eq(sent[1].radius, 6.25, "four tiles past the car's body, not the loudest's 8")
+    car.running = false
+    clock = clock + SETTINGS.cooldownMs
+    OwnSounds.onSwingHitPoint(player, { getSoundRadius = function() return 50 end })
+    T.eq(sent[2].radius, SETTINGS.maxRadius, "the engine off: as far as it is loud")
+    restore()
+end
+
+function tests.getting_into_or_out_of_a_car_echoes_from_its_door()
+    local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
+    stub()
+    OwnSounds.reset(0)
+    local player = newPlayer(0, 5.5, 5.5)
+    local car = { x = 6.5, y = 5.5 }
+    function car:getX() return self.x end
+    function car:getY() return self.y end
+    function car:getZ() return 0 end
+    function car:isEngineRunning() return false end
+    local forget, forgot = EcholocationRenderer.forgetVehicle, nil
+    EcholocationRenderer.forgetVehicle = function(_, vehicle) forgot = vehicle end
+    clock = 70000
+    OwnSounds.update(player)
+    T.eq(#sent, 0, "on foot: nothing")
+    function player:getVehicle() return car end
+    clock = clock + SETTINGS.cooldownMs
+    OwnSounds.update(player)
+    T.eq(#sent, 1, "getting in: its door")
+    T.eq(sent[1].kind, "cardoor", "a car door")
+    T.eq(sent[1].x, 6.5, "from the car")
+    T.eq(sent[1].radius, SETTINGS.doorRadius, "as far as a door's")
+    T.eq(forgot, car, "and the car leaves the pictures it stood in: it goes with the player now")
+    clock = clock + SETTINGS.sourceCooldownMs
+    OwnSounds.update(player)
+    T.eq(#sent, 1, "sitting: nothing more")
+    function player:getVehicle() return nil end
+    car.x = 20.5 -- driven there
+    OwnSounds.update(player)
+    T.eq(#sent, 2, "getting out: its door again")
+    T.eq(sent[2].x, 20.5, "where the car stands now, so it shows there")
+    EcholocationRenderer.forgetVehicle = forget
     restore()
 end
 

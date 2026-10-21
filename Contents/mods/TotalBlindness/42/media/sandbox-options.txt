@@ -51,6 +51,12 @@ option TotalBlindness.EchoNoiseSpread
     page = TotalBlindness, translation = TotalBlindness_EchoNoiseSpread,
 }
 
+option TotalBlindness.EchoEngineRadius
+{
+    type = double, min = 0, max = 40, default = 4,
+    page = TotalBlindness, translation = TotalBlindness_EchoEngineRadius,
+}
+
 option TotalBlindness.FreezeMovingEntities
 {
     type = boolean, default = true,

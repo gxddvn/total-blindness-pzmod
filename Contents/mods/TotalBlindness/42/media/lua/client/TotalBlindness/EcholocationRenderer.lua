@@ -56,12 +56,18 @@ local failedKinds = {} -- solid kind -> true once drawing it failed; the other k
 local failed = false   -- everything stops only when the frame itself fails
 local drawnAt = {}     -- playerIndex -> the time their pulses were last drawn whole: only then are they drawn again
 
----@param snapshot table from EcholocationScan.capture; its shapes and solids are built here, once per pulse, with
----  their costs by distance, so each frame can plan how far each pulse it draws may go (plan).
-function EcholocationRenderer.show(playerIndex, snapshot)
+-- A snapshot's shapes and solids, with their costs by distance, so each frame can plan how far it may go (plan).
+local function build(snapshot)
     snapshot.drawables = EchoShapes.build(snapshot)
     snapshot.solids = EchoSolids.build(snapshot.drawables, snapshot.x, snapshot.y)
     snapshot.costs = EchoSolids.costTable(snapshot.solids)
+end
+
+---@param snapshot table from EcholocationScan.capture; its shapes and solids are built here, once per pulse. Beyond
+---  Config.echo.keptPulses the oldest goes, the oldest `background` one first (a running engine's steady pulses, design
+---  D15), so they never push out a click's picture or a zombie's.
+function EcholocationRenderer.show(playerIndex, snapshot)
+    build(snapshot)
     snapshot.floor = snapshot.floor or {}
     local stack = stacks[playerIndex]
     if stack == nil then
@@ -72,9 +78,44 @@ function EcholocationRenderer.show(playerIndex, snapshot)
         stack[1].supersededAt = snapshot.time
     end
     table.insert(stack, 1, snapshot)
-    for i = #stack, Config.echo.keptPulses + 1, -1 do
-        stack[i] = nil
+    while #stack > Config.echo.keptPulses do
+        local drop = #stack
+        for i = #stack, 2, -1 do
+            if stack[i].background then
+                drop = i
+                break
+            end
+        end
+        table.remove(stack, drop)
     end
+end
+
+---Leaves `vehicle` out of the player's pulses still shown: the car they just got into goes with them (design D15), so
+---no picture of it stays where it stood.
+function EcholocationRenderer.forgetVehicle(playerIndex, vehicle)
+    local stack = stacks[playerIndex]
+    if stack == nil then
+        return
+    end
+    for i = 1, #stack do
+        local snapshot = stack[i]
+        local vehicles = snapshot.vehicles or {}
+        local kept = {}
+        for j = 1, #vehicles do
+            if vehicles[j].vehicle ~= vehicle then
+                kept[#kept + 1] = vehicles[j]
+            end
+        end
+        if #kept < #vehicles then
+            snapshot.vehicles = kept
+            build(snapshot)
+        end
+    end
+end
+
+---Tests only: the player's pulses still shown, newest first.
+function EcholocationRenderer._stack(playerIndex)
+    return stacks[playerIndex]
 end
 
 ---Forgets the player's pulses (death, new character).

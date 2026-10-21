@@ -16,6 +16,8 @@
     "Sandbox_TotalBlindness_EchoNoiseRadius_tooltip": "У межах скількох клітинок зомбі чують клацання ехолокації. 0 — беззвучно.",
     "Sandbox_TotalBlindness_EchoNoiseSpread": "Випадковість шуму клацання",
     "Sandbox_TotalBlindness_EchoNoiseSpread_tooltip": "Наскільки радіус шуму кожного клацання може бути меншим, щоб дальші зомбі чули його лише інколи. 0.5 — від половини до повного радіуса.",
+    "Sandbox_TotalBlindness_EchoEngineRadius": "Ехолокація в заведеній машині: клітинок навколо",
+    "Sandbox_TotalBlindness_EchoEngineRadius_tooltip": "Поки працює двигун машини, у якій сидить сліпий гравець, вона щопівсекунди (на швидкості частіше) пускає власне ехо, лише на стільки клітинок від кузова; і будь-який імпульс гравця в ній, клацання теж, сягає не далі, хоч би як далеко сягала його ехолокація. Саму машину видно разом із гравцем.",
     "Sandbox_TotalBlindness_FreezeMovingEntities": "Заморожувати рухоме на знімках",
     "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Зомбі, тварини й інші гравці показуються там, де були в мить імпульсу, а не наживо.",
     "Sandbox_TotalBlindness_BrailleBookRatio": "Книги Брайля на одну друковану",

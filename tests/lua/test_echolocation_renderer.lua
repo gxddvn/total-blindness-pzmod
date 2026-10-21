@@ -226,6 +226,41 @@ function tests.a_player_sees_a_few_pulses_at_once_and_knows_whom_they_caught()
     T.eq(EcholocationRenderer.latest(0), nil, "reset")
 end
 
+-- «в такий ситуації в нас не буде таке що старе положення авто залишилося на місці» (the owner, 2026-10-21, D15).
+function tests.a_running_engines_pulses_make_room_first()
+    local function pulse(t, background)
+        local snap = { time = t, x = 0.5, y = 0.5, z = 0, radius = 4, shapes = {}, entities = {}, vehicles = {},
+            floor = {}, objects = {}, background = background }
+        EcholocationRenderer.show(0, snap)
+        return snap
+    end
+    local click = pulse(100, false)
+    for k = 1, Config.echo.keptPulses + 2 do
+        pulse(100 + k * 250, true)
+    end
+    local stack = EcholocationRenderer._stack(0)
+    T.eq(#stack, Config.echo.keptPulses, "as many pulses as ever")
+    T.eq(stack[#stack], click, "the click's picture stays: the engine's oldest made room")
+    EcholocationRenderer.reset(0)
+end
+
+function tests.a_car_the_player_gets_into_leaves_the_pictures_it_stood_in()
+    local car, other = {}, {}
+    local function footprint(x, vehicle)
+        return { corners = { { x, 0 }, { x + 2, 0 }, { x + 2, 4 }, { x, 4 } }, z = 0, cx = x + 1, cy = 2, dist = 1,
+            vehicle = vehicle }
+    end
+    local snap = { time = 100, x = 0.5, y = 0.5, z = 0, radius = 8, shapes = {}, entities = {}, floor = {},
+        objects = {}, vehicles = { footprint(2, car), footprint(6, other) } }
+    EcholocationRenderer.show(0, snap)
+    local solids = #snap.solids
+    EcholocationRenderer.forgetVehicle(0, car)
+    T.eq(#snap.vehicles, 1, "the car the player got into left the picture")
+    T.eq(snap.vehicles[1].vehicle, other, "another car stays")
+    T.eq(#snap.solids, solids / 2, "and so did its solids")
+    EcholocationRenderer.reset(0)
+end
+
 -- One blind player 0 standing at (px, py), seen through a fake game: the renderer's whole frame runs.
 local function inGame(px, py, test)
     local Darkness = require("TotalBlindness/Darkness")

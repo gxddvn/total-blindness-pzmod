@@ -8,17 +8,20 @@ local corner -- Vector3f reused for corners (Vector3f.new, vanilla ISRestAction.
 ---The vehicle's footprint in world coordinates, taken now: its script extents (x = width, z = length) turned
 ---into the world by its own transform (BaseVehicle.getWorldPos, docs/game-api.md §5). Corners 1-2 are one end,
 ---4-3 the other.
+---@param out table|nil a footprint to fill again instead of a new one (the car the player sits in, every frame)
 ---@return table { corners = { {x, y} x4 }, z }
-function VehicleShape.footprint(vehicle)
+function VehicleShape.footprint(vehicle, out)
     local extents = vehicle:getScript():getExtents()
     local halfWidth, halfLength = extents:x() / 2, extents:z() / 2
     corner = corner or Vector3f.new()
-    local corners = {}
+    out = out or { corners = { {}, {}, {}, {} } }
     for i = 1, 4 do
         vehicle:getWorldPos(CORNERS[i][1] * halfWidth, 0, CORNERS[i][2] * halfLength, corner)
-        corners[i] = { corner:x(), corner:y() }
+        local c = out.corners[i]
+        c[1], c[2] = corner:x(), corner:y()
     end
-    return { corners = corners, z = vehicle:getZ() }
+    out.z = vehicle:getZ()
+    return out
 end
 
 return VehicleShape

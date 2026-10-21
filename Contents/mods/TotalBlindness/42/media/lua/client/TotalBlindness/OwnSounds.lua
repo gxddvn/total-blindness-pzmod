@@ -11,12 +11,16 @@
 ---  * a world sound of an object right next to them that they just swung at, or that their current action is on: a
 ---    window smashed, a door or a barricade hit, a tree chopped. Anything else hitting it (a zombie at the door while
 ---    they read) is a sound they hear (Hearing);
----  * a weapon swing (Events.OnWeaponSwingHitPoint, which vanilla uses for shots): a shot or a blow, also on the move.
+---  * a weapon swing (Events.OnWeaponSwingHitPoint, which vanilla uses for shots): a shot or a blow, also on the move;
+---  * a car's door as they get in or out (design D15): getting in, the car leaves the pictures it stood in, as it goes
+---    with them now (PlayerAvatar draws it); getting out, its door's pulse shows it again where it stands.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local SoundClassifier = require("TotalBlindness/SoundClassifier")
 local EchoPulse = require("TotalBlindness/EchoPulse")
+local EngineEcho = require("TotalBlindness/EngineEcho")
+local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 
 local OwnSounds = {}
 
@@ -41,7 +45,8 @@ local sourceAt = {}  -- source -> ms it last sent a pulse
 local pending = {}   -- a sound of the player's waiting for the next update: { x, y, z, loudness, at }
 local watched = {}   -- door or window -> whether it was open at the last check, next to the player
 local checkedAt = {} -- ms of that check
--- "world", "doors", "swing", "pulse", "speech" -> true once that part failed; it is off (or assumed) from then on.
+local riding = {}    -- the car the player sat in at the last update
+-- "world", "doors", "swing", "pulse", "speech", "car" -> true once that part failed; it is off (or assumed) from then on.
 local failed = {}
 local stale = {}     -- sources to forget, reused
 
@@ -94,6 +99,7 @@ local function emit(player, x, y, z, radius, kind, source, now)
         sources[source] = now
     end
     pulsedAt[playerIndex] = now
+    radius = EngineEcho.limit(player, radius) -- in a car with its engine running, no further than its echoes (D15)
     local ok, err = pcall(EchoPulse.send, player, radius, true, kind, x, y, z)
     if not ok then
         failed.pulse = true
@@ -244,6 +250,21 @@ local function checkDoors(player, playerIndex, now)
     watched[playerIndex] = seen
 end
 
+-- Getting into or out of a car: a pulse from its door's sound, from the car (D15).
+local function checkCar(player, playerIndex, now)
+    local vehicle = player:getVehicle()
+    local was = riding[playerIndex]
+    if vehicle == was then
+        return
+    end
+    riding[playerIndex] = vehicle
+    if vehicle ~= nil then
+        EcholocationRenderer.forgetVehicle(playerIndex, vehicle)
+    end
+    local car = vehicle or was
+    emit(player, car:getX(), car:getY(), car:getZ(), Config.ownSounds.doorRadius, "cardoor", car, now)
+end
+
 local function speaking(player)
     return player:isSpeaking()
 end
@@ -256,11 +277,18 @@ function OwnSounds.update(player)
     local sound = pending[playerIndex]
     pending[playerIndex] = nil
     if player:isDead() or not BlindnessManager.isActive(player) then
-        watched[playerIndex] = nil
+        watched[playerIndex], riding[playerIndex] = nil, nil
         return
     end
     local now = getTimestampMs()
     local settings = Config.ownSounds
+    if not failed.car then
+        local ok, err = pcall(checkCar, player, playerIndex, now)
+        if not ok then
+            failed.car = true
+            Log.error("echoes of car doors failed and are switched off: " .. tostring(err))
+        end
+    end
     if sound ~= nil and now - sound.at < settings.voiceMs then
         local voice = false
         if not failed.speech then
@@ -327,6 +355,7 @@ end
 function OwnSounds.reset(playerIndex)
     clickedAt[playerIndex], swungAt[playerIndex], pulsedAt[playerIndex] = nil, nil, nil
     sourceAt[playerIndex], pending[playerIndex], watched[playerIndex], checkedAt[playerIndex] = nil, nil, nil, nil
+    riding[playerIndex] = nil
 end
 
 return OwnSounds

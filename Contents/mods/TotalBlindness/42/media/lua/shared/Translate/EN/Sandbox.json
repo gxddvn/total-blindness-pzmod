@@ -16,6 +16,8 @@
     "Sandbox_TotalBlindness_EchoNoiseRadius_tooltip": "Tiles within which zombies can hear an echolocation click. 0 = silent.",
     "Sandbox_TotalBlindness_EchoNoiseSpread": "Click noise randomness",
     "Sandbox_TotalBlindness_EchoNoiseSpread_tooltip": "How much each click's noise radius varies downwards, so farther zombies only sometimes hear it. 0.5 = between half and the full radius.",
+    "Sandbox_TotalBlindness_EchoEngineRadius": "Echolocation in a running car: tiles around it",
+    "Sandbox_TotalBlindness_EchoEngineRadius_tooltip": "While the engine of the car a blind player sits in runs, the car sends echoes of its own every half second, more often at speed, reaching only this many tiles past its body; every pulse of the player's in it, their clicks too, reaches no further, however far their echolocation reaches. The car itself goes with the player.",
     "Sandbox_TotalBlindness_FreezeMovingEntities": "Freeze moving things in scans",
     "Sandbox_TotalBlindness_FreezeMovingEntities_tooltip": "Zombies, animals and other players are shown where they were at the moment of the pulse, not live.",
     "Sandbox_TotalBlindness_BrailleBookRatio": "Braille books per printed book",

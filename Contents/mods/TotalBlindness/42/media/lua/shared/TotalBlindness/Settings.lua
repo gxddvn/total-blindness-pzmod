@@ -16,6 +16,7 @@ Settings.DEFAULTS = {
     EchoFadeSeconds = 1.5,
     EchoNoiseRadius = 8,
     EchoNoiseSpread = 0.5,
+    EchoEngineRadius = 4,
     FreezeMovingEntities = true,
     MemoryLearningRate = 1,
     MemoryDecayPerDay = 0,

@@ -293,16 +293,19 @@ end
 -- Exposed for unit tests only.
 GeometryScanner._classifyEdge = classifyEdge
 
----@param player IsoGameCharacter|nil the scanning player, who is never a shape of their own scan
+---@param player IsoGameCharacter|nil the scanning player, who is never a shape of their own scan, nor is anyone sitting
+---  in the car they sit in: it goes with them, its passengers too (PlayerAvatar draws them, design D15)
 ---@return table grid adapter over the live game world
 function GeometryScanner.gameGrid(player)
     local cell = getCell()
+    local seated = player ~= nil and player:getVehicle() or nil
     local function eachCharacter(square, fn)
         local moving = square:getMovingObjects()
         for i = 0, moving:size() - 1 do
             local object = moving:get(i)
             local kind = GeometryScanner.characterKind(object)
-            if kind ~= nil and object ~= player and not object:isDead() then
+            if kind ~= nil and object ~= player and not object:isDead()
+                and (seated == nil or object:getVehicle() ~= seated) then
                 fn(object:getX(), object:getY(), object:getZ(), object, kind)
             end
         end

@@ -11,14 +11,17 @@
 ---Drawn in OnPreUIDraw after everything perceived, then what stands in front of the character near them (a table, a
 ---low wall) is drawn again over it, inside its rectangle: remembered structure first, then the pulses
 ---(MemoryRenderer, EcholocationRenderer.redrawInFront). Sitting, the character is taken half a tile nearer the camera,
----so the chair under them stays under them.
+---so the chair under them stays under them. In a car, the car goes with them (design D15): it is drawn where it is now
+---under their figure, as a fresh echo of it, with whoever sits with them, and pulses leave them out.
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Darkness = require("TotalBlindness/Darkness")
 local Projection = require("TotalBlindness/Projection")
 local LinePainter = require("TotalBlindness/LinePainter")
 local EchoShapes = require("TotalBlindness/EchoShapes")
+local EchoSolids = require("TotalBlindness/EchoSolids")
 local EchoPainter = require("TotalBlindness/EchoPainter")
+local VehicleShape = require("TotalBlindness/VehicleShape")
 local FigureSprites = require("TotalBlindness/FigureSprites")
 local LookSprites = require("TotalBlindness/LookSprites")
 local PlayerLook = require("TotalBlindness/PlayerLook")
@@ -29,6 +32,7 @@ local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local PlayerAvatar = {}
 
 local DRAWS = 500     -- lines and quads per figure: the player's own look takes up to about 150, six per layer
+local CAR_DRAWS = 600 -- and for the car they sit in: six slices of body and cabin
 local TELEPORT = 2    -- tiles in one frame: a jump (a new position, not a step), so the stride does not race
 local STILL = 0.05    -- below this much swing the silhouette stands
 local MOVING_MS = 200 -- walking while the character moved this recently: frames between the game's updates move it
@@ -36,7 +40,7 @@ local MOVING_MS = 200 -- walking while the character moved this recently: frames
 local TWO_PI = 2 * math.pi
 local SEATED_NEARER = 0.5 -- tiles: a seated character is drawn in front of the seat under them
 
----playerIndex -> { player, x, y, time, movedAt, phase, motion, shape, skeleton, projection }
+---playerIndex -> { player, x, y, time, movedAt, phase, motion, shape, skeleton, projection, car }
 local walkers = {}
 local failed = false
 local postureFailed = {} -- "ground", "furniture" -> true once reading it failed: that way of sitting is not shown
@@ -277,6 +281,77 @@ local function coverFromFront(playerIndex, player, walker, p, x, y, z, left, top
     EcholocationRenderer.redrawInFront(playerIndex, player, depth, left, top, right, bottom)
 end
 
+local carFailed = false
+local rider = { kind = EchoShapes.FIGURE, character = EchoShapes.PERSON, pose = EchoShapes.SIT, fx = 0, fy = 1 }
+
+-- The car's solids, built again only when it moved or turned (a car standing is drawn as it was), per player.
+local function carSolids(walker, vehicle, x, y)
+    local car = walker.car
+    if car == nil then
+        local footprint = { corners = { {}, {}, {}, {} } }
+        car = { footprint = footprint, shape = { kind = EchoShapes.VEHICLE, dist = 0, corners = footprint.corners },
+            last = { 0, 0, 0, 0, 0, 0, 0, 0, 0 } }
+        car.shapes = { car.shape }
+        walker.car = car
+    end
+    local footprint, last = VehicleShape.footprint(vehicle, car.footprint), car.last
+    local moved = vehicle ~= car.vehicle or car.solids == nil or math.abs(footprint.z - last[9]) > 0.001
+    for i = 1, 4 do
+        local c, k = footprint.corners[i], i * 2
+        if math.abs(c[1] - last[k - 1]) > 0.001 or math.abs(c[2] - last[k]) > 0.001 then
+            moved = true
+        end
+        last[k - 1], last[k] = c[1], c[2]
+    end
+    last[9], car.vehicle = footprint.z, vehicle
+    if moved then
+        car.shape.z, car.shape.cx, car.shape.cy = footprint.z, vehicle:getX(), vehicle:getY()
+        car.solids = EchoSolids.build(car.shapes, x, y)
+    end
+    return car.solids
+end
+
+local function drawCarNow(walker, vehicle, playerIndex, player, p, x, y)
+    local solids = carSolids(walker, vehicle, x, y)
+    LinePainter.begin(CAR_DRAWS)
+    LinePainter.clipTo(playerIndex)
+    EchoPainter.leaveRoomForText(player, p)
+    EchoPainter.begin(p, x, y, EchoPainter.LIVE)
+    for i = 1, #solids do
+        EchoPainter.solid(solids[i], 1, 0, 5)
+    end
+    -- Whoever sits with them, sitting where they sit: pulses leave them out (GeometryScanner), as they leave the car.
+    for seat = 0, vehicle:getMaxPassengers() - 1 do
+        local other = vehicle:getCharacter(seat)
+        if other ~= nil and other ~= player and not other:isDead() then
+            local dir = other:getDir()
+            rider.fx, rider.fy = dir and dir:dx() or 0, dir and dir:dy() or 1
+            EchoPainter.figureAt(rider, 1, 0, 5, other:getX(), other:getY(), other:getZ())
+        end
+    end
+end
+
+-- The car the player sits in, where it is now, under their figure, with whoever sits with them (design D15). A failing
+-- game call switches LinePainter to its next way of drawing, as PlayerAvatar.render does; anything else switches only
+-- the car off, logged once.
+local function drawCar(walker, playerIndex, player, p, x, y)
+    local vehicle = player:getVehicle()
+    if vehicle == nil or carFailed then
+        return
+    end
+    local ok, err = pcall(drawCarNow, walker, vehicle, playerIndex, player, p, x, y)
+    if not ok then
+        local mode = LinePainter.modeName()
+        if LinePainter.drawFailed() and LinePainter.fallBack() then
+            Log.warn("drawing the car the player sits in with " .. mode .. " failed (" .. tostring(err)
+                .. "); switching to " .. LinePainter.modeName())
+            return
+        end
+        carFailed = true
+        Log.error("drawing the car the player sits in failed and is switched off: " .. tostring(err))
+    end
+end
+
 local function renderAll()
     local now = getTimestampMs()
     for playerIndex = 0, 3 do
@@ -286,6 +361,7 @@ local function renderAll()
             pose(walker, player, now)
             local x, y, z = player:getX(), player:getY(), player:getZ()
             local p = Projection.update(walker.projection, playerIndex, x, y, z)
+            drawCar(walker, playerIndex, player, p, x, y)
             LinePainter.begin(DRAWS)
             LinePainter.clipTo(playerIndex)
             local direction = FigureSprites.direction(walker.shape.fx, walker.shape.fy)

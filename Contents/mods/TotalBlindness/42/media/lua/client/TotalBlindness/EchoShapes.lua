@@ -22,6 +22,8 @@ EchoShapes.CRAWL = "crawl"
 EchoShapes.SIT = "sit"
 EchoShapes.LIE_BACK = "lieback"   -- on the floor (knocked down, or lying still): on its back
 EchoShapes.LIE_FRONT = "liefront" -- or on its front
+EchoShapes.STAGGER = "stagger"    -- a zombie reeling back from a blow or a shove
+EchoShapes.FALL = "fall"          -- a zombie going down, knocked off its feet or killed
 
 -- Shape kinds.
 EchoShapes.WALL = "wall"

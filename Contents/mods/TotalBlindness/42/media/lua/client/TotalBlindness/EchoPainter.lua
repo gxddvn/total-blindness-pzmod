@@ -385,9 +385,11 @@ local ZOMBIE_POSES = {
     [EchoShapes.SIT] = SITTING,
 }
 
--- Lying, a line figure is drawn flat as one crawling.
+-- Lying, a line figure is drawn flat as one crawling; reeling back, as one lunging; going down, as one lying.
 ZOMBIE_POSES[EchoShapes.LIE_BACK] = ZOMBIE_POSES[EchoShapes.CRAWL]
 ZOMBIE_POSES[EchoShapes.LIE_FRONT] = ZOMBIE_POSES[EchoShapes.CRAWL]
+ZOMBIE_POSES[EchoShapes.STAGGER] = ZOMBIE_POSES[EchoShapes.ATTACK]
+ZOMBIE_POSES[EchoShapes.FALL] = ZOMBIE_POSES[EchoShapes.CRAWL]
 PERSON_POSES[EchoShapes.LIE_BACK] = ZOMBIE_POSES[EchoShapes.CRAWL]
 PERSON_POSES[EchoShapes.LIE_FRONT] = ZOMBIE_POSES[EchoShapes.CRAWL]
 
@@ -571,9 +573,9 @@ end
 -- The game's own frames (FigureSprites): which pose a figure's pose is drawn with, per set.
 local FRAME_POSES = {
     person = { stand = "stand", walk = "walk", sit = "sit", attack = "stand", crawl = "sitground",
-        lieback = "sitground", liefront = "sitground" },
+        lieback = "sitground", liefront = "sitground", stagger = "stand", fall = "sitground" },
     zombie = { stand = "stand", walk = "walk", attack = "attack", crawl = "crawl", sit = "stand",
-        lieback = "floorback", liefront = "floorfront" },
+        lieback = "floorback", liefront = "floorfront", stagger = "stagger", fall = "fall" },
 }
 local FADE_OUT = 0.15 -- below this strength a frame also fades out, as solids stop being drawn
 

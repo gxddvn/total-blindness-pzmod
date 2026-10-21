@@ -72,6 +72,24 @@ local Config = {
         sourceCooldownMs = 1000, -- one door, window or object sends at most one pulse this often
     },
 
+    ---Echoes of zombies reeling back, going down and landing (client/TotalBlindness/ZombieReactions.lua, design D15):
+    ---those the player hears (Hearing's zombie range) on their floor. A flinch sends none.
+    zombieReactions = {
+        pollMs = 100,     -- how often the zombies around the player are checked; one pulse per check at most
+        waitMs = 1000,    -- a zombie's pulse waits its turn this long at most (many at once: the nearest first)
+        reelRadius = 2,   -- tiles: reeling back from a blow or a shove, or going down
+        landRadius = 3,   -- tiles: hitting the floor
+    },
+
+    ---Echoes of the running engine of the car the player sits in (client/TotalBlindness/EngineEcho.lua, design D15).
+    ---How far they reach past the car's body is the sandbox option EchoEngineRadius; every pulse in that car, the
+    ---click's too, reaches no further.
+    engine = {
+        restMs = 500,  -- between pulses while the car stands...
+        fastMs = 250,  -- ...and at fastKmh or faster
+        fastKmh = 40,
+    },
+
     ---Passive hearing: world sounds and nearby zombies (client/TotalBlindness/Hearing.lua, SoundClassifier).
     hearing = {
         minIntensity = 0.08,     -- quieter sounds are not shown

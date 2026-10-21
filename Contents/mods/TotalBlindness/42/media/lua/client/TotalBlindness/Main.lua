@@ -13,6 +13,8 @@ local JoypadEcho = require("TotalBlindness/JoypadEcho")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local Hearing = require("TotalBlindness/Hearing")
 local OwnSounds = require("TotalBlindness/OwnSounds")
+local ZombieReactions = require("TotalBlindness/ZombieReactions")
+local EngineEcho = require("TotalBlindness/EngineEcho")
 local DashboardCheck = require("TotalBlindness/DashboardCheck")
 local SpatialMemory = require("TotalBlindness/SpatialMemory")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
@@ -23,8 +25,8 @@ local SurgeryMenu = require("TotalBlindness/SurgeryMenu")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
-    EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, OwnSounds, DashboardCheck, SpatialMemory,
-    MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
+    EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, OwnSounds, ZombieReactions, EngineEcho,
+    DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -62,6 +64,8 @@ local function onCreatePlayer(playerIndex, player)
     EchoStore.clear(playerIndex)
     Hearing.reset(playerIndex)
     OwnSounds.reset(playerIndex)
+    ZombieReactions.reset(playerIndex)
+    EngineEcho.reset(playerIndex)
     DashboardCheck.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
@@ -80,6 +84,8 @@ local function onPlayerUpdate(player)
     EcholocationController.update(player)
     Hearing.update(player)
     OwnSounds.update(player)
+    ZombieReactions.update(player)
+    EngineEcho.update(player)
     DashboardCheck.update(player)
     SpatialMemory.update(player)
     MapBlock.update(player)
@@ -93,6 +99,8 @@ local function onPlayerDeath(player)
     EchoStore.clear(playerIndex)
     Hearing.reset(playerIndex)
     OwnSounds.reset(playerIndex)
+    ZombieReactions.reset(playerIndex)
+    EngineEcho.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
 end
 
