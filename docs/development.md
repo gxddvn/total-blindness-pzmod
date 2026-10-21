@@ -96,7 +96,11 @@ switch styles), or render stills with headless Chrome:
 Query: `style` (now, a, b, c, d, e, f, g), `scene` (room, yard), `moment` (pulse, full, memory), `radius`, `zoom`,
 `speed`; `layout=pair&styles=f,g&rect=x,y,w,h` (side by side, 1:1 crops; window height + 62), `layout=sequence`
 (pulse, full, memory; 2340×660), `layout=crop&rect=…&k=1.5` (a zoomed detail). Design D9's and D10's screens:
-`layout=floor`, `flooryard`, `soundecho`, `heard`, `self`, `d10figures`, `d10sit`, `d10dash`, `d11sneak`, `d11look`.
+`layout=floor`, `flooryard`, `soundecho`, `heard`, `self`, `d10figures`, `d10sit`, `d10dash`, `d11sneak`, `d11look`,
+`d12sharp`, `d14combat`; design D15's `d15zombie` (2100×1986) and `d15car` (1920×1324), with `figs5=/absolute/folder`
+(the zombie's reel, fall and lying frames, the player's swing and sitting in a car) and, for the yard's zombies,
+`figs=`. `renderPulses(ctx, o, pulses, after)` draws several pulses at once as the game does (each from its own origin,
+age and radius, its picture only where no newer front has come, each with the figures as it caught them).
 
 **The game's own characters in a concept** (design D10): `figs=/absolute/folder` loads figure sprites rendered from
 the installed game's models (`tools/render_figure.py OUT.png --anim Zombie/Zombie_Walk --phase 0.3 --facing=1,0 …`,
@@ -114,7 +118,10 @@ fine as zoom 1 and drawn three times finer still, then averaged (design D12: `RE
 `media/ui/TotalBlindness_Figures_person.png`, `_zombie.png` and `client/TotalBlindness/FigureFrames.lua` (under a
 minute on all cores, pure Python).
 Run it again after a game update that changes characters. `tools/xmodel.py` reads the game's text `.x` files and
-`tools/render_figure.py` poses and draws one figure; both are pure Python, no image libraries.
+`tools/render_figure.py` poses and draws one figure; both are pure Python, no image libraries. Clips that carry the
+body over the ground (a stagger, a fall: `gen_figures.TRAVELLING`) render with `pin_root=True`: the root bone's travel
+is taken out and its height kept, as the game moves the character by that travel and draws the model where it stands
+(design D15).
 
 ### The player's own look
 

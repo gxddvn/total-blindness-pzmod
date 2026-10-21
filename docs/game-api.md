@@ -493,6 +493,31 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
 - **Lying on the floor** (design D14): `isOnFloor()` `[install]` (`XpUpdate.lua`), on the front `isFallOnFront()`
   `[bytecode]`; `IsoZombie.isProne()` is on the floor, crawling or eating. The game's own idles:
   `Zombie_Idle_FloorOnBack`, `Zombie_Idle_FloorOnFront`.
+- **A zombie reeling back or going down** (design D15): B42 runs a zombie by action states
+  (`media/actiongroups/zombie/<state>/`, transitions on animation variables such as `bStaggerBack`, `bDead`,
+  `bOnFloor`) and keeps a `State` for each: `IsoZombie.initializeStates` `[bytecode]` maps `staggerback`,
+  `staggerback-knockeddown`, their `-ragdoll` forms and `vehicleCollision-staggerback` to `StaggerBackState`;
+  `falldown` (and its `-headleft`, `-uppercut`, `-knifedeath`... forms), `knockeddown-*`, `hitreaction-shothead-*` and
+  `vehicleCollision-falldown` to `ZombieFallDownState`; `hitreaction*` (a flinch) to `ZombieHitReactionState`;
+  `onground` to `ZombieOnGroundState`; `getup*` to `ZombieGetUpState`. `StaggerBackState`, `ZombieFallDownState`,
+  `ZombieOnGroundState` and `ZombieGetUpState` are exposed to Lua (`LuaManager$Exposer.exposeAll` `[bytecode]`),
+  `ZombieHitReactionState` is not; vanilla compares `getCurrentState() == ZombieOnGroundState.instance()` `[install]`
+  (`Tutorial/Steps.lua:928`), and `IsoZombie.isIdleOrStaggering` does the same with `StaggerBackState`. No vanilla Lua
+  reads `isStaggerBack`, `isKnockedDown` or `getActionStateName` (all three exist `[bytecode]`). A zombie a blow kills
+  stays an `IsoZombie` (`isDead()`) through its fall, then becomes a body.
+  The clips: `staggerback` plays `Zombie_StaggerBack`, `Zombie_ShoveStagger_2m` (and `Left`/`Right`, `_Small`),
+  `Zombie_PushedFwd_FromBehind`; `staggerback-knockeddown` `Zombie_StaggerBackFall`; `falldown` `Zombie_Death`,
+  `Zombie_DeathBehind` `[install]` (`AnimSets/zombie`). Every zombie action state has a `to_falldown` transition on
+  `bDead` `[install]`: a zombie the blow kills goes down through `ZombieFallDownState`. Their root bone (`Bip01`) travels: `Zombie_StaggerBack` goes
+  0.63 units back, `Zombie_StaggerBackFall` 1.04 and ends as `Zombie_Idle_FloorOnBack` lies (root at the origin, height
+  0.079); walking and idle clips keep it within 0.03 `[install]` (read by `tools/xmodel.py`). The game moves the
+  character by that travel, so frames of these clips are rendered with the root pinned (`render_figure.pinned`).
+- **A car's engine and speed** (design D15): `vehicle:isEngineRunning()` `[install]` (38 uses, `Vehicles.lua`),
+  `vehicle:getCurrentSpeedKmHour()` `[install]` (10 uses), negative in reverse; on a client it is the speed the server
+  sent when someone else drives `[bytecode]`. `player:getVehicle()` is the car a player sits in, driver or passenger.
+  Getting in (`BaseVehicle.enter`: `setPassenger`, `setVehicle`, `setCollidable(false)`) `[bytecode]` leaves the
+  character on its square among the moving objects, so a scan finds people sitting in cars. The seats:
+  `vehicle:getMaxPassengers()` and `vehicle:getCharacter(seat)` (0-based) `[install]` (`Vehicles.lua:817`).
 - **Loading a texture** `[bytecode]`: `getTexture(path)` is `Texture.getSharedTexture(path)`, which loads with flags
   4 (compressed: `GL_COMPRESSED_RGBA` when the driver has `GL_ARB_texture_compression`) whenever
   `TextureID.useCompression` is on, the game's texture compression option (`textureCompression` in `options.ini`, on by

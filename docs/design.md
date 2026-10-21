@@ -68,6 +68,37 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D15: Zombies that reel and fall echo, and so does a running engine (owner, 2026-10-21)
+
+«Коли зомбі падає чи починає відходити від удару, його анімація не змінюється, хоча по логіці він має пустити ехо від
+себе, оскільки рухаеться та видає якийсь звук та рухи», and «коли ми сідаємо в авто та заводимо його ... від
+заведенної машини постійно має йти ехо, в такий ситуації в нас не буде таке що старе положення авто залишилося на
+місці, а наш персонаж поїхав на повітрі, але щоб не було абьюзу, треба різати круг обзору, наче втрачається фокус».
+Concepts at the game's scale ([concept/concept-d15-1-zombie-hit.png](concept/concept-d15-1-zombie-hit.png),
+[concept/concept-d15-2-car-engine.png](concept/concept-d15-2-car-engine.png)); the owner: «з падінням я згоден 1й
+варіант гуд», and for the car «давай зробимо 4 клітинки»:
+- **A zombie flung back, knocked down or killed sends an echo of its own** as it starts (2 tiles), caught in that pose
+  (the game's own `Zombie_StaggerBack` and `Zombie_Death`), and another as it hits the floor (3 tiles), caught lying
+  (D14). Only zombies the player hears (Hearing's range, their floor). A flinch sends none, nor does getting up; a
+  zombie found lying already makes no thud. Several at once echo one at a time, nearest first, a tenth of a second
+  apart; one waits its turn a second at most, and sends its thud instead if it lands meanwhile. The engine knows these moments as states (`StaggerBackState`, `ZombieFallDownState`), which Lua can compare.
+- **Frames of a clip that travels stand where the zombie stands:** a stagger carries the body over a metre back, and
+  the game moves the zombie by that, so these frames are rendered with the root pinned over the feet.
+- **A running engine echoes**: while the player sits in a car whose engine runs (driver or passenger, standing or
+  driving), the car sends a pulse every half second, more often as it goes faster (a quarter of a second from 40
+  km/h; the owner left the pace open, this one was proposed), reaching **4 tiles past the car's body** (sandbox
+  `EchoEngineRadius`), never further than the player's own echolocation. These pulses make no noise of their own and
+  give no experience.
+- **"Losing focus":** in that car every pulse of the player's reaches no further, the click's and the echoes of their
+  own sounds too, however far their echolocation reaches.
+- **Your car goes with you:** the car the player sits in is drawn where it is, under their figure, as a fresh echo of
+  it, with whoever sits with them, and pulses leave them out, so no picture of it stays behind and nobody drives in
+  the air. Its door sends a pulse as the player gets in (and the car leaves the pictures it stood in) and as they get
+  out (it shows where it stands). Someone in another car shows sitting.
+- **Pulses yield to each other sensibly:** with more pulses at once than are shown (four), a running engine's go
+  first, so its steady pulses never push out a click's picture or a zombie's.
+- Refines D9 (pulses from sounds) and D14 (lying zombies).
+
 ### D14: Your swing, the weapon in your hands, zombies lying down (owner, 2026-10-20)
 
 «Немає анімації удару, я не розумію коли я бью» and «коли зомбі лежить теж не показує що він лежить». A concept

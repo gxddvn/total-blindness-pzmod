@@ -124,6 +124,25 @@ afterwards before Claude has read `console.txt`.
    facing each way: it stays in the right hand, and the swing is the game's own every way. *Screenshot mid-swing.*
    Knock a zombie
    down and pulse: it lies on its back or front, as it lies. *Screenshot.*
+5e. **Zombies that reel and fall** (design D15, the [concept](concept/concept-d15-1-zombie-hit.png)): hit a zombie
+   that is coming at you (a bat or a shove) so it reels back: without clicking, a small ring runs out from the zombie
+   itself and shows it flung back, arms up, with what stands next to it; if it falls, another ring a moment later
+   shows it lying (on its back after reeling back). Knock one down outright (a heavy weapon, a shot) or kill it: it
+   shows going down, then lying. A zombie that only flinches sends no ring; one lying already that you hit sends
+   none; one getting up sends none. Shove two at once: two rings, the nearer first. A zombie hit by your car reels or
+   falls the same way. In `console.txt` with `-debug`, `DebugOverlay`'s last pulse reads `reel`, `fall` or `land`.
+   *Screenshot of the zombie flung back and of it lying.*
+5f. **A running engine** (design D15, the [concept](concept/concept-d15-2-car-engine.png)): get in a car with Echolocation
+   trained high (a click outside reaches 10 tiles or more): before starting it, a click shows that far; the car you
+   sit in shows round you and moves with you (no copy of it stays where you clicked); getting in and out sends a
+   small ring from the car's door, and once out the car shows where it stands. Start the engine: rings run out
+   from the car twice a second, and you see about 4 tiles past the car's body, no further; click: no further either.
+   Drive: the rings come faster (four a second from 40 km/h), the picture follows the car, and what you passed fades
+   behind; the car never stays behind with you "driving in the air". Stop with the engine running: the rings go on.
+   Turn the engine off: the rings stop and a click reaches as far as before. As a passenger with someone else
+   driving the same; whoever sits with you shows sitting in the car, not standing behind it. Hit a zombie with the car
+   while a ring from the engine is on screen: the zombie's own rings still show. In the sandbox options, `Echolocation in a running car: tiles around it` set to 1 shows only
+   the car and a tile round it. *Screenshot driving and standing with the engine on.*
 5c. **Crouching** (the [concept](concept/concept-d11-1-crouch.png)): sneak (crouch) standing still: the figure crouches.
    Sneak walking: it walks crouched, the feet keep pace. Crouch next to a wall or a counter: it goes low, as the game
    does by cover, and moves low along it. Run while crouched: it runs crouched. *Screenshot crouched still, sneaking,

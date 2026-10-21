@@ -78,6 +78,12 @@ With `-debug`, Lua errors also show an on-screen error counter.
   default figure. If it goes on happening, or the game runs short of memory after many changes of clothes, say so.
 - **A zombie on the floor stands in the echo.** Look for `reading which side a character lies on failed` (they all lie
   on their back then) or `reading characters' poses failed`.
+- **A zombie you hit does not reel back or fall in the echo, or sends no ring of its own** (design D15). Look for
+  `reading whether a zombie reels or falls failed` (they are drawn as before then) or `echoes of zombies reeling and
+  falling failed`. Only zombies you could hear (about 14 tiles, your floor) send rings; a flinch sends none.
+- **In a running car the echo reaches as far as outside, no rings come from the car, or the car stays behind** (design
+  D15). Look for `echoes of a running engine failed` (the engine sends nothing and nothing is cut then) or `drawing the
+  car the player sits in failed` (the car is not drawn round you then).
 - **Your character does not crouch.** Look for `reading the player's posture (sneaking)` or `(near a wall) failed`.
 - **People and zombies are line figures, not the game's models.** Look for `figure frames (person) not found` or
   `(zombie)` (`media/ui/TotalBlindness_Figures_person.png` or `_zombie.png` is missing from the mod) or `without fills`
@@ -123,6 +129,13 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: echoes of the player's own sounds failed and are switched off: …` | Judging the player's own world sounds threw: hammering, shots and smashing send no wave any more; doors and swings still do | Send the line. |
 | `ERROR: watching doors and windows for the player's own sounds failed and is switched off: …` | Checking the doors and windows around the player threw: opening one sends no wave any more | Send the line. |
 | `ERROR: echoes of weapon swings failed and are switched off: …` | Handling a weapon swing threw: shots and blows on the move send no wave | Send the line. |
+| `WARN: reading whether a zombie reels or falls failed; they are drawn as before: …` | Reading a zombie's state threw: zombies no longer show reeling or falling, and send no rings for it | Send the line. |
+| `ERROR: echoes of zombies reeling and falling failed and are switched off: …` | Checking the zombies around you threw: zombies send no rings of their own any more; their poses in other pulses still show | Send the line. |
+| `ERROR: echoes of a running engine failed and are switched off: …` | An engine pulse threw: a running engine sends no rings any more; pulses in it are still cut | Send the line. |
+| `ERROR: cutting pulses in a running car failed and is switched off: …` | Reading the car or its engine threw: pulses in a running car reach as far as outside | Send the line. |
+| `ERROR: echoes of car doors failed and are switched off: …` | Getting in or out of a car sends no ring any more, and a car got into may stay behind in the picture until it fades | Send the line. |
+| `ERROR: drawing the car the player sits in failed and is switched off: …` | Drawing your car round you threw: it is not drawn any more (pulses still leave it out) | Send the line. |
+| `WARN: drawing the car the player sits in with … failed (…); switching to …` | A drawing call failed for the car; the next way of drawing took over | Send the line. |
 | `ERROR: drawing the player's silhouette failed and is switched off: …` | Drawing your own character threw: it is not shown any more | Send the line. |
 | `WARN: figure frames not found (…); figures are drawn by line` | `media/ui/TotalBlindness_Figures.png` did not load: people and zombies are the echo's line silhouettes | Check the file is in the mod; send the line. |
 | `ERROR: drawing pulses again in front of the player failed and is switched off: …` (also `drawing memory again …`) | Drawing what stands in front of you over your figure threw: you are drawn over everything again | Send the line. |

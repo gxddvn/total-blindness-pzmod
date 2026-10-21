@@ -1657,6 +1657,53 @@ function renderFrame(target, o) {
   REAL = false;
   ctx.restore();
 }
+// Several pulses at once, as Pulse.layers shows them (design D9): each from its own origin with its own age and radius,
+// oldest first, its picture only where no newer front has come; each pulse caught the figures as they were when it was
+// sent (pulse.figures). `after` draws what is live over them (the player, their car).
+function renderPulses(target, o, pulses, after) {
+  ctx = target;
+  ZOOM = o.zoom;
+  const sc = o.sc, pl = o.player = Object.assign({}, sc.player, o.at || {});
+  proj = makeProj(pl.x, pl.y, pl.z || 0, ZOOM, FW / 2, FH / 2 + 70);
+  ctx.save();
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, FW, FH);
+  STY = 'g'; RED = true; REAL = true; MODE = 'live';
+  const fronts = pulses.map((p) => timeline(p.radius, p.age, o.speed, 1500, 1500, 0.6));
+  const covered = (i, x, y) => {
+    for (let j = i + 1; j < pulses.length; j++) {
+      if (Math.hypot(x - pulses[j].ox, y - pulses[j].oy) <= fronts[j].front) return true;
+    }
+    return false;
+  };
+  const anchorOf = (s) => s.kind === 'vehicle' ? [s.cx, s.cy] : s.kind === 'figure' ? [s.x, s.y]
+    : s.x1 !== undefined ? [(s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2] : [s.x + 0.5, s.y + 0.5];
+  pulses.forEach((p, i) => {
+    const tl = fronts[i];
+    if (tl.vis <= 0) return;
+    const scene = Object.assign({}, sc, { figures: p.figures || [], vehicles: p.vehicles || sc.vehicles });
+    ORIGIN = [p.ox, p.oy]; ORIGIN_Z = pl.z || 0;
+    o.radius = p.radius; o.t = p.age;
+    WAVE = { t: p.age, speed: o.speed, front: tl.front, done: p.age >= tl.growMs };
+    const det = detect(scene, p.radius, p.ox, p.oy);
+    const open = new Set([...det.reached].filter((k) => { const [x, y] = k.split(',').map(Number); return !covered(i, x + 0.5, y + 0.5); }));
+    drawFloor(o, Object.assign({}, det, { reached: open }), tl);
+    drawRing(o, det, tl);
+    const shapes = buildShapes(scene, det, null, pl.x, pl.y).filter((s) => { const [x, y] = anchorOf(s); return !covered(i, x, y); });
+    drawNewScene(o, shapes, tl);
+  });
+  if (after) after(pl);
+  REAL = false;
+  ctx.restore();
+}
+// A crop of a whole frame drawn by `draw(ctx)` into a panel of the sheet, with its title.
+function panel(g, draw, src, dst, title, sub, scale) {
+  const off = offscreen();
+  draw(off.getContext('2d'));
+  g.imageSmoothingEnabled = true;
+  g.drawImage(off, src[0], src[1], src[2], src[3], dst[0], dst[1] + 62, dst[2], dst[3]);
+  label(g, dst[0] + 12, dst[1] + 28, title, sub, scale);
+  g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(dst[0] + 1, dst[1] + 1, dst[2] - 2, dst[3] + 62 - 2);
+}
 function label(target, x, y, title, sub, scale = 1) {
   target.save();
   target.font = `600 ${Math.round(24 * scale)}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
@@ -1991,6 +2038,83 @@ function shot() {
       });
     });
     SPRITES.room_z0 = zombieImage;
+  } else if (layout === 'd15zombie') {
+    // Design D15, 1: the player hits a zombie, it reels back and falls. Now every pulse keeps it as it stood when the
+    // pulse caught it. Proposed: as it reels it sends an echo of its own (2 tiles), and another as it lands (3 tiles),
+    // each catching it in that pose (frames of the game's own Zombie_StaggerBack, Zombie_Death, Zombie_Idle_FloorOnBack).
+    const zoom = +(Q.get('zoom') || 0.6), cw = 700, ch = 560, rowHead = 40;
+    const me = [22.5, 22.8], A = [23.9, 23.3], back = [0.94, 0.34], at = (k) => [A[0] + back[0] * k, A[1] + back[1] * k];
+    const zombie = (pos, sprite) => [{ x: pos[0], y: pos[1], type: 'zombie', pose: 'walk', fx: -back[0], fy: -back[1], sprite }];
+    const swing = (age) => ({ ox: me[0], oy: me[1], radius: 4, age, figures: zombie(A, 'z_walk_2x') });
+    const own = (pos, radius, age, sprite) => ({ ox: pos[0], oy: pos[1], radius, age, figures: zombie(pos, sprite) });
+    const self = (sprite) => (pl) => drawSprite(SPRITES[sprite], pl.x, pl.y, 0, 1);
+    const rows = [
+      ['1. Зараз: імпульс від удару тримає зомбі таким, яким застав, хоч той відлетів і впав', [
+        ['Удар', 'імпульс від удару (4 клітинки)', [swing(120)], 'atk_b2_2x'],
+        ['+0.3 с', 'зомбі відлітає, а в ехо він іде далі', [swing(300)], 'atk_b3_2x'],
+        ['+1.3 с', 'зомбі вже лежить, а в ехо стоїть', [swing(1300)], 'atk_now_2x']]],
+      ['2. Пропоную: зомбі відлітає й падає, і щоразу сам пускає ехо', [
+        ['Удар', 'як зараз', [swing(120)], 'atk_b2_2x'],
+        ['+0.3 с · відлітає', 'хвиля від нього самого, 2 клітинки: він у позі відльоту', [swing(300), own(at(0.2), 2, 90, 'z_stag_2x')], 'atk_b3_2x'],
+        ['+1.3 с · «гуп»', 'упав: хвиля від падіння, 3 клітинки; лежить', [swing(1300), own(at(0.2), 2, 1090, 'z_stag_2x'), own(at(1.0), 3, 130, 'z_back_2x')], 'atk_now_2x']]],
+      ['3. Пропоную: збитий з ніг одразу (сильний удар, постріл)', [
+        ['Удар', 'як зараз', [swing(120)], 'atk_b2_2x'],
+        ['+0.3 с · падає', 'хвиля від нього самого, 2 клітинки: він падає', [swing(300), own(at(0.1), 2, 90, 'z_fall_2x')], 'atk_b3_2x'],
+        ['+1.3 с · «гуп»', 'упав: хвиля від падіння, 3 клітинки; лежить', [swing(1300), own(at(0.1), 2, 1090, 'z_fall_2x'), own(at(0.35), 3, 130, 'z_back_2x')], 'atk_now_2x']]]];
+    const pl = { x: me[0], y: me[1] }, c = [24.0, 23.2];
+    const room = Object.assign({}, SCENES.room, { objects: SCENES.room.objects.filter((ob) => ob.sub !== 'armchair') });
+    const sx = FW / 2 + (c[0] - pl.x) * 64 / zoom - (c[1] - pl.y) * 64 / zoom;
+    const sy = FH / 2 + 70 + (c[0] - pl.x) * 32 / zoom + (c[1] - pl.y) * 32 / zoom - 70;
+    canvas.width = cw * 3; canvas.height = rows.length * (ch + 62 + rowHead);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    rows.forEach(([about, panels], r) => {
+      const oy = r * (ch + 62 + rowHead);
+      g.save(); g.font = '600 19px -apple-system, "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#c9d6e6';
+      g.fillText(about, 16, oy + 27); g.restore();
+      panels.forEach(([title, sub, pulses, sprite], i) => {
+        const o = options({ style: 'g', scene: 'room', floor: 1, zoom, real: true, at: { x: me[0], y: me[1] } });
+        o.sc = room; // without the armchair the zombie falls behind
+        panel(g, (t) => renderPulses(t, o, pulses, self(sprite)), [sx - cw / 2, sy - ch / 2, cw, ch],
+          [i * cw, oy + rowHead, cw, ch], title, sub, 0.7);
+      });
+    });
+  } else if (layout === 'd15car') {
+    // Design D15, 2: the player drives a car with its engine running (10 km/h, north). Now the last click keeps the car
+    // where it was and the player sits in the air. Proposed: the running engine sends a pulse every 0.5 s from the car,
+    // cut to R tiles whatever the player's skill ("losing focus"); the player's own car is drawn with them, live.
+    const zoom = +(Q.get('zoom') || 0.75), scale = 0.5, cw = FW * scale, ch = FH * scale;
+    const half = [0.95, 2.25], v = 2.4, cx = 53.1, cyNow = 47.6;
+    const car = (cy) => ({ corners: [[cx - half[0], cy - half[1]], [cx + half[0], cy - half[1]], [cx + half[0], cy + half[1]], [cx - half[0], cy + half[1]]] });
+    const seat = [cx - 0.45, cyNow - 0.35];
+    const figures = SCENES.yard.figures;
+    const others = SCENES.yard.vehicles.filter(() => false); // the yard's only car is the one being driven
+    const liveCar = (pl) => {
+      const k = car(cyNow), shape = { kind: 'vehicle', corners: k.corners, z: 0, cx, cy: cyNow, dist: 0, fam: 1 };
+      const saved = [o0.radius, o0.t];
+      o0.radius = 4; o0.t = 1e6;
+      drawNewScene(o0, [shape], { front: 99, vis: 1, ring: 0 });
+      [o0.radius, o0.t] = saved;
+      drawSprite(SPRITES.self_car_2x, seat[0], seat[1], 0, 1);
+    };
+    const floating = () => drawSprite(SPRITES.self_car_2x, seat[0], seat[1], 0, 1);
+    const engine = (R) => [1650, 1150, 650, 150].map((age) => ({ ox: cx, oy: cyNow + v * age / 1000, radius: half[1] + R, age,
+      figures, vehicles: others }));
+    const o0 = options({ style: 'g', scene: 'yard', floor: 1, zoom, real: true, at: { x: seat[0], y: seat[1], fx: 0, fy: -1 } });
+    const panels = [
+      ['Зараз', 'клацання (радіус 10) 1.6 с тому: машина лишилась там, ти «їдеш у повітрі»',
+        [{ ox: cx, oy: cyNow + v * 1.65, radius: 10, age: 1650, figures, vehicles: [car(cyNow + v * 1.65)] }], floating],
+      ['2 клітинки навколо', 'двигун шле хвилю кожні 0.5 с, лише на 2 клітинки від кузова; машина їде з тобою', engine(2), liveCar],
+      ['3 клітинки навколо', 'те саме, 3 клітинки від кузова', engine(3), liveCar],
+      ['4 клітинки навколо', 'те саме, 4 клітинки (навіть коли ехо вкачане на 15)', engine(4), liveCar]];
+    canvas.width = cw * 2; canvas.height = 2 * (ch + 62);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([title, sub, pulses, after], i) => {
+      const o = options({ style: 'g', scene: 'yard', floor: 1, zoom, real: true, at: { x: seat[0], y: seat[1], fx: 0, fy: -1 } });
+      panel(g, (t) => renderPulses(t, o, pulses, after), [0, 0, FW, FH], [(i % 2) * cw, Math.floor(i / 2) * (ch + 62), cw, ch],
+        title, sub, 0.8);
+    });
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
     renderFrame(off.getContext('2d'), o);
@@ -2063,6 +2187,8 @@ if (SHOT) {
   if (Q.has('figs3')) loads.push(loadSprites(Q.get('figs3'), ['look_now', 'look_a', 'look_b_2x']));
   if (Q.has('figs4')) loads.push(loadSprites(Q.get('figs4'), ['atk_now_2x', 'atk_a1_2x', 'atk_a2_2x', 'atk_a3_2x',
     'atk_b1_2x', 'atk_b2_2x', 'atk_b3_2x', 'z_now_2x', 'z_back_2x', 'z_front_2x']));
+  if (Q.has('figs5')) loads.push(loadSprites(Q.get('figs5'), ['z_walk_2x', 'z_stag_2x', 'z_stag2_2x', 'z_fall_2x',
+    'z_fall2_2x', 'z_back_2x', 'atk_b1_2x', 'atk_b2_2x', 'atk_b3_2x', 'atk_now_2x', 'self_car_2x']));
   if (Q.has('dash')) loads.push(loadSprites(Q.get('dash'), ['dashboard', 'rj-vehicle_engineguage', 'rj-vehicle_fuelguage-full',
     'vehicle_spedometer', 'ignition', 'icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light',
     'icon_enginetrouble_light', 'icon_trunk_light']));

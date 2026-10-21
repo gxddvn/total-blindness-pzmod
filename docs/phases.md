@@ -63,6 +63,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V25 | Design D11 from concepts: the player's own look (body, skin, hair, beard, hat, bag, clothes by class) and crouching | IN PROGRESS |
 | V26 | Design D12 from a concept: figures twice as fine and smoothed, the face's features, textures loaded uncompressed | IN PROGRESS |
 | V27 | Design D14 from a concept: your swing and shove, the weapon in your hands, zombies lying on their back or front | IN PROGRESS |
+| V28 | Design D15 from a concept: zombies reeling back, going down and landing echo from themselves; a running engine echoes, cut to 4 tiles around the car; your car goes with you | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -904,3 +905,40 @@ around the player and also darkens the character. See design D4.
   concept 164, with a bat 180, the man with a backpack and a cap 198); the package 128 MB; about an hour on 10 cores.
 - Lua tests: 209 (new: swings and shoves, the weapon in the look, lying zombies, every facing its own swing, a layer's
   frames over several textures).
+
+**V28 zombies that reel and fall, a running engine (2026-10-21, design D15), awaiting the final test:**
+- The owner, after playing D14: a zombie that falls or reels back from a blow «його анімація не змінюється, хоча по
+  логіці він має пустити ехо від себе»; and in a car with the engine started «від заведенної машини постійно має йти
+  ехо ... але щоб не було абьюзу, треба різати круг обзору, наче втрачається фокус». Concepts
+  (`concept-d15-1-zombie-hit.png`, `concept-d15-2-car-engine.png`, made with `renderPulses`, several pulses at once);
+  the owner took the first variant for the zombies and 4 tiles for the car.
+- **Reeling and falling.** `gen_figures.py` renders two more zombie poses, `stagger` (`Zombie_StaggerBack` at 0.15)
+  and `fall` (`Zombie_Death` at 0.3), with the root pinned (`render_figure.pinned`): these clips carry the body back
+  (0.63 and 1.04 units), and the game moves the zombie by that. The zombie texture stays 2048x2048; the people's is
+  unchanged to the byte. `EcholocationScan.reaction` reads `getCurrentState()` against `StaggerBackState` and
+  `ZombieFallDownState` (exposed; vanilla compares states so), in `pcall`; on the floor a zombie lies whatever its
+  state.
+- **Echoes from the zombie.** `ZombieReactions` checks the zombies the player hears every 0.1 s: one starting to reel
+  back or go down sends a pulse from itself (2 tiles), one hitting the floor straight after another (3 tiles); the
+  nearest per check, the others at the next. A zombie the blow killed is still an `IsoZombie` as it falls: the pulse
+  names it as its source, and `EcholocationScan.capture` catches it though the scan leaves the dead out.
+- **The engine.** `EngineEcho` sends a pulse from the car the player sits in while its engine runs, every 0.5 s
+  standing down to 0.25 s from 40 km/h, reaching half the car's length plus `EchoEngineRadius` (new sandbox option,
+  4; EN and UA texts) and never past the player's own range; no noise, no experience. `EngineEcho.limit` cuts the
+  click (`EcholocationController`) and the echoes of the player's own sounds (`OwnSounds`) in that car the same way.
+- **Your car goes with you.** Pulses leave out the car the player sits in (`EcholocationScan`); `PlayerAvatar` draws it
+  where it is every frame, under their figure, as a fresh echo of it (its failure switches off only the car).
+- **After an independent review:** a zombie's pulse waits its turn (a second at most) instead of being lost when its
+  state moves on, and a waiting reel becomes the thud if it lands meanwhile; a fall quicker than a check still thuds
+  (standing, then on the floor); the engine's pulses are `background` and make room first, so they never push a click's
+  or a zombie's picture out of the four shown; the engine's pulses and the cut fail apart (a broken pulse never lifts
+  the cut); a car's door sends a pulse as the player gets in (the car leaves the pictures it stood in,
+  `EcholocationRenderer.forgetVehicle`) and out (it shows where it stands); people in a car show sitting, and those in
+  the player's own car are left out of their pulses and drawn with the car; the car's solids are built again only
+  when it moved. A killed zombie's way down was checked: every zombie action state goes to `falldown` on `bDead`.
+  Left as they are: the engine's pulses teach memory as automatic pulses do (no more than automatic mode outside), and
+  the zombies are found through the cell's list as `Hearing` does (vanilla Lua never calls `getZombieList`).
+- The new frames match the direct render pixel for pixel (`stagger` and `fall`, three facings checked).
+- Lua tests: 234 (new: what reeling, falling and landing send and from where, the nearest first, waiting turns, quick
+  falls, out of hearing or on another floor, poses, a zombie killed as it falls, the engine's pace, radius, limit and
+  failures, a shot from a running car, car doors, passengers, pulses making room, a car leaving the pictures).
