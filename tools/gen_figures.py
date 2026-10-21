@@ -41,7 +41,7 @@ ZOMBIE = dict(skin_name="MaleBody01a",
               trousers="Denim", hair=("CrewCut", 0.5), outline=(1, 0.5, 0.44))
 
 # set -> pose -> (animation, phases): one frame per phase and direction. Zombies also lie on the floor on their back
-# or front.
+# or front, reel back from a blow and fall (design D15).
 POSES = {
     "person": {
         "stand": ("Bob/Bob_Idle", [0.0]),
@@ -57,8 +57,13 @@ POSES = {
         "crawl": ("Zombie/Zombie_Crawl", [0.2]),
         "floorback": ("Zombie/Zombie_Idle_FloorOnBack", [0.0]),    # knocked down or playing dead (design D14)
         "floorfront": ("Zombie/Zombie_Idle_FloorOnFront", [0.0]),
+        "stagger": ("Zombie/Zombie_StaggerBack", [0.15]),          # flung back, arms up (design D15)
+        "fall": ("Zombie/Zombie_Death", [0.3]),                     # going down backwards
     },
 }
+# Poses whose clips travel: a stagger goes over a metre back. The game moves the character by that and draws the model
+# where it stands, so these render with the root pinned over the feet (render_figure.pinned).
+TRAVELLING = {("zombie", "stagger"), ("zombie", "fall")}
 LOOKS = {"person": PERSON, "zombie": ZOMBIE}
 CANVAS = (300, 300)   # every frame is rendered here at zoom 1 (RES times as many pixels), the feet at 50 %, 85 %: room
                       # for one lying towards the camera
@@ -76,7 +81,8 @@ def crop(w, h, rgba):
 def render_job(job):
     set_name, pose, d, k, anim, phase, tmp = job
     out = os.path.join(tmp, f"{set_name}_{pose}_{d}_{k}.png")
-    render_figure.render(out, anim, phase, DIRECTIONS[d - 1], size=CANVAS, res=RES, ss=SS, **LOOKS[set_name])
+    render_figure.render(out, anim, phase, DIRECTIONS[d - 1], size=CANVAS, res=RES, ss=SS,
+                         pin_root=(set_name, pose) in TRAVELLING, **LOOKS[set_name])
     w, h, rgba = render_figure.read_png(out)
     x0, y0, x1, y1 = crop(w, h, rgba)
     cw, ch = x1 - x0, y1 - y0

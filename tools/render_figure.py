@@ -213,6 +213,18 @@ def bone_worlds(model, tracks, t):
     return {f["name"]: world[i] for i, f in enumerate(frames)}
 
 
+def pinned(tracks):
+    """The tracks with the root's (Bip01) travel over the ground taken out, its height kept: the game moves the
+    character by that travel (its deferred movement) and draws the model where the character now stands. A stagger
+    goes over a metre back; walking and idle clips keep the root in place anyway."""
+    root = tracks.get("Bip01")
+    if not root or "T" not in root:
+        return tracks
+    out = dict(tracks)
+    out["Bip01"] = dict(root, T=[[k[0], 0.0, 0.0, k[3]] for k in root["T"]])
+    return out
+
+
 def skin(model, mesh, worlds):
     """Posed vertex positions of a mesh (model space, y up, facing +z)."""
     out = [[0.0, 0.0, 0.0] for _ in mesh["vertices"]]
@@ -433,15 +445,18 @@ def texture(rel, tint=None):
 
 def render(out, anim, phase, facing, skin_name="MaleBody01", overlays=(), trousers=None, hair=None,
            outline=(1, 1, 1), width=2, zoom=1.0, size=(220, 260), levels=(0.12, 1.0), gap=0, body_name="MaleBody",
-           meshes=(), statics=(), tones=None, res=1, ss=1):
+           meshes=(), statics=(), tones=None, res=1, ss=1, pin_root=False):
     """meshes: skinned clothes, bags, hair or beards as (model under models_X, texture under textures, tint or None);
     statics: things a bone carries (a hat on Bip01_Head) as (model, bone, texture, tint), their model in the bone's
     own space; tones: a grey for each body region (REGIONS) in place of the skin and the clothes laid on it.
     res: the picture's pixels per pixel at zoom 1 (2: twice as fine, outline as wide on screen); ss: drawn ss times
-    finer and averaged down, so its edges are smooth."""
+    finer and averaged down, so its edges are smooth. pin_root: the root stays over the feet's point (pinned), for
+    clips that travel (a stagger, a fall)."""
     body = load(f"models_X/Skinned/{body_name}.x")
     animation = load(f"anims_X/{anim}.x")
     tracks = next(iter(animation["animations"].values()))
+    if pin_root:
+        tracks = pinned(tracks)
     last = max(v[-1][0] for keys in tracks.values() for v in keys.values() if v)
     t = phase % 1.0 * last
     worlds = bone_worlds(body, tracks, t)
