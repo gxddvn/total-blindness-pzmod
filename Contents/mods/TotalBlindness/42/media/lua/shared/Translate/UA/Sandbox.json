@@ -10,6 +10,8 @@
     "Sandbox_TotalBlindness_EchoXPManual_tooltip": "Скільки ОД гравець отримує за кожне навмисне клацання.",
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier": "Множник ОД за автоматичний імпульс",
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier_tooltip": "Частка ОД ручного імпульсу, яку дає автоматичний. Тримайте її мізерною: автоматичний режим — для зручності, а не для тренування.",
+    "Sandbox_TotalBlindness_EchoClickCooldown": "Клацання ехолокації: пауза між клацаннями (секунди)",
+    "Sandbox_TotalBlindness_EchoClickCooldown_tooltip": "Як скоро гравець може клацнути знову, клавішею чи колесом геймпада. Рахується від будь-якого клацання, автоматичного теж. Кожне клацання шумить; у мультиплеєрі сервер і ОД за клацання дає не частіше.",
     "Sandbox_TotalBlindness_EchoAutoMinInterval": "Автоматична ехолокація: найкоротший інтервал (секунди)",
     "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Кожен гравець задає свій інтервал у налаштуваннях мода, а тут — найшвидший, який дозволяє сервер. 0.5 — без обмежень, окрім вибору самих гравців. Збільште, щоб автоматичний режим не перетворювався на майже живе стеження; кожен імпульс ще й шумить.",
     "Sandbox_TotalBlindness_EchoNoiseRadius": "Радіус шуму клацання",

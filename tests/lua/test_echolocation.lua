@@ -147,6 +147,63 @@ function tests.an_older_picture_keeps_its_held_brightness_when_a_pulse_between_g
     T.near(two[2].visibility, held, 1e-9, "and still so once the first is dropped")
 end
 
+-- «давай зробимо як окреме налаштування, але за замовчуванням зробимо 0.8 с» (the owner, 2026-10-22).
+function tests.the_pause_between_clicks_is_the_servers_and_counts_from_any_click()
+    -- The game's mod options (PZAPI.ModOptions) do not exist here: the player's options are stubbed.
+    package.loaded["TotalBlindness/PlayerOptions"] = package.loaded["TotalBlindness/PlayerOptions"] or {
+        echoKey = function() return 0 end, autoEcho = function() return false end,
+        autoIntervalSeconds = function() return 4 end }
+    local EcholocationController = require("TotalBlindness/EcholocationController")
+    local EchoPulse = require("TotalBlindness/EchoPulse")
+    local EcholocationSkill = require("TotalBlindness/EcholocationSkill")
+    local BlindnessManager = require("TotalBlindness/BlindnessManager")
+    local OwnSounds = require("TotalBlindness/OwnSounds")
+    local real = { send = EchoPulse.send, award = EcholocationSkill.award, range = EcholocationSkill.range,
+        isActive = BlindnessManager.isActive, now = getTimestampMs, paused = isGamePaused, sandbox = SandboxVars }
+    local clock, pulses = 10000, 0
+    EchoPulse.send = function()
+        pulses = pulses + 1
+        EchoPulse.last = {}
+        return { shapes = {}, entities = {} }
+    end
+    EcholocationSkill.award = function() end
+    EcholocationSkill.range = function() return 4 end
+    BlindnessManager.isActive = function() return true end
+    getTimestampMs = function() return clock end
+    isGamePaused = function() return false end
+    SandboxVars = { TotalBlindness = { EchoNoiseRadius = 0 } }
+    local player = {}
+    function player:getPlayerNum() return 0 end
+    function player:isDead() return false end
+    function player:getVehicle() return nil end
+    function player:getEmitter() return { playSound = function() end } end
+    EcholocationController.reset(0)
+    local ok, err = pcall(function()
+        T.truthy(EcholocationController.manualPulse(player), "the first click")
+        clock = clock + 700
+        T.eq(EcholocationController.manualPulse(player), false, "0.7 s later: still the pause")
+        clock = clock + 100
+        T.truthy(EcholocationController.manualPulse(player), "0.8 s, the default pause: again")
+        SandboxVars.TotalBlindness.EchoClickCooldown = 2
+        clock = clock + 1500
+        T.eq(EcholocationController.manualPulse(player), false, "the server set 2 s")
+        clock = clock + 500
+        T.truthy(EcholocationController.manualPulse(player), "after 2 s")
+        EcholocationController.pulse(player, true)
+        clock = clock + 1000
+        T.eq(EcholocationController.manualPulse(player), false, "counted from an automatic click too")
+        T.eq(pulses, 4, "every click that went through sent its pulse")
+    end)
+    EchoPulse.send, EcholocationSkill.award, EcholocationSkill.range = real.send, real.award, real.range
+    BlindnessManager.isActive, getTimestampMs, isGamePaused, SandboxVars = real.isActive, real.now, real.paused,
+        real.sandbox
+    EcholocationController.reset(0)
+    OwnSounds.reset(0)
+    if not ok then
+        error(err, 0)
+    end
+end
+
 function tests.the_player_sets_the_automatic_interval_unless_the_server_minimum_is_longer()
     local seconds, limited = Pulse.autoInterval(0.5, 0.5)
     T.eq(seconds, 0.5, "by default the player's choice counts, down to the spec's 0.5 s")

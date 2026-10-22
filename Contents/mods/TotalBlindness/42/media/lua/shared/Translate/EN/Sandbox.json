@@ -10,6 +10,8 @@
     "Sandbox_TotalBlindness_EchoXPManual_tooltip": "XP awarded each time the player clicks on purpose.",
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier": "Automatic pulse XP multiplier",
     "Sandbox_TotalBlindness_EchoXPAutoMultiplier_tooltip": "Share of the manual XP an automatic pulse gives. Keep it tiny: automatic mode is convenient, not a way to train.",
+    "Sandbox_TotalBlindness_EchoClickCooldown": "Echolocation click: pause between clicks (seconds)",
+    "Sandbox_TotalBlindness_EchoClickCooldown_tooltip": "How soon a player can click again, with the key or the gamepad wheel. It counts from any click, automatic ones too. Every click makes noise; in multiplayer the server also grants click XP no more often.",
     "Sandbox_TotalBlindness_EchoAutoMinInterval": "Automatic echolocation: shortest interval (seconds)",
     "Sandbox_TotalBlindness_EchoAutoMinInterval_tooltip": "Each player sets their own automatic interval in the mod options; this is the fastest the server allows. 0.5 = no limit beyond the players' own choice. Raise it to keep automatic mode from becoming near-live tracking; every pulse also makes noise.",
     "Sandbox_TotalBlindness_EchoNoiseRadius": "Click noise radius",

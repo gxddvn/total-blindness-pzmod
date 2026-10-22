@@ -23,10 +23,10 @@ local Config = {
         easeMs = 120,     -- how quickly the limbs start swinging or come to rest
     },
 
-    ---The echolocation click (client/TotalBlindness/EcholocationController.lua). Key and automatic mode are mod options.
+    ---The echolocation click (client/TotalBlindness/EcholocationController.lua). Key and automatic mode are mod options;
+    ---the pause between clicks and their noise are sandbox options (EchoClickCooldown, EchoNoiseRadius).
     click = {
         sound = "TotalBlindness_Click", -- media/scripts/TotalBlindness_Sounds.txt
-        cooldownMs = 1200,              -- between manual pulses; the noise itself is a sandbox option
     },
 
     ---The pulse picture (EcholocationRenderer, EchoPainter), look G (design D8): black solids carrying level rows, with

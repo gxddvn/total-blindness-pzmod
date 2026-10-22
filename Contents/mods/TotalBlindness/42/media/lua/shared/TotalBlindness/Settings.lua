@@ -10,6 +10,7 @@ Settings.DEFAULTS = {
     EchoRangeCurve = 1,
     EchoXPManual = 1,
     EchoXPAutoMultiplier = 0.001,
+    EchoClickCooldown = 0.8,
     EchoAutoMinInterval = 0.5,
     EchoWaveSpeed = 18,
     EchoHoldSeconds = 1.5,

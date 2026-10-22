@@ -2,7 +2,7 @@
 ---plays a click, makes a real world noise zombies may hear, sends a wave from the player (EchoPulse: what it reaches
 ---is shown and remembered), and awards Echolocation XP. Sounds the player makes send waves of their own (OwnSounds).
 ---  * manual: the echolocation key (mod options, default K; the keyboard belongs to player 0) or, with a gamepad,
----    the D-pad wheel (JoypadEcho), with a short cooldown; full XP.
+---    the D-pad wheel (JoypadEcho), after a pause the server sets (EchoClickCooldown, 0.8 s) from any click; full XP.
 ---  * automatic: optional, every N seconds as the player sets it in the mod options (0.5-15 s); a server may set
 ---    a longer minimum (EchoAutoMinInterval) against near-live tracking, and the player is told when it does.
 ---    The mod option is every local player's default; the D-pad wheel switches it for one player until their
@@ -62,7 +62,8 @@ local function canPulse(player)
     return player ~= nil and not player:isDead() and BlindnessManager.isActive(player)
 end
 
----A manual pulse, if the player may pulse now: blind, alive, the game not paused, and the cooldown over.
+---A manual pulse, if the player may pulse now: blind, alive, the game not paused, and the pause after their last click
+---(of either kind) over.
 ---@param player IsoPlayer
 ---@return boolean whether it pulsed
 function EcholocationController.manualPulse(player)
@@ -70,7 +71,7 @@ function EcholocationController.manualPulse(player)
         return false
     end
     local last = lastPulse[player:getPlayerNum()]
-    if last ~= nil and getTimestampMs() - last < Config.click.cooldownMs then
+    if last ~= nil and getTimestampMs() - last < Settings.get("EchoClickCooldown") * 1000 then
         return false
     end
     EcholocationController.pulse(player, false)

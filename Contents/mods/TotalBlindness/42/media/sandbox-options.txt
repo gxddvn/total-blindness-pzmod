@@ -33,6 +33,12 @@ option TotalBlindness.EchoXPAutoMultiplier
     page = TotalBlindness, translation = TotalBlindness_EchoXPAutoMultiplier,
 }
 
+option TotalBlindness.EchoClickCooldown
+{
+    type = double, min = 0.3, max = 10, default = 0.8,
+    page = TotalBlindness, translation = TotalBlindness_EchoClickCooldown,
+}
+
 option TotalBlindness.EchoAutoMinInterval
 {
     type = double, min = 0.5, max = 30, default = 0.5,
