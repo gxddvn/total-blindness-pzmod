@@ -38,8 +38,8 @@ own picture, while the real world goes on. The click is a real noise, so zombies
   aloud still teach you.
 - Two ways back: a very rare serum (two per world) that may leave you short-sighted, and eye surgery by another
   player with top First Aid, in a hospital, with the right tools.
-- Server owners tune ranges, XP, noise, memory, loot and cure chances on the **Total Blindness** sandbox page
-  (25 options).
+- Server owners tune ranges, the pause between clicks, XP, noise, the echo in a running car, memory, loot and cure
+  chances on the **Total Blindness** sandbox page (27 options).
 - Languages: English and Ukrainian.
 
 ## Install (development build)

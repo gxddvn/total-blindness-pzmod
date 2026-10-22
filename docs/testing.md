@@ -152,7 +152,9 @@ afterwards before Claude has read `console.txt`.
    covers your legs, the chair's back behind you does not cover you. Sit on a couch: its back, when it is between you
    and the camera, covers you; its seat does not. Walk past a low (cut) wall south of you: it covers your feet. In a
    car you stay drawn over the car. *Screenshot sitting at the table.*
-6. Press **K** indoors and outdoors near trees, a car and a fence. You hear a double click, and a soft white ring
+6. Press **K** indoors and outdoors near trees, a car and a fence (press it twice quickly: a second press within
+   0.8 s does nothing, the sandbox's `Echolocation click: pause between clicks`; set to 2 it takes two seconds). You
+   hear a double click, and a soft white ring
    runs out from you along the floor, only where the wave can go: walls stop it, so indoors it takes the room's
    shape. What it passes appears in **look G** (design D8, the [concept](concept/concept-fg-room.png)), never the
    game's own picture:

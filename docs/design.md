@@ -301,7 +301,7 @@ and are expected to change after the first playtest.
 | Q3 | What gets outlined? | MVP: walls, doors, windows. Later: large objects (furniture, containers, trees, vehicles); zombies/characters as transient silhouettes only at echo time. Floor items: no. |
 | Q4 | Does the wave pass through walls? | No — it stops at the first wall and reveals only surfaces it reached (spec §20: not X-ray). |
 | Q5 | Do passive sounds reveal anything besides the click? | Loud external sounds (doors, shots, zombie noise) show only a faint marker at the source, with no geometry. Own footsteps show nothing. Geometry comes from the click only. |
-| Q6 | Is the click limited? | A short cooldown (~1–2 s) against spamming. Tuned in playtests. |
+| Q6 | Is the click limited? | A pause between clicks against spamming: 1.2 s in code until 2026-10-22, then a server setting (`EchoClickCooldown`, 0.3–10 s), 0.8 s by default (owner: «давай зробимо як окреме налаштування, але за замовчуванням зробимо 0.8 с»). |
 | Q7 | One click strength or several? | One click in the MVP. Later maybe tap = quiet/short radius, hold = loud/long radius, which also attracts zombies from further away. |
 
 ## Technical implications for Phase 0

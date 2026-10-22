@@ -939,6 +939,14 @@ around the player and also darkens the character. See design D4.
   Left as they are: the engine's pulses teach memory as automatic pulses do (no more than automatic mode outside), and
   the zombies are found through the cell's list as `Hearing` does (vanilla Lua never calls `getZombieList`).
 - The new frames match the direct render pixel for pixel (`stagger` and `fall`, three facings checked).
-- Lua tests: 234 (new: what reeling, falling and landing send and from where, the nearest first, waiting turns, quick
+- **The pause between clicks** (2026-10-22, the owner: «давай зробимо як окреме налаштування, але за замовчуванням
+  зробимо 0.8 с»): 1.2 s in code (`Config.click.cooldownMs`) became the sandbox option `EchoClickCooldown` (0.3-10 s,
+  0.8 by default), counted from the last click of either kind, the gamepad wheel's too. In multiplayer the server
+  granted XP at most once a second, which would have dropped every fourth or fifth click's: it now grants each kind
+  apart, a click's about as often as the pause allows and an automatic pulse's as `EchoAutoMinInterval` does (three
+  quarters of either, as commands bunch up on the way). 27 sandbox options (`EchoEngineRadius` and this one new);
+  README and the Workshop text say so.
+- Lua tests: 236 (new: what reeling, falling and landing send and from where, the nearest first, waiting turns, quick
   falls, out of hearing or on another floor, poses, a zombie killed as it falls, the engine's pace, radius, limit and
-  failures, a shot from a running car, car doors, passengers, pulses making room, a car leaving the pictures).
+  failures, a shot from a running car, car doors, passengers, pulses making room, a car leaving the pictures, the
+  pause between clicks and the server's grants by kind).

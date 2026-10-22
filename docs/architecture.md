@@ -61,7 +61,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval | ✅ v2 |
 | `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
-| `EcholocationController` | client | Manual (key, or the gamepad wheel) and automatic pulses: click sound, zombie-audible noise, a wave from the player (`EchoPulse`; no further than a running engine's, `EngineEcho.limit`), XP. Automatic mode per local player: the mod option by default, switchable per player on the wheel | ✅ v2, V28 |
+| `EcholocationController` | client | Manual (key, or the gamepad wheel, after the server's pause from the last click of either kind: `EchoClickCooldown`, 0.8 s) and automatic pulses: click sound, zombie-audible noise, a wave from the player (`EchoPulse`; no further than a running engine's, `EngineEcho.limit`), XP. Automatic mode per local player: the mod option by default, switchable per player on the wheel | ✅ v2, V28 |
 | `EchoPulse` | client | Sends one wave and shows what it reaches: snapshot (`EcholocationScan`), renderer, spatial memory; from the player (the click), from where a sound was made (`OwnSounds`), from a zombie reeling, falling or landing (`ZombieReactions`, which it always catches) or from a running car (`EngineEcho`) | ✅ V23, V28 |
 | `ZombieReactions` | client | Echoes of zombies the player hears (Hearing's range, their floor) reeling back, going down and hitting the floor (design D15): checked every 0.1 s by their state (`EcholocationScan.reaction`); one pulse per check, the nearest, from the zombie (2 tiles, landing 3); the others wait their turn a second at most (a thud replaces a waiting reel); a flinch, getting up or a zombie found lying send none | ✅ V28 |
 | `EngineEcho` | client | The running engine of the car a blind player sits in (design D15): a pulse from the car every 0.5 s standing, down to 0.25 s from 40 km/h, reaching `EchoEngineRadius` tiles past its body (4) and never past the player's own range, marked `background` (the first to make room); `limit` cuts every other pulse of theirs in that car the same way; the pulses and the cut fail apart | ✅ V28 |
@@ -107,7 +107,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `DebugOverlay` | client | In `-debug`: Echolocation level and range, sound markers and characters still heard, memory, the echo's pulses, solids, lines and milliseconds per frame, the last pulse of any kind | ✅ v2, V23 |
 | `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch that paints a blind player's world black | ✅ v2, V18 |
 | `media/perks.txt`, `media/sandbox-options.txt` | game-loaded | The Echolocation perk; server settings | ✅ v2 |
-| `EchoServer` | server | Multiplayer: grants echolocation XP for a client's pulses (one command per pulse, at most one grant per second, blind players only) | ✅ v2 |
+| `EchoServer` | server | Multiplayer: grants echolocation XP for a client's pulses (one command per pulse, each kind, a click's or an automatic pulse's, granted about as often as a client can pulse that way: three quarters of `EchoClickCooldown` or `EchoAutoMinInterval`, blind players only) | ✅ v2 |
 | (no click relay) | — | Not needed: `addSound` on a client already sends the noise to the server (`WorldSoundManager.addSound` → `GameClient.sendWorldSound`) | ✅ v2 |
 
 ## Data flow
