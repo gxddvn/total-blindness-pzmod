@@ -10,6 +10,7 @@ local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local GeometryScanner = require("TotalBlindness/GeometryScanner")
+local ObjectKinds = require("TotalBlindness/ObjectKinds")
 local MemoryMap = require("TotalBlindness/MemoryMap")
 
 local SpatialMemory = {}
@@ -125,7 +126,8 @@ local function learnPulse(map, snapshot, reached, automatic)
             local x, y, vertical = edgeOf(shape)
             map:observeEdge(x, y, z, vertical, edgeKind, gain)
             seenEdges[edgeKey(x, y, vertical)] = true
-        elseif OBJECT_KINDS[shape.kind] ~= nil then
+        elseif OBJECT_KINDS[shape.kind] ~= nil and shape.category ~= ObjectKinds.LITTER then
+            -- Trash on the ground is no landmark (design D16): not remembered, and what memory kept there fades.
             map:observeObject(shape.x, shape.y, z, MemoryMap.objectKindFor(OBJECT_KINDS[shape.kind], shape.category,
                 shape.facing, shape.stairs, shape.piece), gain)
             seenObjects[squareKey(shape.x, shape.y)] = true

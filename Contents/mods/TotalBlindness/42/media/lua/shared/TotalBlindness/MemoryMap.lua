@@ -32,6 +32,7 @@ MemoryMap.OBJECT_KINDS = {
     "couch:N", "couch:S", "couch:E", "couch:W",                               -- 18-21
     "stairs:north:0", "stairs:north:1", "stairs:north:2",                     -- 22-24, with their part of the flight
     "stairs:west:0", "stairs:west:1", "stairs:west:2",                        -- 25-27
+    "pole", "bush", "rock", "grave",                                          -- 28-31, design D16 (trash: never)
 }
 
 ---What an object kind is, for drawing it again (objectParts): { base = "box" | "tree" | "stairs", category, facing,

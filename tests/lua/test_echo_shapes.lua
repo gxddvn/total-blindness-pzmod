@@ -122,4 +122,46 @@ function tests.a_swept_run_shows_only_beyond_the_new_front()
         "the new front covers it all")
 end
 
+-- «стовпи не показуються в ехо взагалі, по друге кусти теж не показуються, в трете мусор не треба показувати як
+-- мусорники ... теж саме з камнем, якщо великий камень, то покажи його як камень» (the owner, 2026-10-23, design D16).
+function tests.trash_on_the_ground_is_litter_and_a_bin_stays_a_bin()
+    T.eq(ObjectKinds.named("Trash", nil, nil, false), "litter", "trash_01: a low pile, no bin")
+    T.eq(ObjectKinds.named("Bin", "Wheelie", nil, true), "crate", "a wheelie bin is a bin")
+    T.eq(ObjectKinds.named("Dumpster", "Blue", "dumpster", true), "crate", "so is a dumpster, by its IsTrashCan")
+    T.eq(ObjectKinds.named("Box", "Public Mail", "postbox", false), "crate", "a mailbox stays a box")
+end
+
+function tests.boulders_hedges_bushes_and_graves_by_their_names()
+    T.eq(select(2, ObjectKinds.named("Boulder", "Large[1]")), "large", "a large boulder")
+    T.eq(select(2, ObjectKinds.named("Boulder", "Medium[2]")), "medium", "a medium one")
+    T.eq(ObjectKinds.named("LargeStone", nil), nil, "a small stone one walks over is not shown")
+    T.eq(select(2, ObjectKinds.named("Hedge", "Tall Corner")), "tall", "a tall hedge")
+    T.eq(select(2, ObjectKinds.named("Hedge", "Low")), "low", "a low one")
+    T.eq(ObjectKinds.named("Ornamental Bush", nil), "bush", "an ornamental bush")
+    T.eq(ObjectKinds.named("Bush", nil, "fruitbusha"), "bush", "a berry bush, though a container")
+    T.eq(ObjectKinds.named("Gravestone", "Arched"), "grave", "a gravestone")
+end
+
+function tests.poles_by_name_and_by_flags_but_no_poster_or_fence()
+    T.eq(select(2, ObjectKinds.named("Pole", "American Flag")), "tall", "a flag pole")
+    T.eq(select(2, ObjectKinds.named("Fence Post", nil)), "short", "a fence post")
+    T.eq(select(2, ObjectKinds.named("Meter", "Parking")), "short", "a parking meter")
+    T.eq(ObjectKinds.named("Poster", "Movie"), nil, "a poster is no post")
+    T.eq(ObjectKinds.named("Sign", "Stop"), nil, "a sign needs its flags: most hang on walls")
+    T.eq(ObjectKinds.pole(nil, "Tree", false, false, false), "tall", "a street lamp: a tree's collision shape")
+    T.eq(ObjectKinds.pole("Sign", nil, true, true, false), "sign", "a stop sign")
+    T.eq(ObjectKinds.pole("Road Sign", nil, false, true, true), "sign", "a road sign, solid as it is")
+    T.eq(ObjectKinds.pole("Sign", nil, false, false, false), nil, "a sign on a wall")
+    T.eq(ObjectKinds.pole(nil, nil, true, false, false), "short", "something thin that stops a car")
+    T.eq(ObjectKinds.pole(nil, nil, true, false, true), nil, "something solid that stops a car is a block")
+    T.eq(ObjectKinds.pole(nil, nil, false, true, false), nil, "a fence animals can be tied to is no pole")
+end
+
+function tests.flat_rocks_are_the_boulders_tilesets_low_solid_tiles()
+    T.truthy(ObjectKinds.flatRock("boulders_3", true, true), "a low solid stone")
+    T.truthy(not ObjectKinds.flatRock("boulders_40", false, false), "the tileset's ground is no rock")
+    T.truthy(not ObjectKinds.flatRock("trash_01_2", true, true), "another tileset")
+    T.truthy(not ObjectKinds.flatRock(nil, true, true), "no sprite name")
+end
+
 return tests

@@ -201,4 +201,74 @@ function tests.walls_windows_fences_and_open_floor()
     T.eq((classify(a, nil, 1)), nil, "missing neighbour")
 end
 
+-- A tile as Lua reads it (design D16): get(name) and has(name) for named properties, has(flag) for IsoFlagType flags,
+-- its sprite's name and grid, on square (5, 7).
+local function tileObject(values, flags, spriteName, grid)
+    local props = {}
+    function props:get(name) return values[name] end
+    function props:has(what)
+        if type(what) == "table" then
+            return flags[what.name] == true
+        end
+        return values[what] ~= nil
+    end
+    local sprite = {}
+    function sprite:getProperties() return props end
+    function sprite:getName() return spriteName end
+    function sprite:getSpriteGrid() return grid end
+    local square = { getX = function() return 5 end, getY = function() return 7 end }
+    local object = {}
+    function object:getSprite() return sprite end
+    function object:getSquare() return square end
+    return object
+end
+
+function tests.what_stands_outside_is_told_by_its_names_and_flags()
+    local realFlags = IsoFlagType
+    IsoFlagType = setmetatable({}, { __index = function(t, name)
+        local flag = { name = name }
+        rawset(t, name, flag)
+        return flag
+    end })
+    local ok, err = pcall(function()
+        local function kind(values, flags, spriteName, grid)
+            return GeometryScanner.furnitureOfObject(tileObject(values, flags or {}, spriteName, grid))
+        end
+        T.eq(kind({}, { vegitation = true }), nil, "grass is nothing")
+        local category, _, detail = kind({}, { vegitation = true, canBeCut = true })
+        T.eq(category, "bush", "a wild bush, by the flag vanilla clears bushes by")
+        T.eq(detail, "low", "low")
+        category, _, detail = kind({ PhysicsShape = "Tree", StopCar = "" })
+        T.eq(category, "pole", "a street lamp")
+        T.eq(detail, "tall", "tall")
+        category, _, detail = kind({ CustomName = "Sign", GroupName = "Stop", StopCar = "", CanAttachAnimal = "" })
+        T.eq(detail, "sign", "a stop sign")
+        T.eq(kind({ StopCar = "" }, { HoppableN = true, WallNTrans = true }), nil, "a damaged fence stops cars too")
+        T.eq(kind({ CustomName = "Trash", MoveType = "FloorRug" }), "litter", "trash on the ground")
+        T.eq(kind({ CustomName = "Pole", GroupName = "Barber", MoveType = "WallObject" }), nil,
+            "a barber's pole hangs on a wall")
+        T.eq(kind({ CustomName = "Pole", GroupName = "Barber", IsHigh = "" }), nil, "high on it")
+        T.eq(kind({ CustomName = "CustomName", StopCar = "" }, {}, "damaged_objects_01_0"), "litter",
+            "a stop sign a car knocked down lies there")
+        T.eq(kind({ CustomName = "Bin", GroupName = "Wheelie", IsTrashCan = "" }), "crate", "a bin")
+        local grid = { getWidth = function() return 2 end, getHeight = function() return 2 end,
+            getSpriteGridPosX = function() return 1 end, getSpriteGridPosY = function() return 1 end }
+        local extent
+        category, _, detail, extent = kind({ CustomName = "Boulder", GroupName = "Large[1]", Facing = "N" },
+            { solidtrans = true }, "boulders_17", grid)
+        T.eq(category, "rock", "a boulder")
+        T.eq(detail, "large", "a large one")
+        T.eq(extent.x0, 4, "its squares start west of this one")
+        T.eq(extent.y0, 6, "and north")
+        T.eq(extent.w * extent.h, 4, "two by two")
+        category, _, detail = kind({ IsLow = "" }, { solidtrans = true }, "boulders_3")
+        T.eq(detail, "flat", "a flat rock")
+        T.eq(kind({}, {}, "boulders_44"), nil, "the boulders' ground is nothing")
+    end)
+    IsoFlagType = realFlags
+    if not ok then
+        error(err, 0)
+    end
+end
+
 return tests

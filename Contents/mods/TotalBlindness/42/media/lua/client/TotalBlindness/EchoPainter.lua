@@ -331,7 +331,7 @@ local CROWN_POINTS = 24
 local function crown(c)
     local cx, cy = project(c.x, c.y, c.z)
     local level = Projection.levelHeight(proj)
-    local rx, ry = 0.48 * level * c.r, 0.365 * level * c.r
+    local rx, ry = 0.48 * level * c.r, 0.365 * level * c.r * (c.rise or 1) -- a bush is rounder than a tree's crown
     for i = 1, CROWN_POINTS do
         local t = (i - 1) / CROWN_POINTS * 2 * math.pi
         local w = 1 + 0.1 * math.sin(5 * t + c.seed) + 0.06 * math.sin(9 * t + c.seed * 1.7)

@@ -4,7 +4,9 @@
 ---  * walls: one thin slab per tile of a run, so nearer things sort in front of the part of the wall behind them;
 ---    doorways: posts and the wall over them, the leaf open into its square or closed across it; windows: the wall
 ---    under and over a pane; fences: posts and two rails; barricades: planks;
----  * furniture by kind (ObjectKinds), turned the way it faces; trees: a trunk under a crown; stairs: steps;
+---  * furniture by kind (ObjectKinds), turned the way it faces; outside (design D16) poles as thin posts, bushes as
+---    crowns on the ground, stones as rounded lumps (a boulder once over all its squares), trash as low heaps,
+---    gravestones as slabs; trees: a trunk under a crown; stairs: steps;
 ---    vehicles: a body on wheels under a glass cabin; characters: their silhouette, drawn on screen by EchoPainter.
 ---Solids on a wall line (walls, doorways, windows) are cut low when they stand on the camera's side of whoever looks,
 ---decided while drawing (a pulse's origin, or the player for memory and sounds), as the game cuts away the walls in
@@ -17,7 +19,7 @@
 ---           nil: gone when cut; thinTop: a top too narrow for a fill and rows; wheels: where along the long
 ---           sides wheels stand)
 ---  glass  { kind, from, ax, ay, bx, by, z0, z1, depth, dist, fam, cutV, cutLine, cost }
----  crown  { kind, from, x, y, z, r, seed, depth, dist, fam, cost }
+---  crown  { kind, from, x, y, z, r, rise?, seed, depth, dist, fam, cost } (rise: how much taller than a tree's it is)
 ---  figure { kind, from, shape, depth, dist, cost }
 ---Decals are lines on a face: { x1, y1, z1, x2, y2, z2, nx, ny, width, alpha, minDetail } (nx nil: on a top).
 local EchoShapes = require("TotalBlindness/EchoShapes")
@@ -294,6 +296,98 @@ local ROT_NORMAL = {
     W = function(a, b) return -b, a end,
 }
 
+-- Outdoor things (design D16) ----------------------------------------------------------------------------------------
+
+-- A pseudo-random 0..1 for the i-th point of what stands at (a, b): the same at every pulse.
+local function wobble(i, a, b)
+    local v = math.sin(i * 12.9898 + a * 78.233 + b * 37.719) * 43758.5453
+    return v - math.floor(v)
+end
+
+-- An n-gon around (cx, cy) with radii rx, ry times k, turned by `turn`; `rough` (0..1) roughens it, the same for the
+-- same (a, b).
+local function outline(cx, cy, rx, ry, k, n, turn, rough, a, b)
+    local xs, ys = {}, {}
+    for i = 1, n do
+        local t = (i - 1) / n * TWO_PI + turn
+        local w = rough > 0 and (1 - rough + rough * wobble(i, a, b)) or 1
+        xs[i], ys[i] = cx + math.cos(t) * rx * k * w, cy + math.sin(t) * ry * k * w
+    end
+    return xs, ys
+end
+
+local POLE_HEIGHT = { tall = 1.6, sign = 0.95, short = 0.42 }
+local POLE_RADIUS = { tall = 0.06, sign = 0.04, short = 0.05 }
+
+-- A thin post: tall (a street lamp, a pylon's leg: a head on top), a sign (its plate, turned the way it faces), short
+-- (a parking meter: a cap).
+local function pole(s, F)
+    local cx, cy, z = s.x + 0.5, s.y + 0.5, s.z
+    local kind = POLE_HEIGHT[s.detail] ~= nil and s.detail or "tall"
+    local r = POLE_RADIUS[kind]
+    local xs, ys = outline(cx, cy, r, r, 1, 6, 0.3, 0)
+    local txs, tys = outline(cx, cy, r, r, 0.75, 6, 0.3, 0)
+    prism(xs, ys, z, z + POLE_HEIGHT[kind], { tx = txs, ty = tys, thinTop = true })
+    if kind == "tall" then
+        box(cx - 0.11, cy - 0.11, cx + 0.11, cy + 0.11, z + 1.6, z + 1.7)
+    elseif kind == "sign" then
+        F(0.3, 0.46, 0.7, 0.52, 0.95, 1.3)
+    else
+        F(0.42, 0.42, 0.58, 0.58, 0.42, 0.62)
+    end
+end
+
+-- A bush or a hedge: a crown on the ground, rounder than a tree's, chest high when tall (EchoPainter.crown).
+local function bush(s)
+    local cx, cy = s.x + 0.5, s.y + 0.5
+    local tall = s.detail == "tall"
+    out[#out + 1] = { kind = EchoSolids.CROWN, from = shapeKind, x = cx, y = cy, z = s.z + (tall and 0.48 or 0.28),
+        r = tall and 0.62 or 0.52, rise = tall and 1.64 or 1.25, seed = s.x * 7.3 + s.y * 3.1,
+        depth = floorOf(s.z) * 1000 + cx + cy + 0.001, dist = shapeDist, fam = shapeFam }
+end
+
+local ROCK_HEIGHT = { large = 0.55, medium = 0.4, flat = 0.16 }
+local ROCK_TIERS = { { 1, 0 }, { 0.94, 0.45 }, { 0.66, 0.85 }, { 0.3, 1 } } -- width, height at each tier's foot
+local builtRocks = {} -- the boulders this build has made: each of their squares finds them
+
+-- A stone: a rounded lump over all the squares a boulder takes (its extent), low and wide, narrowing in tiers to its
+-- top, made once for all its squares. A flat rock, or one remembered (memory keeps no extent), on its own square.
+local function rock(s)
+    local e = s.extent
+    local x0, y0, w, d = s.x, s.y, 1, 1
+    if e ~= nil then
+        x0, y0, w, d = e.x0, e.y0, e.w, e.h
+    end
+    local key = (x0 * 131072 + y0) * 64 + floorOf(s.z)
+    if builtRocks[key] then
+        return
+    end
+    builtRocks[key] = true
+    local k = s.detail == "flat" and 0.44 or 0.47
+    local h = ROCK_HEIGHT[s.detail] or ROCK_HEIGHT.medium
+    local cx, cy, z, turn = x0 + w / 2, y0 + d / 2, s.z, x0 * 7.3 + y0 * 3.1
+    for i = 1, #ROCK_TIERS - 1 do
+        local foot, top = ROCK_TIERS[i], ROCK_TIERS[i + 1]
+        local xs, ys = outline(cx, cy, w * k, d * k, foot[1], 9, turn, 0.16, x0, y0)
+        local txs, tys = outline(cx, cy, w * k, d * k, top[1], 9, turn, 0.16, x0, y0)
+        prism(xs, ys, z + h * foot[2], z + h * top[2], { tx = txs, ty = tys })
+    end
+end
+
+local LITTER_HEAPS = { { -0.08, 0.04, 1, 0.07 }, { 0.12, -0.06, 0.75, 0.05 } } -- offset x, y, size, height
+
+-- Trash on the ground: two low heaps.
+local function litter(s)
+    local cx, cy, z = s.x + 0.5, s.y + 0.5, s.z
+    for i = 1, #LITTER_HEAPS do
+        local heap = LITTER_HEAPS[i]
+        local hx, hy = cx + heap[1], cy + heap[2]
+        local xs, ys = outline(hx, hy, 0.24, 0.24, heap[3], 6, s.x + s.y, 0.4, s.x + i, s.y)
+        local txs, tys = outline(hx, hy, 0.24, 0.24, heap[3] * 0.5, 6, s.x + s.y, 0.4, s.x + i, s.y)
+        prism(xs, ys, z, z + heap[4], { tx = txs, ty = tys })
+    end
+end
+
 local function furniture(s)
     local known = ROT[s.facing] ~= nil
     local facing = known and s.facing or "S"
@@ -413,6 +507,16 @@ local function furniture(s)
             line(body, u, 0.8, 0.04, u, 0.8, 0.36, fnx, fny, 1, 0.45, 3)
             line(body, 0.8, u, 0.04, 0.8, u, 0.36, snx, sny, 1, 0.45, 3)
         end
+    elseif category == "pole" then
+        pole(s, F)
+    elseif category == "bush" then
+        bush(s)
+    elseif category == "rock" then
+        rock(s)
+    elseif category == "litter" then
+        litter(s)
+    elseif category == "grave" then
+        F(0.2, 0.44, 0.8, 0.56, 0, 0.45) -- a slab across the square, turned the way it faces
     else
         F(0.1, 0.1, 0.9, 0.9, 0, 0.5) -- a solid object of no known kind
     end
@@ -584,6 +688,7 @@ function EchoSolids.build(shapes, x, y, options)
     originX, originY = x, y
     memory = options ~= nil and options.memory == true
     out = {}
+    builtRocks = {}
     for i = 1, #shapes do
         local s = shapes[i]
         local builder = BUILDERS[s.kind]

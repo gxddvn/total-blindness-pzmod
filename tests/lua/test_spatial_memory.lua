@@ -50,6 +50,27 @@ function tests.a_pulse_teaches_structure_and_roads_but_not_cars()
     T.truthy(modData.TotalBlindnessMemory ~= nil, "kept in modData, so it is saved with the character")
 end
 
+-- Poles, bushes, stones and graves are landmarks; trash on the ground is not (design D16).
+function tests.outdoor_things_are_remembered_but_trash_is_not()
+    local player = fakePlayer(0, {})
+    SpatialMemory.load(0, player)
+    local snapshot, reached = pulse({
+        { kind = GeometryScanner.OBJECT, dist = 1, x = 11, y = 10, z = 0, category = "pole", detail = "tall" },
+        { kind = GeometryScanner.OBJECT, dist = 1, x = 12, y = 10, z = 0, category = "bush", detail = "low" },
+        { kind = GeometryScanner.OBJECT, dist = 2, x = 13, y = 10, z = 0, category = "rock", detail = "large" },
+        { kind = GeometryScanner.OBJECT, dist = 2, x = 14, y = 10, z = 0, category = "grave" },
+        { kind = GeometryScanner.OBJECT, dist = 2, x = 15, y = 10, z = 0, category = "litter" },
+    }, {})
+    SpatialMemory.learnFromPulse(player, snapshot, reached, false)
+    local map = SpatialMemory.map(0)
+    T.eq(map:object(11, 10, 0), "pole", "a pole")
+    T.eq(map:object(12, 10, 0), "bush", "a bush")
+    T.eq(map:object(13, 10, 0), "rock", "a stone")
+    T.eq(map:object(14, 10, 0), "grave", "a grave")
+    T.eq(map:object(15, 10, 0), nil, "trash: never")
+    T.eq(MemoryMap.objectParts("bush").category, "bush", "drawn again as a bush")
+end
+
 function tests.automatic_and_far_observations_teach_less()
     local player = fakePlayer(1, {})
     SpatialMemory.load(1, player)

@@ -245,4 +245,56 @@ function tests.a_frame_plans_how_far_a_pulse_goes_from_its_costs()
     T.eq(reach, 0.5, "a front short of every solid draws none, at no cost")
 end
 
+-- Outdoor things (design D16).
+function tests.a_boulder_is_one_stone_over_all_its_squares()
+    local extent = { x0 = 4, y0 = 6, w = 2, h = 2 }
+    local squares = {}
+    for _, at in ipairs({ { 4, 6 }, { 5, 6 }, { 4, 7 }, { 5, 7 } }) do
+        squares[#squares + 1] = { kind = "box", category = "rock", detail = "large", extent = extent, x = at[1],
+            y = at[2], z = 0, dist = 2 }
+    end
+    local stone = prisms(EchoSolids.build(squares))
+    T.eq(#stone, 3, "one lump in three tiers, made once for its four squares")
+    T.near(stone[1].cx, 5, 0.1, "over the middle of all four")
+    T.truthy(stone[3].z1 > 0.5 and stone[3].z1 < 0.6, "low: about half a level")
+    T.truthy(stone[1].tx ~= nil, "narrowing to its top")
+    local remembered = EchoSolids.build({ squares[1], squares[2] }, nil, nil, { memory = true })
+    T.eq(#prisms(remembered), 3, "memory keeps it once too while the extent is known")
+    local loose = EchoSolids.build({ { kind = "box", category = "rock", x = 4, y = 6, z = 0, dist = 1 },
+        { kind = "box", category = "rock", x = 5, y = 6, z = 0, dist = 1 } })
+    T.eq(#prisms(loose), 6, "without an extent each square is its own stone")
+end
+
+function tests.a_bush_is_a_crown_on_the_ground_rounder_than_a_trees()
+    local low = EchoSolids.build({ { kind = "box", category = "bush", detail = "low", x = 2, y = 2, z = 0, dist = 1 } })
+    T.eq(#low, 1, "one crown")
+    T.eq(low[1].kind, EchoSolids.CROWN, "a crown")
+    T.truthy(low[1].z < 0.5, "on the ground, not up a trunk")
+    T.truthy(low[1].rise > 1, "rounder than a tree's")
+    local tall = EchoSolids.build({ { kind = "box", category = "bush", detail = "tall", x = 2, y = 2, z = 0, dist = 1 } })
+    T.truthy(tall[1].z > low[1].z and tall[1].rise > low[1].rise, "a tall hedge stands higher")
+end
+
+function tests.poles_trash_and_graves()
+    local function parts(category, detail)
+        return EchoSolids.build({ { kind = "box", category = category, detail = detail, facing = "S", x = 0, y = 0,
+            z = 0, dist = 1 } })
+    end
+    local lamp = parts("pole", "tall")
+    T.eq(#lamp, 2, "a street lamp: a post and its head")
+    T.near(lamp[1].z1, 1.6, 1e-9, "a tall post")
+    T.truthy(lamp[1].thinTop, "too thin to fill its top")
+    T.eq(#parts("pole", "sign"), 2, "a sign: a post and its plate")
+    T.near(parts("pole", "short")[1].z1, 0.42, 1e-9, "a parking meter: a short post")
+    T.near(parts("pole", nil)[1].z1, 1.6, 1e-9, "a remembered pole: tall")
+    local heaps = parts("litter")
+    T.eq(#heaps, 2, "trash: two heaps")
+    for _, heap in ipairs(heaps) do
+        T.truthy(heap.z1 < 0.1, "low")
+    end
+    local grave = parts("grave")
+    T.eq(#grave, 1, "a gravestone: one slab")
+    T.near(grave[1].z1, 0.45, 1e-9, "knee high")
+end
+
 return tests
