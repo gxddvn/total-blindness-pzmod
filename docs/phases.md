@@ -64,6 +64,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V26 | Design D12 from a concept: figures twice as fine and smoothed, the face's features, textures loaded uncompressed | IN PROGRESS |
 | V27 | Design D14 from a concept: your swing and shove, the weapon in your hands, zombies lying on their back or front | IN PROGRESS |
 | V28 | Design D15 from a concept: zombies reeling back, going down and landing echo from themselves; a running engine echoes, cut to 4 tiles around the car; your car goes with you | IN PROGRESS |
+| V29 | Design D16 from a concept: poles, bushes, stones and graves shown as themselves, trash on the ground as a low heap | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -950,3 +951,20 @@ around the player and also darkens the character. See design D4.
   falls, out of hearing or on another floor, poses, a zombie killed as it falls, the engine's pace, radius, limit and
   failures, a shot from a running car, car doors, passengers, pulses making room, a car leaving the pictures, the
   pause between clicks and the server's grants by kind).
+
+**V29 poles, bushes, stones, trash (2026-10-23, design D16), awaiting the final test:**
+- The owner: poles and bushes never showed, trash showed as bins and stones as blocks. The cause: the echo knew furniture
+  only by words in a tile's name, anything else only when solid. A concept (`concept-d16-street.png`, a street scene in
+  `echo-concept.html`); the owner took trash as a low heap and the rest as shown.
+- **Telling them apart** (`ObjectKinds.named`, `pole`, `flatRock`, `debris`; `GeometryScanner.furnitureOfObject` reads
+  only as far as needed: unnamed vegetation stops after two flags, the commonest object being grass). Checked by running
+  the mod's own classification over all 33482 tiles of the installed game: 129 low and 14 tall bushes, 79 tall poles,
+  28 signs and 32 short posts, 16 large, 20 medium (with build 42's flint and limestone boulders) and 8 flat stones, 90
+  trash tiles (13 of them what cars knock down) and 32 graves; that run moved a barber's pole (a wall object) and the
+  knocked-down stop signs out of the poles, and damaged fences (on an edge) never became posts.
+- **Their shapes** (`EchoSolids`): thin hexagonal posts with a head, a plate or a cap; bushes as crowns on the ground
+  (`rise`: rounder than a tree's); a boulder one stone in three tiers over all its squares, built once whichever of
+  them the wave reaches; trash two low heaps; graves a slab. Memory keeps poles, bushes, rocks and graves (codes
+  28-31) and never trash, so the crates it remembered where trash lies fade.
+- Lua tests: 245 (new: names and flags, a damaged fence, a barber's pole, knocked-down signs, the four outdoor shapes,
+  a boulder once, memory without trash).

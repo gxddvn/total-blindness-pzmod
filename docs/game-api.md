@@ -590,6 +590,31 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
 - Line of sight: `LosUtil.lineClear(...)` and `getFirstBlockingIsoGridSquare(...)` `[javadoc]`. There are **no**
   vanilla Lua users, so treat them as `[unverified]`. A grid raycast built on `isWallTo` / `isBlockedTo` is the fallback.
 - Square access: `getCell():getGridSquare(x, y, z)` `[B41]`. Standard, but not re-checked here.
+- **Tile properties of what stands outside** (design D16), from `media/newtiledefinitions.tiles.txt` and
+  `tiledefinitions_erosion.tiles.txt` `[install]`, read through `sprite:getProperties()`:
+  - `PropertyContainer.has(String)` looks the name up in `TilePropertyAliasMap` (named properties), `has(IsoFlagType)`
+    tests a flag bit `[bytecode]`. Of the flags used here only `vegitation`, `canBeCut`, `solid`, `solidtrans` and the
+    edge flags (`collideN/W`, `HoppableN/W`, `WallN/W/NW/SE`, `WallNTrans`, `WallWTrans`) are `IsoFlagType`s; `Bush`,
+    `StopCar`, `HitByCar`, `CanAttachAnimal`, `IsTrashCan`, `IsLow`, `IsHigh` are named properties. Vanilla reads
+    them so: `has(IsoFlagType.canBeCut)` (`ISRemoveBush.lua:89`), `has("IsTrashCan")` (`ISInventoryPage.lua:424`),
+    `has("IsHigh")`, `has("IsLow")`, `get("MoveType")` (`ISMoveableSpriteProps.lua:92`, `:143`).
+  - Street lamps (`lighting_outdoor_01_0`, `_4`, `_16`, `_17`, `_52`, `_55`), the legs of pylons and radio towers, pole
+    signs and sports poles carry `PhysicsShape = Tree`, `StopCar`, `HitByCar`, `CanAttachAnimal` and are not solid; stop
+    signs, street name signs and parking meters (`street_decoration_01`) `StopCar` with their names; road signs
+    (`street_roadsigns_01`) `CanAttachAnimal`, solid. Damaged fences stop cars too, on an edge (`HoppableN`,
+    `WallNTrans`); a barber's pole is a `WallObject`.
+  - Wild bushes (`f_bushes_1_0` .. `_7`, `_16` .. `_23`) have no name, only `vegitation` and `canBeCut`; hedges are
+    `CustomName Hedge` (`GroupName Low`, `Tall`, `... Corner`), berry bushes `Bush`, ornamental ones `Ornamental Bush`.
+    `vegitation` alone is on grass, plants and trees too.
+  - Trash on the ground is `CustomName Trash` (`trash_01`, `d_trash_1`, `MoveType FloorRug`); bins and dumpsters
+    (`trashcontainers_01`) have `IsTrashCan`. `damaged_objects_01` (what a car knocked down) is `StopCar`, named
+    "CustomName".
+  - Boulders (`boulders_16` ..) are `CustomName Boulder`, `GroupName Large[n]` (2 x 2) or `Medium[n]` (2 x 1), solidtrans,
+    with `SpriteGridPos`; `boulders_0` .. `_7` unnamed low solid stones; `LargeStone` and `Stone2` small and not solid.
+    Build 42's `crafting_ore` has `FlintBoulder` and `LimestoneBoulder`. A multi-tile sprite's place and size:
+    `sprite:getSpriteGrid()`, `grid:getSpriteGridPosX(sprite)`, `getSpriteGridPosY(sprite)`, `getWidth()`,
+    `getHeight()` `[install]` (`ISMoveableSpriteProps.lua:1099`).
+  - Gravestones (`location_community_cemetary_01`) are `Grave`, `Gravestone`, `Angelic Gravestone`, `StopCar`.
 
 ## 7. Echolocation (Phases 5–12)
 

@@ -132,6 +132,13 @@ afterwards before Claude has read `console.txt`.
    none; one getting up sends none. Shove two at once: two rings, the nearer first. A zombie hit by your car reels or
    falls the same way. In `console.txt` with `-debug`, `DebugOverlay`'s last pulse reads `reel`, `fall` or `land`.
    *Screenshot of the zombie flung back and of it lying.*
+5g. **What stands outside** (design D16, the [concept](concept/concept-d16-street.png)): pulse in a street and a park:
+   street lamps, stop signs, street and road signs, parking meters and flag poles show as thin posts (a lamp tall with a
+   head, a sign with its plate, a meter short); bushes and hedges as rounded crowns on the ground, tall hedges higher;
+   trash lying on the ground as two low heaps (a knocked-down stop sign too), while bins and dumpsters stay boxes;
+   boulders as one rounded stone over their two or four squares, flat rocks low; gravestones in a cemetery as low slabs.
+   No post stands in the middle of a fence. In memory (dim) the posts, bushes, stones and graves stay, the trash does
+   not. *Screenshot a street and a stone.*
 5f. **A running engine** (design D15, the [concept](concept/concept-d15-2-car-engine.png)): get in a car with Echolocation
    trained high (a click outside reaches 10 tiles or more): before starting it, a click shows that far; the car you
    sit in shows round you and moves with you (no copy of it stays where you clicked); getting in and out sends a

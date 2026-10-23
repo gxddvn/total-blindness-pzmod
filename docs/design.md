@@ -68,6 +68,29 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D16: Poles, bushes and stones as themselves; trash on the ground as a low heap (owner, 2026-10-23)
+
+«Стовпи не показуються в ехо взагалі, по друге кусти теж не показуються, в трете мусор не треба показувати як
+мусорники, ти або показуй як купу чогось, або не показуй взагалі, теж саме з камнем, якщо великий камень, то покажи його
+як камень». The echo knew furniture only by words in a tile's name, and anything else only when it was solid: street
+lamps, signs, meters and bushes are neither, trash on the ground was named "Trash" (a bin's word), and stones fell to
+the plain block. A concept ([concept/concept-d16-street.png](concept/concept-d16-street.png)) showed a street now and
+proposed, with trash as a low heap (A) or not at all (B); the owner: «Сміття — варіант A, низькою купкою. Решта як на
+концепті»:
+- **Poles** are thin posts: tall with a head (a street lamp, a pylon's leg, a flag pole), a sign with its plate (a stop
+  sign, a street or road sign), short with a cap (a parking meter, a post, a standpipe). The game tells them by the
+  collision shape it gives a tree (`PhysicsShape Tree`), by stopping cars while not solid, or by their names; nothing on
+  a square's edge (a damaged fence) and nothing hanging on a wall (a barber's pole) is one.
+- **Bushes** are crowns on the ground, rounder than a tree's: low (wild bushes, low hedges, berry bushes) or chest high
+  (tall hedges), told by the flag the game clears bushes by (`canBeCut`), its `Bush` property, or their names.
+- **Stones** are low rounded lumps: a boulder is one stone over all the squares it takes (2 x 2 or 2 x 1, from its sprite
+  grid), a flat rock a low one; small stones one walks over are not shown. The mining boulders of build 42 are stones
+  too.
+- **Trash on the ground** (and what a car knocked down: a stop sign, a meter) is two low heaps (variant A), never
+  remembered; a bin or a dumpster stays a bin (`IsTrashCan`).
+- **Gravestones**, invisible before for the same reason, are low upright slabs.
+- Refines D7 (furniture by kind) and D8 (look G).
+
 ### D15: Zombies that reel and fall echo, and so does a running engine (owner, 2026-10-21)
 
 «Коли зомбі падає чи починає відходити від удару, його анімація не змінюється, хоча по логіці він має пустити ехо від

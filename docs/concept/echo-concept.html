@@ -158,6 +158,34 @@ const SCENES = {
       { x: 18.4, y: 23.6, type: 'zombie', pose: 'walk', fx: 1, fy: -0.1 },
     ],
   },
+  // Design D16: what stands in a street: poles (a street lamp, a stop sign, parking meters), bushes (a low hedge, wild
+  // bushes, a tall hedge), litter on the ground, boulders (one 2x2, one 2x1) and a flat rock, and two bins.
+  street: {
+    name: 'вулиця',
+    player: { x: 60.5, y: 61.5, z: 0, fx: 0.3, fy: -1 },
+    bounds: [50, 50, 72, 72],
+    walls: [[54, 55, 57, 55], [58, 55, 63, 55], [64, 55, 67, 55]],
+    windows: [[57, 55, 58, 55], [63, 55, 64, 55]],
+    doors: [],
+    fences: [],
+    objects: [
+      { x: 63, y: 58, kind: 'pole', sub: 'lamp' },
+      { x: 57, y: 58, kind: 'pole', sub: 'sign', facing: 'S' },
+      { x: 65, y: 61, kind: 'pole', sub: 'meter' }, { x: 65, y: 62, kind: 'pole', sub: 'meter' },
+      { x: 56, y: 60, kind: 'bush', sub: 'hedge' }, { x: 56, y: 61, kind: 'bush', sub: 'hedge' },
+      { x: 56, y: 62, kind: 'bush', sub: 'hedge' },
+      { x: 58, y: 64, kind: 'bush' }, { x: 63, y: 64, kind: 'bush' }, { x: 62, y: 56, kind: 'bush', sub: 'tall' },
+      { x: 60, y: 63, kind: 'litter' }, { x: 61, y: 59, kind: 'litter' }, { x: 63, y: 61, kind: 'litter' },
+      { x: 61, y: 65, kind: 'rock', sub: 'large', w: 2, h: 2 },
+      { x: 58, y: 66, kind: 'rock', sub: 'medium', w: 2, h: 1 },
+      { x: 59, y: 59, kind: 'rock', sub: 'flat' },
+      { x: 59, y: 56, kind: 'crate' }, { x: 60, y: 56, kind: 'crate' },
+    ],
+    stairs: [],
+    trees: [],
+    vehicles: [],
+    figures: [],
+  },
   yard: {
     name: 'двір',
     player: { x: 50.5, y: 50.5, z: 0, fx: -0.35, fy: -1 },
@@ -810,6 +838,42 @@ function furniture(s, out, mode) {
       deco(b, ribs);
       break;
     }
+    case 'pole': { // design D16: a thin post; a street lamp tall with a head, a sign with its plate, a meter short
+      const cx = s.x + 0.5, cy = s.y + 0.5, z = s.z;
+      const hex = (r) => { const o = []; for (let i = 0; i < 6; i++) { const t = i / 6 * TAU + 0.3; o.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return o; };
+      if (s.sub === 'lamp') {
+        out.push(prism(hex(0.06), z, z + 1.6, s, { top: hex(0.045) }));
+        out.push(boxP(cx - 0.11, cy - 0.11, cx + 0.11, cy + 0.11, z + 1.6, z + 1.7, s));
+      } else if (s.sub === 'sign') {
+        out.push(prism(hex(0.04), z, z + 0.95, s));
+        F(0.3, 0.46, 0.7, 0.52, 0.95, 1.3);
+      } else {
+        out.push(prism(hex(0.05), z, z + 0.42, s));
+        F(0.42, 0.42, 0.58, 0.58, 0.42, 0.62);
+      }
+      break;
+    }
+    case 'rock': { // a stone: a rounded lump over all the tiles it takes (a boulder 2 x 2 or 2 x 1), low and wide
+      const w = s.w || 1, d = s.h || 1, cx = s.x + w / 2, cy = s.y + d / 2, z = s.z, seed = s.x * 7.3 + s.y * 3.1;
+      const h = s.sub === 'flat' ? 0.16 : s.sub === 'medium' ? 0.4 : 0.55;
+      const rx = w * (s.sub === 'flat' ? 0.44 : 0.47), ry = d * (s.sub === 'flat' ? 0.44 : 0.47);
+      const ring = (k) => { const o = []; for (let i = 0; i < 9; i++) { const t = i / 9 * TAU + seed, wob = 0.84 + 0.16 * hash(i, s.x, s.y); o.push([cx + Math.cos(t) * rx * k * wob, cy + Math.sin(t) * ry * k * wob]); } return o; };
+      const tiers = [[1, 0], [0.94, 0.45], [0.66, 0.85], [0.3, 1]];
+      for (let i = 0; i + 1 < tiers.length; i++) {
+        out.push(prism(ring(tiers[i][0]), z + h * tiers[i][1], z + h * tiers[i + 1][1], s, { top: ring(tiers[i + 1][0]) }));
+      }
+      break;
+    }
+    case 'litter': { // trash on the ground as a low pile
+      const cx = s.x + 0.5, cy = s.y + 0.5, z = s.z, seed = s.x * 5.1 + s.y * 2.3;
+      const ring = (k, ox, oy) => { const o = []; for (let i = 0; i < 6; i++) { const t = i / 6 * TAU + seed, w = 0.6 + 0.4 * hash(i, s.x + ox, s.y); o.push([cx + ox + Math.cos(t) * 0.24 * k * w, cy + oy + Math.sin(t) * 0.24 * k * w]); } return o; };
+      out.push(prism(ring(1, -0.08, 0.04), z, z + 0.07, s, { top: ring(0.5, -0.08, 0.04) }));
+      out.push(prism(ring(0.75, 0.12, -0.06), z, z + 0.05, s, { top: ring(0.4, 0.12, -0.06) }));
+      break;
+    }
+    case 'bush':
+      out.push({ t: 'bush', s, depth: s.x + s.y + 1 });
+      break;
     default:
       F(0.1, 0.1, 0.9, 0.9, 0, 0.5);
   }
@@ -1337,6 +1401,25 @@ function drawTree(s, st) {
     for (let i = 0; i < core.length; i += 3) line(core[i], core[(i + 1) % core.length], 1, pal.edge, al * 0.3);
   }
 }
+// A bush or a hedge (design D16): a crown on the ground, low or (a tall hedge) chest high, without a trunk.
+function drawBush(s, st) {
+  const cx = s.x + 0.5, cy = s.y + 0.5, tall = s.sub === 'tall', R = tall ? 0.62 : 0.52, seed = s.x * 7.3 + s.y * 3.1;
+  const c = P(cx, cy, s.z + (tall ? 0.48 : 0.28)), rx = 92 * R / ZOOM, ry = rx * (tall ? 1.25 : 0.95);
+  const pts = [];
+  for (let i = 0; i < 28; i++) {
+    const t = i / 28 * TAU, w = 1 + 0.12 * Math.sin(5 * t + seed) + 0.07 * Math.sin(9 * t + seed * 1.7);
+    pts.push([c[0] + Math.cos(t) * rx * w, c[1] + Math.sin(t) * ry * w]);
+  }
+  poly(pts, [0, 0, 0]);
+  if (MODE === 'memory') {
+    if (isScan()) scanRows(pts, 0.16 * st.str, PAL.mem, STY === 'f', SCAN * 2);
+    for (let i = 0; i < pts.length; i++) edge(pts[i], pts[(i + 1) % pts.length], 'crease', st);
+    return;
+  }
+  if (isScan()) scanRows(pts, rowAlpha(st, 0.7), PAL.f.line, STY === 'f');
+  const al = edgeAlpha(st);
+  for (let i = 0; i < pts.length; i++) line(pts[i], pts[(i + 1) % pts.length], 2, PAL[STY].edge, al);
+}
 // A character as a solid silhouette: every part's rim first, then every part's fill, so only the outline of the whole
 // body shows; stripes across the torso. Zombies are red when RED is on.
 // Figures rendered from the game's own model (tools/render_figure.py): grey, outlined, the feet at the sprite's
@@ -1524,6 +1607,7 @@ function drawNewScene(o, shapes, tl) {
     if (p.t === 'prism') drawPrism(p, st);
     else if (p.t === 'glass') drawGlass(p, st);
     else if (p.t === 'tree') drawTree(s, st);
+    else if (p.t === 'bush') drawBush(s, st);
     else if (p.t === 'figure') drawFigure(s, st);
   }
 }
@@ -2114,6 +2198,29 @@ function shot() {
       const o = options({ style: 'g', scene: 'yard', floor: 1, zoom, real: true, at: { x: seat[0], y: seat[1], fx: 0, fy: -1 } });
       panel(g, (t) => renderPulses(t, o, pulses, after), [0, 0, FW, FH], [(i % 2) * cw, Math.floor(i / 2) * (ch + 62), cw, ch],
         title, sub, 0.8);
+    });
+  } else if (layout === 'd16street') {
+    // Design D16: a street pulsed from the middle. Now: no poles, no bushes, litter as bins, boulders as blocks.
+    // Proposed: poles, bushes and stones as themselves; litter as a low pile (A) or not at all (B).
+    const zoom = +(Q.get('zoom') || 0.75), src = [300, 160, 1320, 880], k = 0.66, cw = src[2] * k, ch = src[3] * k;
+    const sc = SCENES.street;
+    // As drawn now: poles and bushes missing, litter a crate, every tile of a stone a plain block.
+    const blocks = (o) => { const out = []; for (let i = 0; i < (o.w || 1); i++) for (let j = 0; j < (o.h || 1); j++) out.push({ x: o.x + i, y: o.y + j }); return out; };
+    const now = Object.assign({}, sc, { objects: sc.objects.filter((o) => o.kind !== 'pole' && o.kind !== 'bush')
+      .flatMap((o) => o.kind === 'litter' ? [Object.assign({}, o, { kind: 'crate' })] : o.kind === 'rock' ? blocks(o) : [o]) });
+    const noLitter = Object.assign({}, sc, { objects: sc.objects.filter((o) => o.kind !== 'litter') });
+    const panels = [
+      ['Зараз', 'стовпів і кущів немає; сміття — як баки, камені — як блоки', now],
+      ['A · сміття купкою', 'стовпи, кущі, камінь як камінь; сміття — низька купка', sc],
+      ['B · сміття не видно', 'те саме, а сміття на землі не показується зовсім', noLitter]];
+    canvas.width = cw * panels.length; canvas.height = ch + 62;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    panels.forEach(([title, sub, scene], i) => {
+      const o = options({ style: 'g', scene: 'street', floor: 1, zoom, real: true });
+      o.sc = scene;
+      panel(g, (t) => renderPulses(t, o, [{ ox: sc.player.x, oy: sc.player.y, radius: 9, age: 2000, figures: [] }],
+        (pl) => drawSprite(SPRITES.atk_now_2x, pl.x, pl.y, 0, 1)), src, [i * cw, 0, cw, ch], title, sub, 0.8);
     });
   } else if (layout === 'crop') {
     const o = options({}), off = offscreen(), [x, y, w, h] = (Q.get('rect') || '560,240,800,640').split(',').map(Number), k = +(Q.get('k') || 1.5);
