@@ -68,6 +68,24 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D18: The second serum always works (owner, 2026-11-02)
+
+In the test the owner injected three serums and stayed blind: «чи це нормально що я зробив всі інєкції … і не зміг
+вилікувати сліпоту, який там шанс??». It was 10 % an injection, and with two serums per world a character who found
+both was cured only 19 % of the time (three failures in a row are 73 %). Asked whether to keep two serums but
+guarantee a later injection, or simply raise the chance, the owner took the guarantee: «давай гарантію».
+- **An injection works with `SerumSuccessChance` (now 25 %), and always from the character's
+  `SerumGuaranteedAfter`-th one on** (a new sandbox option, 2 by default; 0 switches the guarantee off). With the
+  defaults, finding both of a world's serums cures for sure, and a lucky first one leaves the second for another
+  blind player. Finding them, in labs and military storage, stays the hard part.
+- **Counted per character** (account and character name) in world ModData, on the server in multiplayer. Not in the
+  player's modData: a client sends its whole copy there when its memory changes, which would undo a count the server
+  kept.
+- **Not done:** a guarantee on a third injection (the owner's first idea): with one dose a serum and two serums a
+  world there is no third; several doses a serum would be a different item.
+- Changes spec v2 §53 (the chance alone decides) and the V7 default of 10 %. Worlds made before keep their saved
+  chance; the guarantee applies to them with its default.
+
 ### D17: What you hold as itself; stomping and striking down at a zombie lying at your feet (owner, 2026-11-02)
 
 «В нас модель не показує нормально те що в руках знаходиться, тобто якась зброя, навіть сокира, показується як нож»

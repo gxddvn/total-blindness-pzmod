@@ -36,10 +36,10 @@ own picture, while the real world goes on. The click is a real noise, so zombies
   doorways, furniture by kind, your usual routes and the roads. Small loot is never remembered.
 - Printed books are closed to you. Braille editions of every skill book, audiobooks on CDs, and a friend reading
   aloud still teach you.
-- Two ways back: a very rare serum (two per world) that may leave you short-sighted, and eye surgery by another
-  player with top First Aid, in a hospital, with the right tools.
+- Two ways back: a very rare serum (two per world; the second always works) that leaves you short-sighted, and
+  eye surgery by another player with top First Aid, in a hospital, with the right tools.
 - Server owners tune ranges, the pause between clicks, XP, noise, the echo in a running car, memory, loot and cure
-  chances on the **Total Blindness** sandbox page (27 options).
+  chances on the **Total Blindness** sandbox page (28 options).
 - Languages: English and Ukrainian.
 
 ## Install (development build)
