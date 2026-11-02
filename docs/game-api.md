@@ -490,6 +490,32 @@ getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)   -- split-scr
   - Weapons are static models (`media/scripts/generated/models_weapons.txt`: `mesh = weapons/2handed/Baseballbat`)
     held at the right hand's prop bone `Bip01_Prop1`, their own origin in the grip; `attachment Bip01_Prop2` places
     the off hand's. `Events.OnEquipPrimary(player, item)` `[install]` (`FishingHandler.lua`).
+  - **The variable `Weapon`** `[bytecode]` (`WeaponType.getWeaponType`, set by `IsoGameCharacter.setPrimaryHandItem`
+    and `setSecondaryHandItem`; `IsoPlayer.getWeaponType` reads `throwing` for a while after a throw): `SwingAnim`
+    `Stab` is `knife`, `Heavy` `heavy`, `Throw` `throwing`; a ranged weapon `firearm` when two-handed and held in both
+    hands, else `handgun`; anything else (`Bat`, `Spear`, `Stone`) `1handed`, or `2handed` (`Spear`: `spear`) when a
+    two-handed weapon is held in both hands; `Chainsaw` by its type; nothing, or what is no `HandWeapon`, is `""`.
+- **What is held, by its model** (design D17): weapon items (`ItemType = base:weapon` in
+  `media/scripts/generated/items/weapon.txt`) name their model by `WeaponSprite` or, one per variant,
+  `WeaponSpritesByIndex` (no `StaticModel`) `[install]`; `HandWeapon.getStaticModel()` returns the variant's model,
+  else the static model, else the weapon sprite `[bytecode]`, and `ModelManager` draws that one on `Bip01_Prop1`
+  (`Bip01_Prop2` for a different item in the off hand). Vanilla Lua calls `getPrimaryHandItem()` 268 times and
+  `:getStaticModel()` 29 (`ISMultiStageBuild.lua:22` on the hand item) `[install]`. ~450 weapon models in
+  `models_weapons.txt` (plus throwables in `models_items.txt`) use ~356 meshes in `models_X/weapons/{1handed,2handed,
+  firearm}`; a few are `.fbx` only (`PipeBomb`, `EntrenchingTool`).
+- **Stomping and striking at the floor** (design D17) `[install]` + `[bytecode]`:
+  - `AnimSets/player/stomp/StompDefault.xml`: `Bob_AttackFloorStamp` (1.233 s at speed 1.28; `AttackCollisionCheck`
+    `Stomp` at 33 %), chosen by `isStompAnim` (`shove/ShoveDefault.xml` requires it false); variants by `Weapon`:
+    `_2Hheavy` (heavy), `_Bat` (2handed, spear), `_Hgun` (handgun), `_Rifle` (firearm).
+  - `melee/*/*OnFloor.xml` extend each kind's default node with `AimFloorAnim` true: `Bob_AttackFloor1Hand` (1.0 s),
+    `Bob_AttackFloorStab` (1.367 s), `Bob_AttackFloorBat` (1.0 s), `Bob_AttackFloorSpear` (1.1 s),
+    `Bob_AttackFloor2H_Heavy` (2.0 s), at `CombatSpeed`; none for guns or the chainsaw.
+  - `SwipeStatePlayer.enter`: `OnWeaponSwing` is triggered (offset 281) **before** the swing's kind is set:
+    `setAimAtFloor` (350), the stomp when the target lies within 0.6 tiles and stomping is not disabled
+    (`setShoveStompAnim`, 548; `IsoGameCharacter` exposes it as the boolean variable `isStompAnim`), and
+    `setVariable("AimFloorAnim", ...)` (565, not for a remote player). `bDoShove` is already set and stays true for a
+    stomp. So a listener reads `isStompAnim` and `AimFloorAnim` a frame later (`PlayerAvatar` reads them for 200 ms).
+    No vanilla Lua reads either.
 - **Lying on the floor** (design D14): `isOnFloor()` `[install]` (`XpUpdate.lua`), on the front `isFallOnFront()`
   `[bytecode]`; `IsoZombie.isProne()` is on the floor, crawling or eating. The game's own idles:
   `Zombie_Idle_FloorOnBack`, `Zombie_Idle_FloorOnFront`.

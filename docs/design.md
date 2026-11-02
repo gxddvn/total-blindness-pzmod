@@ -68,6 +68,31 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
+### D17: What you hold as itself; stomping and striking down at a zombie lying at your feet (owner, 2026-11-02)
+
+«В нас модель не показує нормально те що в руках знаходиться, тобто якась зброя, навіть сокира, показується як нож»
+and «немає анімації коли ми бємо лежачего зомбі ногами». The hand drew one of seven shapes by the game's variable
+`Weapon`, so a hand axe, a machete or a pan (all `1handed`) were the same short pipe, which reads as a knife; at a
+zombie lying close the game stomps (a shove becomes `Bob_AttackFloorStamp`) or strikes down at the floor
+(`AimFloorAnim`), and the figure shoved with its hands or swung through the air. A concept
+([concept/concept-d17-hands-stomp.png](concept/concept-d17-hands-stomp.png)) showed seven weapons now and as their
+own shape, and the stomp and a bat's strike at the floor; the owner picked «~30 класів форм» and «Ногою + удар зброєю
+вниз»:
+- **What you hold draws as its own model's class**: 31 shapes, each one of the game's own weapons (a knife, small
+  tools, a cleaver, a machete, a sword, a hand axe, an axe, a pickaxe, a hammer, a sledgehammer, a crowbar, a pipe, a
+  short club, a bat, a plank, a pan, a shovel, a rake, a pitchfork, a spear, a hockey stick, a racket, a guitar, an
+  umbrella, a paddle, something thrown, a pistol, a revolver, a shotgun, an assault rifle, a rifle). Each of the game's
+  ~450 weapon models is sorted into one by its names and folder; a model the mod does not know (another mod's) is drawn
+  by the game's `Weapon` variable as before.
+- **At a zombie lying at your feet** the figure does what the game does: a shove there is the game's stomp (the knee
+  up, the heel down, with or without something in hand), and a swing with a one-handed weapon, a knife, a two-handed
+  one, a spear or a heavy one is that kind's strike down at the floor; three frames each, as the other swings. A gun
+  still shoots.
+- **Not done:** each of the ~356 weapon meshes as itself (about 130 MB more and hours of rendering, for little more
+  than the classes show); the stomp's own variants with a two-handed weapon or a gun (`StompBat`, `StompRifle`...):
+  the figure stomps the default way and its weapon follows that hand.
+- Refines D14 (swings and what is held).
+
 ### D16: Poles, bushes and stones as themselves; trash on the ground as a low heap (owner, 2026-10-23)
 
 «Стовпи не показуються в ехо взагалі, по друге кусти теж не показуються, в трете мусор не треба показувати як

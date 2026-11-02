@@ -65,6 +65,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V27 | Design D14 from a concept: your swing and shove, the weapon in your hands, zombies lying on their back or front | IN PROGRESS |
 | V28 | Design D15 from a concept: zombies reeling back, going down and landing echo from themselves; a running engine echoes, cut to 4 tiles around the car; your car goes with you | IN PROGRESS |
 | V29 | Design D16 from a concept: poles, bushes, stones and graves shown as themselves, trash on the ground as a low heap | IN PROGRESS |
+| V30 | Design D17 from a concept: what you hold as its own model's shape (31 classes), the stomp and strikes down at a zombie lying at your feet; spatial memory no longer switched off by `next()` | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,

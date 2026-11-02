@@ -139,6 +139,16 @@ afterwards before Claude has read `console.txt`.
    boulders as one rounded stone over their two or four squares, flat rocks low; gravestones in a cemetery as low slabs.
    No post stands in the middle of a fence. In memory (dim) the posts, bushes, stones and graves stay, the trash does
    not. *Screenshot a street and a stone.*
+5h. **What you hold, and a zombie lying at your feet** (design D17, the
+   [concept](concept/concept-d17-hands-stomp.png)): hold in turn a hand axe, an axe, a machete, a crowbar, a frying pan,
+   a shovel and a shotgun (debug: spawn them): each shows in your right hand as itself (a hand axe with its head, a pan
+   round), standing, walking and swinging; none looks like a knife. A weapon from another mod shows as the closest of
+   the old seven. Knock a zombie down and, standing over it, press shove (or attack with empty hands): your figure
+   raises its knee and stomps, also with a bat in hand. Attack it with a bat, a hammer, a knife, a spear and an axe in
+   turn: each strikes down at the floor, bending over it, instead of swinging through the air; a gun still shoots. A
+   swing at a zombie standing is the swing as before. *Screenshot the stomp and a strike at the floor.* Then click
+   (echolocation) with remembered furniture around: no `MemoryMap` error in `console.txt` (it used to switch spatial
+   memory off: «spatial memory (pulse) failed; learning is switched off»).
 5f. **A running engine** (design D15, the [concept](concept/concept-d15-2-car-engine.png)): get in a car with Echolocation
    trained high (a click outside reaches 10 tiles or more): before starting it, a click shows that far; the car you
    sit in shows round you and moves with you (no copy of it stays where you clicked); getting in and out sends a
