@@ -68,25 +68,27 @@ built as they stand:
 - **Both techniques ship.** "Scanned world (shader)" is the default; "Tile snapshot" is the fallback in the
   mod options, so the final test can compare them without a new build.
 
-### D18: The world's last serum always works (owner, 2026-11-02)
+### D18: The second serum always works (owner, 2026-11-02)
 
 In the test the owner injected three serums and stayed blind: «чи це нормально що я зробив всі інєкції … і не зміг
 вилікувати сліпоту, який там шанс??». It was 10 % an injection, and with two serums per world a character who found
 both was cured only 19 % of the time (three failures in a row are 73 %). Asked whether to keep two serums but
-guarantee a later injection, or simply raise the chance, the owner took the guarantee: «давай гарантію». A first
-build guaranteed each character's second injection; the owner corrected it: «не другий укол гарантія, а останній
-флакон на весь світ гарант».
-- **An injection works with `SerumSuccessChance` (now 25 %), and the world's last serum always does**: the
-  `SerumCount`-th injected in the world, whoever injects it, and any beyond (a debug one). A new sandbox option,
-  `SerumLastAlwaysWorks` (on), switches that off. With the defaults the first serum is a gamble and the second a
-  sure cure, for the one who finds it or for another blind player in multiplayer. Finding them, in labs and military
-  storage, stays the hard part.
-- **Counted for the whole world** (`serumsUsed` in world ModData, next to the serums spawned; on the server in
-  multiplayer, where the treatment runs). Only injections into a blind character count: a sighted one cannot inject.
-- **Not done:** a guarantee per character (the first build), or on a third injection (the owner's first idea): with
-  one dose a serum and two serums a world there is no third; several doses a serum would be a different item.
+guarantee a later injection, or simply raise the chance, the owner took the guarantee: «давай гарантію». A build
+that guaranteed the world's last serum instead (a misreading of «останній флакон на весь світ гарант», reverted)
+drew the owner's confirmation of this one: «ти другу по рахунку гарантом отримаєш, інші ні, тобто у кожного свій
+рахунок, але на світ флакони два тільки».
+- **An injection works with `SerumSuccessChance` (now 25 %), and always from the character's
+  `SerumGuaranteedAfter`-th one on** (a new sandbox option, 2 by default; 0 switches the guarantee off). With the
+  defaults, finding both of a world's serums cures for sure, and a lucky first one leaves the second for another
+  blind player. Finding them, in labs and military storage, stays the hard part.
+- **Counted per character** (account and character name) in world ModData, on the server in multiplayer. Not in the
+  player's modData: a client sends its whole copy there when its memory changes, which would undo a count the server
+  kept.
+- **Not done:** a guarantee on a third injection (the owner's first idea): with one dose a serum and two serums a
+  world there is no third; several doses a serum would be a different item. A guarantee for the world's last serum,
+  whoever injects it (built and reverted the same day).
 - Changes spec v2 §53 (the chance alone decides) and the V7 default of 10 %. Worlds made before keep their saved
-  chance; the guarantee applies to them with its default, counting injections from now on.
+  chance; the guarantee applies to them with its default.
 
 ### D17: What you hold as itself; stomping and striking down at a zombie lying at your feet (owner, 2026-11-02)
 

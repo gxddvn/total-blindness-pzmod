@@ -95,7 +95,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `ReadingMenu` | client | The inventory "Read"/"Inspect" entries under those rules (wraps `doLiteratureMenu`, `doPrintMediaMenu`) | ✅ v2 |
 | `Audiobooks` | shared | Audiobooks as vanilla recorded media on retail CDs: XP for everyone who hears them, through vanilla's own media code | ✅ v2 |
 | `ReadAloud` | shared | Players close to someone reading a skill book get the pages read while they listened and the book's multiplier; runs where vanilla counts pages (SP, MP server) | ✅ v2 |
-| `Serum` | shared | The Optic Nerve Serum: where it may spawn, the success roll (the world's last one always works, D18), and the treatment (Total Blindness → vanilla Short Sighted), applied in the action's `complete()` | ✅ v2 |
+| `Serum` | shared | The Optic Nerve Serum: where it may spawn, the success roll (always from a character's second injection, D18), and the treatment (Total Blindness → vanilla Short Sighted), applied in the action's `complete()` | ✅ v2 |
 | `InjectSerumAction` | shared | Global timed action `TBInjectSerumAction` (rebuilt by name on an MP server) | ✅ v2 |
 | `SerumMenu` | client | "Inject the serum" in the inventory menu, blind characters only | ✅ v2 |
 | `SerumSpawn` | server | Puts at most `SerumCount` serums into first-filled containers of labs, military storage and (rarely) pharmacies; counted in world ModData | ✅ v2 |
