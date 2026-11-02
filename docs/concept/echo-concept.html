@@ -2122,6 +2122,56 @@ function shot() {
       });
     });
     SPRITES.room_z0 = zombieImage;
+  } else if (layout === 'd17combat') {
+    // Design D17: 1, what the right hand holds: now one of seven shapes by the game's Weapon variable (a hand axe, a
+    // machete and a pan are the same short pipe), proposed the item's own shape; 2, a zombie lying at your feet: now
+    // the figure shoves with its hands, proposed the game's own stomp (Bob_AttackFloorStamp) and, with a bat in hand,
+    // its strike down at the floor (Bob_AttackFloorBat). Frames from tools/gen_looks.py (figs6=). The owner's zoom.
+    const zoom = +(Q.get('zoom') || 0.45), width = 1750, head = 62, rowHead = 40, cx = 960, cy = 540;
+    const weapons = [['handaxe', 'Ручна сокира'], ['axe', 'Сокира'], ['machete', 'Мачете'], ['crowbar', 'Лом'],
+      ['pan', 'Сковорідка'], ['shovel', 'Лопата'], ['shotgun', 'Дробовик']];
+    // rows: [about, panels, panel height, where the player stands (null: the scene's own place)]; at the feet of the
+    // lower rows' player a zombie lies on its back, in open floor away from the table
+    const open = { x: 20.9, y: 21.4, z: 0, fx: 1, fy: 0 };
+    const rows = [
+      ['1. Що в руках. Зараз: 7 загальних форм за змінною гри Weapon (ручна сокира, мачете, сковорідка = одна коротка труба)',
+        weapons.map(([w, name]) => [`w_now_${w}_2x`, name, 'зараз']), 520, null],
+      ['Пропоную: форма самої речі, за моделлю предмета в руці (класи форм, ≈30 на всю зброю гри)',
+        weapons.map(([w, name]) => [`w_new_${w}_2x`, name, 'як пропоную']), 520, null],
+      ['2. Зомбі лежить біля ніг, б\'єш ногою. Зараз фігура штовхає руками; пропоную stomp самої гри', [
+        ['st_now_2x', 'Зараз', 'штовхає руками'], ['st_1_2x', 'Пропоную · замах', 'коліно вгору'],
+        ['st_2_2x', 'Пропоную · удар', 'п\'ятою вниз'], ['st_3_2x', 'Пропоную · після', '']], 600, open],
+      ['3. Те саме з битою в руках (Lua бачить, що удар у підлогу). Зараз б\'є навскіс у повітря; пропоную удар униз', [
+        ['fb_now_2x', 'Зараз', 'б\'є навскіс у повітря'], ['fb_1_2x', 'Пропоную · замах', 'над головою'],
+        ['fb_2_2x', 'Пропоную · удар', 'униз, по лежачому'], ['fb_3_2x', 'Пропоную · після', '']], 600, open]];
+    canvas.width = width;
+    canvas.height = rows.reduce((sum, row) => sum + row[2] + head + rowHead, 0);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, canvas.width, canvas.height);
+    const room = SCENES.room, figures = room.figures, player = room.player;
+    let oy = 0;
+    rows.forEach(([about, panels, ch, at]) => {
+      const cw = width / panels.length;
+      g.save(); g.font = '600 19px -apple-system, "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#c9d6e6';
+      g.fillText(about, 16, oy + 27); g.restore();
+      room.player = at || player;
+      room.figures = at ? figures.concat([{ x: at.x + 0.75, y: at.y + 0.05, type: 'zombie', pose: 'walk', fx: 0, fy: 1,
+        sprite: 'z_lie7_2x' }]) : figures;
+      panels.forEach(([sprite, title, sub], i) => {
+        const off = offscreen();
+        renderFrame(off.getContext('2d'), options({ style: 'g', scene: 'room', radius: 4, floor: 1, zoom, real: true,
+          selfSprite: sprite }));
+        // the panel looks at the player's feet (and the zombie in front of them), low in the panel
+        const foot = at ? cy + 60 : cy;
+        g.imageSmoothingEnabled = true;
+        g.drawImage(off, cx + (at ? 70 : 0) - cw / 2, foot - ch * (at ? 0.62 : 0.5), cw, ch, i * cw, oy + rowHead + head,
+          cw, ch);
+        label(g, i * cw + 12, oy + rowHead + 28, title, sub, 0.66);
+        g.strokeStyle = '#1b2533'; g.lineWidth = 2; g.strokeRect(i * cw + 1, oy + rowHead + 1, cw - 2, ch + head - 2);
+      });
+      oy += ch + head + rowHead;
+    });
+    room.figures = figures; room.player = player;
   } else if (layout === 'd15zombie') {
     // Design D15, 1: the player hits a zombie, it reels back and falls. Now every pulse keeps it as it stood when the
     // pulse caught it. Proposed: as it reels it sends an echo of its own (2 tiles), and another as it lands (3 tiles),
@@ -2296,6 +2346,9 @@ if (SHOT) {
     'atk_b1_2x', 'atk_b2_2x', 'atk_b3_2x', 'z_now_2x', 'z_back_2x', 'z_front_2x']));
   if (Q.has('figs5')) loads.push(loadSprites(Q.get('figs5'), ['z_walk_2x', 'z_stag_2x', 'z_stag2_2x', 'z_fall_2x',
     'z_fall2_2x', 'z_back_2x', 'atk_b1_2x', 'atk_b2_2x', 'atk_b3_2x', 'atk_now_2x', 'self_car_2x']));
+  if (Q.has('figs6')) loads.push(loadSprites(Q.get('figs6'), ['handaxe', 'axe', 'machete', 'crowbar', 'pan', 'shovel',
+    'shotgun'].flatMap((w) => [`w_now_${w}_2x`, `w_new_${w}_2x`]).concat(['st_now_2x', 'st_1_2x', 'st_2_2x', 'st_3_2x',
+    'fb_now_2x', 'fb_1_2x', 'fb_2_2x', 'fb_3_2x', 'z_lie7_2x'])));
   if (Q.has('dash')) loads.push(loadSprites(Q.get('dash'), ['dashboard', 'rj-vehicle_engineguage', 'rj-vehicle_fuelguage-full',
     'vehicle_spedometer', 'ignition', 'icon_headlights_light', 'icon_doorslocked_light', 'icon_heating_light',
     'icon_enginetrouble_light', 'icon_trunk_light']));

@@ -101,7 +101,7 @@ Query: `style` (now, a, b, c, d, e, f, g), `scene` (room, yard), `moment` (pulse
 `d12sharp`, `d14combat`; design D16's `d16street` (2614×643: the `street` scene with poles, bushes, trash, stones and
 bins, now and proposed); design D15's `d15zombie` (2100×1986) and `d15car` (1920×1324), with `figs5=/absolute/folder`
 (the zombie's reel, fall and lying frames, the player's swing and sitting in a car) and, for the yard's zombies,
-`figs=`. `renderPulses(ctx, o, pulses, after)` draws several pulses at once as the game does (each from its own origin,
+`figs=`; design D17's `d17combat` (1750×2648: the weapon in hand now and as proposed, the stomp and a bat's strike at a zombie lying at the feet) with `figs6=/absolute/folder` (`w_now_*`, `w_new_*`, `st_*`, `fb_*`, `z_lie7`: `gen_looks.preview` with the item's own mesh in `WEAPONS` and the clips `Bob_AttackFloorStamp`, `Bob_AttackFloorBat` added to `POSES`). `renderPulses(ctx, o, pulses, after)` draws several pulses at once as the game does (each from its own origin,
 age and radius, its picture only where no newer front has come, each with the figures as it caught them).
 
 **The game's own characters in a concept** (design D10): `figs=/absolute/folder` loads figure sprites rendered from
