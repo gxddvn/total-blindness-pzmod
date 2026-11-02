@@ -83,20 +83,80 @@ ATTACKS = {
     "handgun": ("Bob/Bob_AttackHandgun", [0.0, 0.25, 0.5]),
     "firearm": ("Bob/Bob_AttackRifle", [0.0, 0.25, 0.5]),
     "shove": ("Bob/Bob_Shove", [0.25, 0.5, 0.625]),
+    # at a zombie lying at the feet (design D17): the stomp (AnimSets/player/stomp/StompDefault: a shove when the
+    # target lies close), and each kind's strike at the floor (melee/*/*OnFloor: the variable AimFloorAnim)
+    "stomp": ("Bob/Bob_AttackFloorStamp", [0.2, 0.36, 0.55]),
+    "floor1handed": ("Bob/Bob_AttackFloor1Hand", [0.2, 0.45, 0.65]),
+    "floorknife": ("Bob/Bob_AttackFloorStab", [0.2, 0.45, 0.65]),
+    "floor2handed": ("Bob/Bob_AttackFloorBat", [0.2, 0.45, 0.65]),
+    "floorspear": ("Bob/Bob_AttackFloorSpear", [0.2, 0.45, 0.65]),
+    "floorheavy": ("Bob/Bob_AttackFloor2H_Heavy", [0.2, 0.45, 0.65]),
 }
 for _name, _anim in ATTACKS.items():
     POSES["atk_" + _name] = _anim
-# What is held, by the same variable: one of the game's own weapons for each, carried by the right hand's prop bone.
+# Strikes at the floor reach in front of the feet, further than the frame's room below them: their frames are taller.
+REACHING = {"atk_" + name for name in ATTACKS if name.startswith("floor")}
+REACHING_CANVAS = (260, 300)
+# What is held (design D17): the shape of the item's own model, by class. Each class draws as one of the game's own
+# weapons, carried by the right hand's prop bone. A model is classed by the first rule its folder and names match
+# ("<folder>/<model> <mesh>"), else by its folder (WEAPON_FOLDERS); a model the mod does not know (another mod's) by
+# the game's animation variable Weapon (WEAPON_OF).
 WEAPONS = {
-    "club": "weapons/1handed/LeadPipe", "knife": "weapons/1handed/HuntingKnife",
-    "bat": "weapons/2handed/Baseballbat", "axe": "weapons/2handed/FireAxe", "spear": "weapons/2handed/SpearCrafted",
-    "pistol": "weapons/firearm/M9_Pistol", "rifle": "weapons/firearm/MSR788_Rifle",
+    "knife": "weapons/1handed/HuntingKnife", "small": "weapons/1handed/Screwdriver",
+    "cleaver": "weapons/1handed/MeatCleaver", "machete": "weapons/1handed/Machete", "sword": "weapons/2handed/Katana",
+    "handaxe": "weapons/1handed/HandAxe", "axe": "weapons/2handed/FireAxe", "pickaxe": "weapons/2handed/PickAxe",
+    "hammer": "weapons/1handed/Hammer", "sledge": "weapons/2handed/SledgeHammer", "crowbar": "weapons/1handed/Crowbar",
+    "pipe": "weapons/1handed/LeadPipe", "club": "weapons/1handed/ChairLeg", "bat": "weapons/2handed/Baseballbat",
+    "plank": "weapons/2handed/Plank", "pan": "weapons/1handed/FryingPan", "shovel": "weapons/2handed/Shovel",
+    "rake": "weapons/2handed/Rake", "pitchfork": "weapons/2handed/GardenFork", "spear": "weapons/2handed/SpearCrafted",
+    "stick": "weapons/2handed/HockeyStick", "racket": "weapons/1handed/TennisRacket",
+    "guitar": "weapons/2handed/Guitar_Acoustic", "umbrella": "weapons/2handed/Umbrella_Closed",
+    "paddle": "weapons/2handed/CanoePadel", "throwable": "Molotov",
+    "pistol": "weapons/firearm/M9_Pistol", "revolver": "weapons/firearm/Revolver",
+    "shotgun": "weapons/firearm/PumpAction_Shotgun", "assault": "weapons/firearm/M16_Rifle",
+    "rifle": "weapons/firearm/MSR788_Rifle",
 }
-WEAPON_OF = {"1handed": "club", "knife": "knife", "2handed": "bat", "heavy": "axe", "chainsaw": "axe",
-             "spear": "spear", "handgun": "pistol", "firearm": "rifle"}
+WEAPON_RULES = [  # (class, the mesh's folder or None for any, a pattern of the model's and its mesh's names)
+    ("pistol", "firearm", r"Handgun|Pistol|D_E|1911|NailGun|ToyGun"),
+    ("revolver", "firearm", r"Revolver"),
+    ("shotgun", "firearm", r"Shotgun|JS_2000|JS-3T"),
+    ("assault", "firearm", r"AssaultRifle|M14|M16"),
+    ("rifle", "firearm", r"Rifle|JS14|MSR|Carbine|Carabine|L92"),
+    ("throwable", None, r"Bomb|Molotov|FlameTrap|NoiseMaker|Firecracker|[/ ]Stone_Hand|Flint_Stone"),
+    ("spear", "2handed", r"Spear|Lance"),
+    ("bat", None, r"[Bb]ase[Bb]all|Cudgel|2handed/Mace|TreeBranch_Spiked"),
+    ("pitchfork", None, r"GardenFork(?!_ForkBroken|_HandleBroken)|ForkHead"),
+    ("umbrella", None, r"Umbrella"),
+    ("guitar", None, r"Guitar|Banjo|Keytar|Violin|Saxophone|Trumpet"),
+    ("paddle", None, r"CanoePad|FishingRod|FishGaff"),
+    ("racket", None, r"Racket"),
+    ("stick", None, r"GolfClub|HockeyStick|PoolCue|LaCrosse"),
+    ("sledge", None, r"Sledge|Maul|BarBell|Concrete|Bludgeon|MetalBlock_2Handed"),
+    ("pan", None, r"FryingPan|SaucePan|Saucepan|GridlePan|Kettle"),
+    ("pickaxe", None, r"(?<!Handle_)PickAxe(?!Handle)"),
+    ("axe", "2handed", r"(?<!Pick)Axe|Apzxe|Morningstar"),
+    ("handaxe", "1handed", r"(?<!Pick)Axe|Hatchet|Scythe|Saw_Flint|EntrenchingTool"),
+    ("sword", None, r"Katana|Sword"),
+    ("cleaver", None, r"Cleaver"),
+    ("machete", None, r"Machete"),
+    ("knife", None, r"Knife|Dagger|Shiv|Shank|Scalpel|LetterOpener|Bayonet|Bone_Sharp|Bottle|Glass|Fillet|Paring"
+                    r"|Blade|Spear"),
+    ("small", None, r"Screw[Dd]river|Pen|Pencil|(?<!Garden)Fork|Spoon|Scissors|IcePick|Chisel|Punch|Compass|File_|Railroad_Spike(?!Puller)"
+                    r"|Stake|Drumstick|Flute|Recorder|Shears|Trowel|CanOpener"),
+    ("hammer", None, r"Hammer|Mallet|Gavel"),
+    ("crowbar", None, r"Crowbar|TireIron|Wrench|Poker|Snips|BoltCutters|SpikePuller|Hook|Ratchet"),
+    ("pipe", None, r"Pipe|MetalBar|Steel_Rod|Nightstick|RidingCrop|Yardstick"),
+    ("shovel", None, r"Shovel|Spade"),
+    ("rake", None, r"Rake|Broom|Mop|Hoe|Plunger|Scythe"),
+]
+WEAPON_FOLDERS = {"firearm": "rifle", "2handed": "plank", "1handed": "club"}
+WEAPON_OF = {"1handed": "pipe", "knife": "knife", "2handed": "bat", "heavy": "axe", "chainsaw": "axe",
+             "spear": "spear", "handgun": "pistol", "firearm": "rifle", "throwing": "throwable"}
 ATTACK_OF = {"1handed": "atk_1handed", "knife": "atk_knife", "2handed": "atk_2handed", "heavy": "atk_heavy",
              "chainsaw": "atk_heavy", "spear": "atk_spear", "handgun": "atk_handgun", "firearm": "atk_firearm",
              "throwing": "atk_1handed"}
+FLOOR_OF = {"1handed": "atk_floor1handed", "knife": "atk_floorknife", "2handed": "atk_floor2handed",
+            "spear": "atk_floorspear", "heavy": "atk_floorheavy"}
 WEAPON_BONE = "Bip01_Prop1"
 
 REGIONS = ("head", "torso", "upperarms", "forearms", "hands", "hips", "thighs", "calves", "feet")
@@ -294,6 +354,101 @@ def read_clothing():
     return items
 
 
+def script_blocks(text, keyword):
+    """name -> body of every `keyword name { ... }` block in a script file."""
+    out = {}
+    for m in re.finditer(rf"^\s*{keyword}\s+(\S+)\s*\{{", text, re.M):
+        depth, j = 1, m.end()
+        while depth and j < len(text):
+            depth += {"{": 1, "}": -1}.get(text[j], 0)
+            j += 1
+        out[m.group(1)] = text[m.end():j - 1]
+    return out
+
+
+def script_values(body):
+    """The `Key = value,` lines of a block, keys as written, values without the comma."""
+    return {m.group(1): m.group(2).strip() for m in re.finditer(r"^\s*(\w+)\s*=\s*([^\n]*?),?\s*$", body, re.M)}
+
+
+def weapon_class(model, mesh):
+    """The class a weapon model draws as (WEAPON_RULES, else its mesh's folder), or None for a model of no folder the
+    rules know: "<folder>/<model> <mesh's name>" against each rule in turn."""
+    parts = mesh.replace("\\", "/").split("/")
+    folder = parts[1] if len(parts) > 2 and parts[0] == "weapons" else ""
+    text = f"{folder}/{model} {parts[-1]}"
+    for cls, where, pattern in WEAPON_RULES:
+        if (where is None or where == folder) and re.search(pattern, text):
+            return cls
+    return WEAPON_FOLDERS.get(folder)
+
+
+def weapon_kinds(values):
+    """The values the game's Weapon variable can take for an item (WeaponType.getWeaponType [bytecode]): by its
+    SwingAnim; a two-handed one is 1handed in one hand and 2handed (a spear: spear) in both; a gun a handgun in one."""
+    swing = values.get("SwingAnim", "").lower()
+    two = values.get("TwoHandWeapon", "").lower() == "true"
+    if swing == "stab":
+        return {"knife"}
+    if swing == "heavy":
+        return {"heavy"}
+    if swing == "throw":
+        return {"throwing"}
+    if values.get("Ranged", "").lower() == "true":
+        return {"firearm", "handgun"} if two else {"handgun"}
+    return {"1handed"} | ({"spear" if swing == "spear" else "2handed"} if two else set())
+
+
+_WEAPONS_READ = None
+
+
+def read_weapons():
+    """From the game's scripts: ({model name: class} for every weapon model and every model a weapon item names,
+    {class: the Weapon values its items can take}). An item names its model by WeaponSprite or WeaponSpritesByIndex
+    (one per variant: HandWeapon.getStaticModel returns the variant's)."""
+    global _WEAPONS_READ
+    if _WEAPONS_READ is None:
+        scripts = os.path.join(rf.MEDIA, "scripts", "generated")
+        meshes = {}
+        for name in ("models_weapons.txt", "models_items.txt"):
+            text = open(os.path.join(scripts, name), encoding="utf-8", errors="replace").read()
+            for model, body in script_blocks(text, "model").items():
+                mesh = re.search(r"^\s*mesh\s*=\s*([^,\n]+)", body, re.M)
+                if mesh:
+                    meshes.setdefault(model, mesh.group(1).strip())
+        classes, kinds = {}, {}
+        weapon_models = script_blocks(open(os.path.join(scripts, "models_weapons.txt"), encoding="utf-8",
+                                           errors="replace").read(), "model")
+        for model in weapon_models:
+            cls = weapon_class(model, meshes.get(model, ""))
+            if cls:
+                classes[model] = cls
+        items = script_blocks(open(os.path.join(scripts, "items", "weapon.txt"), encoding="utf-8",
+                                   errors="replace").read(), "item")
+        for values in map(script_values, items.values()):
+            if values.get("ItemType") != "base:weapon":
+                continue
+            models = [m.strip() for m in (values.get("WeaponSpritesByIndex") or values.get("WeaponSprite") or "")
+                      .split(";") if m.strip()]
+            for model in models:
+                cls = classes.get(model) or weapon_class(model, meshes.get(model, ""))
+                if cls is None and values.get("SwingAnim", "").lower() in ("throw", "stone"):
+                    cls = "throwable"
+                if cls:
+                    classes[model] = cls
+                    kinds.setdefault(cls, set()).update(weapon_kinds(values))
+        _WEAPONS_READ = (classes, kinds)
+    return _WEAPONS_READ
+
+
+def weapon_swings(cls, kinds):
+    """The swings a class's layer is rendered in: its items' swings and strikes at the floor, the shove and the stomp
+    (both draw with whatever is in hand)."""
+    own = kinds.get(cls) or {kind for kind, c in WEAPON_OF.items() if c == cls}
+    return ({ATTACK_OF[k] for k in own} | {FLOOR_OF[k] for k in own if k in FLOOR_OF}
+            | {"atk_shove", "atk_stomp"})
+
+
 def read_styles(file, sex):
     text = open(os.path.join(rf.MEDIA, "hairStyles", file), encoding="utf-8-sig").read()
     blocks = re.findall(rf"<{sex}>(.*?)</{sex}>", text, re.S)
@@ -373,8 +528,9 @@ def painted_regions(rel, female):
 class Frame:
     """One pose seen one way: the body's depth and regions, then any number of layers against it."""
 
-    def __init__(self, female, anim, phase, facing, px=1, skin=None):
-        """px: pixels per frame pixel (supersampling or a finer frame); skin: a texture shading the body (the face)."""
+    def __init__(self, female, anim, phase, facing, px=1, skin=None, canvas=CANVAS):
+        """px: pixels per frame pixel (supersampling or a finer frame); skin: a texture shading the body (the face);
+        canvas: the frame's size at zoom 1 (canvas_of), the feet at ANCHOR in it."""
         self.female = female
         self.facing = facing
         self.px = px
@@ -389,7 +545,7 @@ class Frame:
         standing = rf.skin(body, mesh, rf.bone_worlds(body, {}, 0))
         height = max(p[1] for p in standing) - min(p[1] for p in standing)
         self.scale = rf.HEIGHT_LEVELS * rf.TILES_PER_LEVEL / max(height, 1e-6)
-        w, h = CANVAS[0] * px, CANVAS[1] * px
+        w, h = canvas[0] * px, canvas[1] * px
         self.w, self.h = w, h
         self.anchor = (ANCHOR[0] * px, ANCHOR[1] * px)
         self.depth = [1e9] * (w * h)
@@ -622,11 +778,12 @@ def layer_specs(items, beards):
             model = fem if female and os.path.exists(os.path.join(rf.MEDIA, "models_X", fem + ".x")) else male
             specs[f"{sex}_{cls}"] = dict(female=female, model=model, texture=reps.get((cls, female)),
                                          bone="Bip01_Head", hidden=frozenset(), dirs=RENDERED)
+        kinds = read_weapons()[1]
         for cls, model in WEAPONS.items():
             # shading only: a weapon's texture is laid out for its own mesh, and any of it would do. In the right
             # hand, so in all eight facings (a mirror image would hold it in the left); of the swings, only its own
-            # and the shove
-            swings = {ATTACK_OF[kind] for kind, c in WEAPON_OF.items() if c == cls} | {"atk_shove"}
+            # (weapon_swings)
+            swings = weapon_swings(cls, kinds)
             specs[f"{sex}_weapon_{cls}"] = dict(female=female, model=model, texture=None, bone=WEAPON_BONE,
                                                 hidden=frozenset(), dirs=tuple(range(1, 9)),
                                                 skip=frozenset(p for p in POSES
@@ -722,11 +879,17 @@ def skin_detail(female):
     return Detail(texture_path("Body/FemaleBody01" if female else "Body/MaleBody01"))
 
 
+def canvas_of(pose):
+    """The frame's size at zoom 1 for a pose: strikes at the floor reach further below the feet (REACHING)."""
+    return REACHING_CANVAS if pose in REACHING else CANVAS
+
+
 def render_job(job):
     """Renders every layer of one sex in one pose, phase and facing, smoothed down to the frames' own pixels."""
     female, pose, k, direction, specs = job
     anim, phases = POSES[pose]
-    frame = Frame(female, anim, phases[k - 1], DIRECTIONS[direction - 1], px=RES * SS, skin=skin_detail(female))
+    frame = Frame(female, anim, phases[k - 1], DIRECTIONS[direction - 1], px=RES * SS, skin=skin_detail(female),
+                  canvas=canvas_of(pose))
     fine = frame.w
     w, h = frame.w // SS, frame.h // SS
     out = {}
@@ -1060,11 +1223,21 @@ def write_data_lua(specs, items, beards):
     lines.append("    },")
     lines.append(f"    order = {{ hair = {ORDER_HAIR}, beard = {ORDER_BEARD}, weapon = {ORDER_WEAPON}, "
                  f"bagBehind = {ORDER_BAG_BEHIND} }},")
-    lines.append("    -- what is held and how it swings, by the game's own animation variable Weapon (design D14); a swing")
+    lines.append("    -- what is held: the class of the item's own model (weaponModels, lower case: design D17), else by the")
+    lines.append("    -- game's own animation variable Weapon (weapons); how it swings by that variable (design D14), and at a")
+    lines.append("    -- zombie lying at the feet (floors: the variable AimFloorAnim; a shove there is the stomp); a swing")
     lines.append("    -- without one is a shove")
     lines.append("    weapons = { " + ", ".join(f"[{lua_str(k)}] = {lua_str(v)}" for k, v in WEAPON_OF.items()) + " },")
     lines.append("    attacks = { " + ", ".join(f"[{lua_str(k)}] = {lua_str(v)}" for k, v in ATTACK_OF.items())
-                 + ', shove = "atk_shove" },')
+                 + ', shove = "atk_shove", stomp = "atk_stomp" },')
+    lines.append("    floors = { " + ", ".join(f"[{lua_str(k)}] = {lua_str(v)}" for k, v in FLOOR_OF.items()) + " },")
+    lines.append("    weaponModels = {")
+    by_lower = {}
+    for model, cls in sorted(read_weapons()[0].items()):
+        by_lower.setdefault(model.lower(), cls)
+    for model, cls in sorted(by_lower.items()):
+        lines.append(f"        [{lua_str(model)}] = {lua_str(cls)},")
+    lines.append("    },")
     # hair
     lines.append("    -- hair: style (lower case: the game compares them so) -> { layer (false: none), the style worn under a")
     lines.append("    -- hat of each category }")
@@ -1201,17 +1374,18 @@ def look_layers(look, items, specs, direction):
     if look["beard"] and hat_category != "nohairnobeard" and not no_beard:
         beard, colour = look["beard"]
         worn.append((ORDER_BEARD, "beard_" + beard.lower(), luminance(tuple(a * b for a, b in zip(hair_white, colour)))))
-    if look.get("weapon") in WEAPON_OF:
-        worn.append((ORDER_WEAPON, f"{sex}_weapon_{WEAPON_OF[look['weapon']]}", 0.45))
+    weapon = look.get("weaponClass") or WEAPON_OF.get(look.get("weapon"))
+    if weapon:
+        worn.append((ORDER_WEAPON, f"{sex}_weapon_{weapon}", 0.45))
     worn.sort(key=lambda w: w[0])
     body = [(f"{sex}_body_{p}", region[region_of(p)]) for p in PARTS if p not in hidden]
     return body + [(lid, albedo) for _, lid, albedo in worn]
 
 
-def draw_layers(chosen, piece_of, out):
+def draw_layers(chosen, piece_of, out, canvas=CANVAS):
     """Puts a look together as LookSprites draws it and writes it: chosen [(layer id, albedo)] back to front;
     piece_of(id) -> (fill, halo), each (rgba, w, h, left, top, scale) in the canvas' pixels or None."""
-    W, H = CANVAS[0] * RES, CANVAS[1] * RES
+    W, H = canvas[0] * RES, canvas[1] * RES
     canvas = [[0.0, 0.0, 0.0, 0.0] for _ in range(W * H)]
 
     def blit(piece, colour, dx=0, dy=0):
@@ -1263,7 +1437,7 @@ def preview(out, look_name, pose, k, direction):
         return ((fill[4], fill[2], fill[3], fill[0], fill[1], 1) if fill else None,
                 (halo[4], halo[2], halo[3], halo[0], halo[1], 2) if halo else None)
 
-    draw_layers(look_layers(look, items, specs, direction), piece_of, out)
+    draw_layers(look_layers(look, items, specs, direction), piece_of, out, canvas_of(pose))
 
 
 def read_frames_lua():
@@ -1336,7 +1510,7 @@ def check(out, look_name, pose, k, direction):
             halo = (cut(names[ht - 1], hx, hy, hw, hh, flip), hw, hh, left, anchor[1] - hay, 2)
         return fill, halo
 
-    draw_layers(look_layers(look, items, specs, direction), piece_of, out)
+    draw_layers(look_layers(look, items, specs, direction), piece_of, out, canvas_of(pose))
 
 
 def main(argv=None):

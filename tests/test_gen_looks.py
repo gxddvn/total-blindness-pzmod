@@ -146,6 +146,31 @@ class LookTests(unittest.TestCase):
                          "a swing faces all eight ways: mirrored, it would be the other hand")
         self.assertEqual(gen_looks.pose_dirs("walk", gen_looks.RENDERED), gen_looks.RENDERED, "a stride is mirrored")
 
+    def test_a_weapon_draws_as_its_own_shape(self):
+        classes, kinds = gen_looks.read_weapons()
+        cases = {"HandAxe": "handaxe", "FireAxe": "axe", "WoodAxe": "axe", "Machete": "machete", "Crowbar": "crowbar",
+                 "FryingPan": "pan", "Shovel": "shovel", "Shotgun": "shotgun", "Katana": "sword", "LeadPipe": "pipe",
+                 "BaseballBat": "bat", "HuntingKnife": "knife", "Screwdriver": "small", "SledgeHammer": "sledge",
+                 "Hammer": "hammer", "SpearCrafted": "spear", "SpearStone": "spear", "PickAxe": "pickaxe",
+                 "LongHandle": "plank", "PickAxeHandle": "club", "Molotov": "throwable", "Handgun": "pistol",
+                 "Revolver": "revolver", "M14": "assault", "HuntingRifle": "rifle", "ChairLeg": "club"}
+        for model, cls in cases.items():
+            self.assertEqual(classes.get(model), cls, model)
+        self.assertEqual(set(classes.values()), set(gen_looks.WEAPONS), "every class is used, and only those")
+        self.assertEqual(gen_looks.weapon_class("Thing", "weapons/2handed/Thing"), "plank", "else by its folder")
+        self.assertIsNone(gen_looks.weapon_class("Thing", "WorldItems/Thing"))
+        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Bat", "TwoHandWeapon": "true"}), {"1handed", "2handed"})
+        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Spear", "TwoHandWeapon": "TRUE"}), {"1handed", "spear"})
+        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Handgun", "Ranged": "true"}), {"handgun"})
+        self.assertEqual(kinds["handaxe"] & {"1handed"}, {"1handed"})
+        swings = gen_looks.weapon_swings("handaxe", kinds)
+        self.assertTrue({"atk_1handed", "atk_floor1handed", "atk_shove", "atk_stomp"} <= swings)
+        self.assertNotIn("atk_knife", swings)
+        self.assertEqual(gen_looks.weapon_swings("pistol", kinds), {"atk_handgun", "atk_shove", "atk_stomp"},
+                         "a gun has no strike at the floor")
+        self.assertEqual(gen_looks.canvas_of("atk_floor2handed")[1], 300, "a strike at the floor reaches further down")
+        self.assertEqual(gen_looks.canvas_of("atk_stomp"), gen_looks.CANVAS)
+
     def test_frames_follow_the_order_the_mod_reads_them_in(self):
         keys = gen_looks.frame_keys(gen_looks.RENDERED)
         self.assertEqual(keys[0], ("stand", 1, 1))
