@@ -99,10 +99,10 @@ option TotalBlindness.SerumSuccessChance
     page = TotalBlindness, translation = TotalBlindness_SerumSuccessChance,
 }
 
-option TotalBlindness.SerumLastAlwaysWorks
+option TotalBlindness.SerumGuaranteedAfter
 {
-    type = boolean, default = true,
-    page = TotalBlindness, translation = TotalBlindness_SerumLastAlwaysWorks,
+    type = integer, min = 0, max = 10, default = 2,
+    page = TotalBlindness, translation = TotalBlindness_SerumGuaranteedAfter,
 }
 
 option TotalBlindness.SerumCount

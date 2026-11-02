@@ -1,10 +1,11 @@
 ---The Optic Nerve Serum (spec v2 §48–53): a rare, one-dose treatment for Total Blindness. An injection succeeds
----with the sandbox chance SerumSuccessChance (25 % by default), and the world's last serum always does: the
----SerumCount-th injected in the world, whoever injects it (SerumLastAlwaysWorks, on by default; design D18).
----Success turns Total Blindness into vanilla's Short Sighted (§52: use the game's own myopia), failure leaves the
----blindness and uses the dose, with no other effect (§53). The treatment runs in the action's complete(), so in
----multiplayer the server applies it and sends the traits to the player (docs/game-api.md §8); the injections are
----counted there, in world ModData, like the serums spawned.
+---with the sandbox chance SerumSuccessChance (25 % by default), and always from the character's
+---SerumGuaranteedAfter-th injection on (the second by default, so finding both of a world's serums cures for sure;
+---design D18). Success turns Total Blindness into vanilla's Short Sighted (§52: use the game's own myopia), failure
+---leaves the blindness and uses the dose, with no other effect (§53). The treatment runs in the action's
+---complete(), so in multiplayer the server applies it and sends the traits to the player (docs/game-api.md §8).
+---Injections are counted per character in world ModData, on the server: a player's own modData would not do, as a
+---client sends its whole copy there when its memory changes (SpatialMemory.everyTenMinutes).
 ---Spawning: SerumCount per world (2), counted in global ModData so no login or restart adds more (§51);
 ---high chance in secure labs and military storage, low in pharmacies (§49–50, server/TotalBlindness/SerumSpawn.lua).
 local Log = require("TotalBlindness/Log")
@@ -57,23 +58,32 @@ function Serum.succeeds(chance, roll)
     return roll < chance
 end
 
----Pure: the chance of the next injection in a world where `used` serums were injected before, of `count` the world
----has. The last of them, and any beyond (a debug one), always works when `lastWorks`.
-function Serum.chanceFor(chance, used, count, lastWorks)
-    if lastWorks and used + 1 >= count then
+---Pure: the chance of a character's next injection after `tries` earlier ones (all failed: a cured character has no
+---more). From injection number `guaranteedAfter` on it always works; 0 never guarantees one.
+function Serum.chanceFor(chance, tries, guaranteedAfter)
+    if guaranteedAfter ~= nil and guaranteedAfter > 0 and tries + 1 >= guaranteedAfter then
         return 1
     end
     return chance
 end
 
----The serums injected in this world so far, by anyone (world ModData: saved with the world, on the server in
----multiplayer).
-function Serum.used()
-    return ModData.getOrCreate(Serum.MOD_DATA).serumsUsed or 0
+---Whom an injection counts for: the account and the character's name, so a player's next character starts afresh.
+function Serum.characterKey(player)
+    local descriptor = player:getDescriptor()
+    return tostring(player:getUsername()) .. "|" .. tostring(descriptor:getForename()) .. " "
+        .. tostring(descriptor:getSurname())
 end
 
-function Serum.setUsed(used)
-    ModData.getOrCreate(Serum.MOD_DATA).serumsUsed = used
+---The injections a character has had, kept in world ModData (saved with the world, on the server in multiplayer).
+function Serum.tries(player)
+    local data = ModData.getOrCreate(Serum.MOD_DATA)
+    return data.serumTries and data.serumTries[Serum.characterKey(player)] or 0
+end
+
+function Serum.setTries(player, tries)
+    local data = ModData.getOrCreate(Serum.MOD_DATA)
+    data.serumTries = data.serumTries or {}
+    data.serumTries[Serum.characterKey(player)] = tries
 end
 
 ---Uses the dose on the player and applies the result. Runs where the game applies action results (single
@@ -88,10 +98,9 @@ function Serum.treat(player, item)
     if isServer() then
         sendRemoveItemFromContainer(inventory, item)
     end
-    local used = Serum.used()
-    Serum.setUsed(used + 1)
-    local chance = Serum.chanceFor(Settings.get("SerumSuccessChance"), used, Settings.get("SerumCount"),
-        Settings.get("SerumLastAlwaysWorks"))
+    local tries = Serum.tries(player)
+    Serum.setTries(player, tries + 1)
+    local chance = Serum.chanceFor(Settings.get("SerumSuccessChance"), tries, Settings.get("SerumGuaranteedAfter"))
     local cured = Serum.succeeds(chance, ZombRandFloat(0, 1))
     if cured then
         local traits = player:getCharacterTraits()
@@ -108,8 +117,7 @@ function Serum.treat(player, item)
         HaloTextHelper.addBadText(player, getText("IGUI_TotalBlindness_SerumFailed"))
     end
     Log.info("serum used by player " .. tostring(player:getUsername()) .. ": " .. (cured and "cured" or "no effect")
-        .. " (serum " .. tostring(used + 1) .. " of " .. tostring(Settings.get("SerumCount")) .. " in the world, chance "
-        .. tostring(chance) .. ")")
+        .. " (injection " .. tostring(tries + 1) .. ", chance " .. tostring(chance) .. ")")
     return cured
 end
 
