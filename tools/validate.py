@@ -33,6 +33,17 @@ BANNED_LUA_NAMES = {
     "loadstream": "removed in 42.20.4",
 }
 KAHLUA_UNSUPPORTED_OPS = {"//", "::", "<<", ">>", "&", "~", "|"}
+# What the game's Lua (Kahlua) has of Lua 5.1's library [bytecode: se/krka/kahlua/stdlib BaseLib, TableLib, StringLib,
+# j2se/MathLib, and the game's own stdlib.lua]. Lua 5.1 has more, and the tests' Lua 5.1 has all of it: a call to
+# what is missing fails only in the game (next() switched spatial memory off in game, 2026-10/11).
+KAHLUA_MISSING_GLOBALS = {"next", "xpcall", "load", "loadfile", "dofile", "gcinfo", "newproxy", "module"}
+KAHLUA_LIBRARIES = {
+    "string": {"sub", "char", "byte", "lower", "upper", "reverse", "format", "find", "match", "gsub", "trim", "split",
+               "sort", "contains", "len", "rep", "gmatch"},
+    "table": {"concat", "insert", "remove", "newarray", "pairs", "isempty", "wipe", "ipairs", "sort"},
+    "math": {"pi", "huge", "abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg", "exp", "floor", "fmod",
+             "frexp", "ldexp", "log", "log10", "modf", "pow", "rad", "sin", "sinh", "sqrt", "tan", "tanh", "max", "min"},
+}
 LUA_KEYWORDS = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil",
                 "not", "or", "repeat", "return", "then", "true", "until", "while"}
 # Kahlua's % is Java's remainder, a - (int)(a / b) * b (KahluaThread.primitiveMath): -1 % 8 is -1, not 7 as in Lua 5.1,
@@ -182,6 +193,8 @@ def check_lua_source(src):
             if kind == "op":
                 if value in "([{":
                     brackets.append((value, line, len(tokens) - 1))
+                    if value == "(" and missing_global_called(tokens):
+                        errors.append((line, f"'{tokens[-2][1]}' does not exist in the game's Lua (Kahlua)"))
                 elif value in closing:
                     if brackets and brackets[-1][0] == closing[value]:
                         opened[len(tokens) - 1] = brackets.pop()[2]
@@ -193,6 +206,9 @@ def check_lua_source(src):
                     errors.append((line, REMAINDER_HINT))
             elif kind == "name":
                 names.append((value, line))
+                library = library_of(tokens)
+                if library is not None and value not in KAHLUA_LIBRARIES[library]:
+                    errors.append((line, f"'{library}.{value}' does not exist in the game's Lua (Kahlua)"))
                 if value in ("function", "if", "do", "repeat"):
                     blocks.append((value, line))
                 elif value == "end":
@@ -213,6 +229,26 @@ def check_lua_source(src):
     errors += [(line, f"'{kw}' is never closed") for kw, line in blocks]
     errors += [(line, f"'{b}' is never closed") for b, line, _ in brackets]
     return errors, names
+
+
+def not_a_member(tokens, index):
+    """Whether the name at `index` stands on its own: not after '.' or ':' (a field or a method)."""
+    return index < 0 or tokens[index][:2] not in (("op", "."), ("op", ":"))
+
+
+def missing_global_called(tokens):
+    """Whether the '(' just read calls a Lua 5.1 global the game's Lua lacks (not a field, a method or a definition)."""
+    if len(tokens) < 2 or tokens[-2][0] != "name" or tokens[-2][1] not in KAHLUA_MISSING_GLOBALS:
+        return False
+    return not_a_member(tokens, len(tokens) - 3) and (len(tokens) < 3 or tokens[-3][:2] != ("name", "function"))
+
+
+def library_of(tokens):
+    """The library ("string", "table", "math") whose member the name just read is, or None."""
+    if len(tokens) < 3 or tokens[-2][:2] != ("op", ".") or tokens[-3][0] != "name":
+        return None
+    library = tokens[-3][1]
+    return library if library in KAHLUA_LIBRARIES and not_a_member(tokens, len(tokens) - 4) else None
 
 
 def remainder_may_go_negative(tokens, opened):

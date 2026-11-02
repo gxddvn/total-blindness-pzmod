@@ -10,6 +10,9 @@ package.path = MOD_LUA .. "shared/?.lua;" .. MOD_LUA .. "client/?.lua;" .. MOD_L
     .. package.path
 
 -- Game global stubs ------------------------------------------------------------------------------
+-- Lua 5.1 globals the game's Lua (Kahlua) does not have [bytecode: BaseLib, TableLib, the game's stdlib.lua]: a module
+-- calling one fails in the game (next() switched spatial memory off), so it fails here too. pairs() keeps working.
+next, xpcall, load, loadfile, dofile, gcinfo, newproxy = nil, nil, nil, nil, nil, nil, nil
 isDebugEnabled = function() return false end
 -- Events.X.Add(fn) at module load: accepted and ignored.
 Events = setmetatable({}, { __index = function(events, name)

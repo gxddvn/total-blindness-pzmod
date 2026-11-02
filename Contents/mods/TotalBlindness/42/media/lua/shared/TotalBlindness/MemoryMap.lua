@@ -108,6 +108,14 @@ local function split(value)
     return code, value - code
 end
 
+-- The game's Lua has no next(): neither Kahlua's BaseLib and TableLib nor the game's stdlib.lua define it [bytecode].
+local function isEmpty(t)
+    for _ in pairs(t) do
+        return false
+    end
+    return true
+end
+
 ---Marks a chunk (and, for squares on its border, the chunks next to it) as changed for the render cache.
 function MemoryMap:touch(x, y, z, lx, ly)
     local cx, cy = math.floor(x / CHUNK), math.floor(y / CHUNK)
@@ -174,9 +182,9 @@ local function weaken(self, name, key, index, factor)
         layer[index] = nil
         self.data.count = self.data.count - 1
         local chunk = self.data.chunks[key]
-        if next(layer) == nil then
+        if isEmpty(layer) then
             chunk[name] = nil
-            if next(chunk) == nil then
+            if isEmpty(chunk) then
                 self.data.chunks[key] = nil
             end
         end
@@ -337,11 +345,11 @@ function MemoryMap:prune(maxEntries)
         local key = emptied[i]
         local chunk = chunks[key]
         for _, name in ipairs(LAYERS) do
-            if chunk[name] ~= nil and next(chunk[name]) == nil then
+            if chunk[name] ~= nil and isEmpty(chunk[name]) then
                 chunk[name] = nil
             end
         end
-        if next(chunk) == nil then
+        if isEmpty(chunk) then
             chunks[key] = nil
         end
     end
@@ -379,12 +387,12 @@ function MemoryMap:decay(keep)
                         layer[indices[j]] = code + familiarity
                     end
                 end
-                if next(layer) == nil then
+                if isEmpty(layer) then
                     chunk[name] = nil
                 end
             end
         end
-        if next(chunk) == nil then
+        if isEmpty(chunk) then
             chunks[keys[i]] = nil
         end
     end

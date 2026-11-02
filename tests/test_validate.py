@@ -46,6 +46,17 @@ return M
                     "local s = string.format('%d %%', 3)\n"):
             self.assertEqual(errors(src), [], src)
 
+    def test_library_the_game_lacks(self):
+        missing = "does not exist in the game's Lua (Kahlua)"
+        for src in ("if next(t) == nil then end\n", "local ok = xpcall(f, g)\n", "local r = math.random(3)\n",
+                    "local a, b = table.unpack(t)\n", "local s = string.dump(f)\n"):
+            self.assertTrue(any(missing in m for m in errors(src)), src)
+        for src in ("local n = node.next(1)\n", "local n = list:next()\n", "local function next(t) end\n",
+                    "local s = string.rep('-', 3) .. string.format('%d', #t)\n", "for w in string.gmatch(s, 'x') do end\n",
+                    "table.sort(t)\nlocal e = table.isempty(t)\n", "local h = math.max(math.huge, 1)\n",
+                    "local x = obj.math.random\n"):
+            self.assertEqual(errors(src), [], src)
+
     def test_brackets(self):
         self.assertIn("'(' is never closed", errors("print((1)\n"))
         self.assertIn("unmatched '}'", errors("local t = 1 }\n"))

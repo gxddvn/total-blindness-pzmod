@@ -61,7 +61,8 @@ python3 tools/disasm_class.py zombie/iso/SearchMode setEnabled   # engine byteco
 
 - **`validate.py`** always runs a structural check: blocks, brackets, strings, non-5.1 syntax and banned
   Build 41 APIs. When `luac` is on PATH or the Docker image exists, it also parses every Lua file with
-  real Lua 5.1 `luac -p`. Kahlua, the game's VM, follows Lua 5.1 syntax.
+  real Lua 5.1 `luac -p`. Kahlua, the game's VM, follows Lua 5.1 syntax but lacks part of its library (no
+  `next`, `xpcall`, `math.random`...; list in `docs/game-api.md`): a call to what is missing fails the check.
 - **Lua unit tests** live in `tests/lua/`. They load mod modules with the game's require paths and stub
   game globals. To run them directly:
   `docker run --rm -v "$PWD":/repo -w /repo total-blindness-lua:latest lua5.1 tests/lua/run.lua`.

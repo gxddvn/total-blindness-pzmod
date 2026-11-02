@@ -760,6 +760,17 @@ unless tagged otherwise.
   Lua 5.1, which runs the tests, it is `7`). It once made every facing north of east find no figure frame. The mod
   wraps such values with `FigureSprites.wrap(a, n)` (`a - math.floor(a / n) * n`), and `tools/validate.py` rejects a
   `%` whose left side may go negative (a call's result, or a group with a minus).
+- **What Kahlua has of Lua 5.1's library** `[bytecode]` (`se/krka/kahlua/stdlib/BaseLib`, `TableLib`, `StringLib`,
+  `se/krka/kahlua/j2se/MathLib`, plus the game's own `Contents/Java/stdlib.lua`): globals `pcall print select type
+  tostring tonumber getmetatable setmetatable error unpack setfenv getfenv rawequal rawset rawget collectgarbage`,
+  `assert ipairs pairs`; `table.concat insert remove newarray pairs isempty wipe ipairs sort`; `string.sub char byte
+  lower upper reverse format find match gsub trim split sort contains len rep gmatch`; `math.pi huge abs acos asin
+  atan atan2 ceil cos cosh deg exp floor fmod frexp ldexp log log10 modf pow rad sin sinh sqrt tan tanh max min`.
+  **No `next`**, `xpcall`, `load`, `dofile`, `math.random`, `table.unpack`, `string.dump`. `MemoryMap` called
+  `next(t) == nil` to drop emptied tables: the first remembered object a pulse contradicted threw "Object tried to
+  call nil in weaken" and switched spatial memory off for the session (console.txt 2026-10-25, 10-29, 11-01). The mod
+  now walks the table with `pairs`; `tools/validate.py` rejects a call to a missing global or library member, and
+  `tests/lua/run.lua` removes those globals from the tests' Lua 5.1 so such a call fails there too.
 - **Squares for memory** `[install]`: `square:HasStairs()` (`server/RainBarrel/BuildingObjects/RainCollectorBarrel.lua:66`),
   `square:getFloor()` (86 uses), a sprite's `getName()` with street tiles named `blends_street_01_*`
   (`server/BuildingObjects/ISShovelGroundCursor.lua:109`), and `square:getZone():getType()`

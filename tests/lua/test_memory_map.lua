@@ -83,7 +83,9 @@ function tests.forgetting_the_last_entry_drops_empty_tables()
     local map = MemoryMap.new(data)
     map:observeEdge(1, 1, 0, false, "wall", 0.05)
     map:contradictEdge(1, 1, 0, false, 0.1)
-    T.eq(next(data.chunks), nil, "no empty chunk left to save")
+    for _ in pairs(data.chunks) do
+        error("an empty chunk is left to save")
+    end
 end
 
 function tests.paths_never_cross_a_remembered_wall()
