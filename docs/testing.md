@@ -23,9 +23,9 @@ from before is in `~/Zomboid/SaveBackups/Sandbox/`).
   It also turns god mode on (it stays as last set, across reloads).
 - **Right-click anywhere → Total Blindness test:** Echolocation level 0–10 (5 reaches 10 tiles, for 5f); zombies at
   the clicked square: one, two, one knocked down (it gets up), a crawler; a car there with its key, a full tank and a
-  charged battery; god mode; a serum in the inventory and forgetting the injections counted (21); **Sandbox, at
+  charged battery; god mode; a serum in the inventory and forgetting the serums injected in the world (21); **Sandbox, at
   once** for the options the steps switch (click pause, automatic shortest interval, running-car tiles, the serum's
-  chance and guaranteed injection, the surgery chance), changed at once and saved with the world. The debug
+  chance, its world count and whether the last one always works, the surgery chance), changed at once and saved with the world. The debug
   menu's own sandbox editor reaches the mod only after a reload. "Lay the test bags again" gives a fresh set.
 - Its lines in `console.txt` start with `[TotalBlindnessTestKit]`.
 
@@ -315,11 +315,12 @@ afterwards before Claude has read `console.txt`.
 
 21. Debug-spawn `TotalBlindness.OpticNerveSerum` (test save: Total Blindness test → Serum → One in my inventory). In
     the inventory it has its own icon, a small vial of teal liquid with an eye on it (not a question mark, not the
-    antibiotics). Blind: right-click → "Inject the serum" (about 5 s). The first injection works one time in four
-    (design D18), else "Nothing. Still dark."; **the second always works**: the world comes back blurry (Short
-    Sighted), the trait list shows Short Sighted instead of Total Blindness, maps work. `console.txt` says
-    `serum used by player …: no effect (injection 1, chance 0.25)`, then `cured (injection 2, chance 1)`. To try
-    again: Serum → Forget my injections. A sighted character sees the option greyed out.
+    antibiotics). Blind: right-click → "Inject the serum" (about 5 s). The world's first serum works one time in four
+    (design D18), else "Nothing. Still dark."; **the world's last (the second of two) always works**: the world comes
+    back blurry (Short Sighted), the trait list shows Short Sighted instead of Total Blindness, maps work.
+    `console.txt` says `serum used by player …: no effect (serum 1 of 2 in the world, chance 0.25)`, then
+    `cured (serum 2 of 2 in the world, chance 1)`. To try again: Serum → Forget the world's injections. A sighted
+    character sees the option greyed out.
 22. In a new world, loot a laboratory or a military storage room: a serum may be there (log line "serum 1
     placed in …"). Never more than two per world, even after reloading.
 

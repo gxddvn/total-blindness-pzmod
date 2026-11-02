@@ -66,7 +66,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V28 | Design D15 from a concept: zombies reeling back, going down and landing echo from themselves; a running engine echoes, cut to 4 tiles around the car; your car goes with you | IN PROGRESS |
 | V29 | Design D16 from a concept: poles, bushes, stones and graves shown as themselves, trash on the ground as a low heap | IN PROGRESS |
 | V30 | Design D17 from a concept: what you hold as its own model's shape (31 classes), the stomp and strikes down at a zombie lying at your feet; spatial memory no longer switched off by `next()` | IN PROGRESS |
-| V31 | Design D18: the serum works 25 % of the time and always from a character's second injection; a test-save kit | IN PROGRESS |
+| V31 | Design D18: the serum works 25 % of the time and the world's last one always; a test-save kit | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -996,16 +996,18 @@ around the player and also darkens the character. See design D4.
 - Lua tests: 247 (new: the class of what is held, the stomp and strikes at the floor).
 
 
-**V31 the second serum always works (2026-11-02, design D18), awaiting the final test:**
+**V31 the world's last serum always works (2026-11-02, design D18), awaiting the final test:**
 - The owner, after the first test with the test-save kit: three serums injected, still blind (10 % an injection, so
-  three failures are 73 % likely). They took a guarantee over a higher chance: «давай гарантію».
-- **The roll** (`Serum.chanceFor`, `Serum.treat`): `SerumSuccessChance` 25 % (was 10 %), and from the character's
-  `SerumGuaranteedAfter`-th injection (new sandbox option, 2; 0 switches it off) the chance is 1. Injections count per
-  account and character name in world ModData (`serumTries`), where the treatment runs (the server in multiplayer).
-  The log line names the injection: `serum used by player … (injection N, chance …)`. 28 sandbox options.
+  three failures are 73 % likely). They took a guarantee over a higher chance: «давай гарантію», and then, on a first
+  build that guaranteed each character's second injection: «останній флакон на весь світ гарант».
+- **The roll** (`Serum.chanceFor`, `Serum.treat`): `SerumSuccessChance` 25 % (was 10 %), and the world's
+  `SerumCount`-th injection, or any beyond, has chance 1 while `SerumLastAlwaysWorks` (new sandbox option, on).
+  Injections count for the whole world in world ModData (`serumsUsed`), where the treatment runs (the server in
+  multiplayer). The log line says which: `serum used by player …: … (serum N of 2 in the world, chance …)`. 28 sandbox
+  options.
 - **Test-save kit** (`tools/testkit/TotalBlindnessTestKit`, [testing.md](testing.md#test-save)): a helper mod for
   test saves only, never packaged: named bags of test items on the first load, and a right-click menu for
-  Echolocation's level, zombies, a car, god mode, a serum and its injection count, and the sandbox options the steps
+  Echolocation's level, zombies, a car, god mode, a serum and the world's injection count, and the sandbox options the steps
   switch, changed at once (the debug menu's sandbox editor reaches `SandboxVars` only after a reload [bytecode:
   `SandboxOptions.set`]). On in the owner's Sandbox save since 2026-11-02.
-- Lua tests: 249 (new: the guaranteed injection; injections counted per character, never for someone who can see).
+- Lua tests: 249 (new: the world's last serum; injections counted for the whole world, never into someone who can see).
