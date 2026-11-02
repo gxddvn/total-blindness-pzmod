@@ -4,7 +4,8 @@
 ---stands and facing as they face; walking, running and sneaking (crouched, low by a wall, running crouched) go through
 ---the game's own animations frame by frame with the distance the character covers, so the feet never slide; it stands
 ---when they stop (or push against a wall), sits on a chair or in a car, and on the ground; it swings what it holds
----when the player strikes, or shoves with empty hands (design D14). Until the look's textures
+---when the player strikes, or shoves with empty hands (design D14), and at a zombie lying at the feet it stomps or
+---strikes down at the floor (design D17). Until the look's textures
 ---have loaded, or when it cannot be read, it is the default person (FigureSprites), and without frames the echo's
 ---white silhouette with swinging limbs. Nothing of the live world shows: the world, the character in it, is black
 ---(ScanShader).
@@ -116,18 +117,28 @@ function PlayerAvatar.step(phase, motion, moved, dt, moving, stride, easeMs)
     return phase, motion
 end
 
--- A swing (design D14): how long its three frames (raised, striking, gone through) show, by its pose, in ms.
+-- A swing (design D14, D17): how long its three frames (raised, striking, gone through) show, by its pose, in ms; about
+-- as long as the game's clip takes to the third frame.
 local SWING_MS = { atk_1handed = 450, atk_knife = 400, atk_2handed = 450, atk_spear = 500, atk_heavy = 900,
-    atk_handgun = 300, atk_firearm = 250, atk_shove = 450 }
+    atk_handgun = 300, atk_firearm = 250, atk_shove = 450, atk_stomp = 600, atk_floor1handed = 700,
+    atk_floorknife = 900, atk_floor2handed = 700, atk_floorspear = 750, atk_floorheavy = 1300 }
 local SWING_FRAMES = 3
+-- The game says what kind of swing it is (a stomp, a strike at the floor) only after OnWeaponSwing [bytecode:
+-- SwipeStatePlayer.enter sets AimFloorAnim and isStompAnim after the event]: the pose is read again this long.
+local SETTLE_MS = 200
 
----Pure: the swing's pose for what the game swings with (its animation variable Weapon, "" for nothing; shoving
----when it shoves): a shove with nothing in hand.
-function PlayerAvatar.swingPose(weapon, shoving, attacks)
+---Pure: the swing's pose for what the game swings with (its animation variable Weapon, "" for nothing), whether it
+---shoves, and at a zombie lying at the feet whether the shove is a stomp (isStompAnim) or the swing a strike at the
+---floor (AimFloorAnim): a shove with nothing in hand; `attacks` and `floors` as LookData's.
+function PlayerAvatar.swingPose(weapon, shoving, attacks, stomping, floor, floors)
+    attacks = attacks or {}
     if shoving or weapon == nil or weapon == "" then
-        return "atk_shove"
+        return stomping and attacks.stomp or "atk_shove"
     end
-    return (attacks or {})[weapon] or "atk_shove"
+    if floor and floors ~= nil and floors[weapon] ~= nil then
+        return floors[weapon]
+    end
+    return attacks[weapon] or "atk_shove"
 end
 
 ---Pure: the swing's frame (1..SWING_FRAMES) `elapsed` ms into it, or nil once it is over.
@@ -139,42 +150,53 @@ function PlayerAvatar.swingFrame(pose, elapsed)
     return math.min(SWING_FRAMES, math.floor(elapsed / length * SWING_FRAMES) + 1)
 end
 
-local swingFailed, shoveFailed = false, false
+local readFailed = {} -- the name of an animation variable -> true once reading it failed (it is then left out)
 
-local function weaponOf(player)
-    return player:getVariableString("Weapon")
+local function readString(character, name)
+    return character:getVariableString(name)
 end
 
-local function shovingOf(player)
-    return player:getVariableBoolean("bDoShove")
+local function readBoolean(character, name)
+    return character:getVariableBoolean(name)
 end
 
----Events.OnWeaponSwing(character, weapon): a local blind player's swing or shove starts (SwipeStatePlayer; no vanilla
----Lua listens to it, the game's own anim variables say what it swings with).
+local function variable(character, name, reader, without)
+    if readFailed[name] then
+        return nil
+    end
+    local ok, value = pcall(reader, character, name)
+    if ok then
+        return value
+    end
+    readFailed[name] = true
+    Log.warn("reading the player's " .. name .. " failed; " .. without .. ": " .. tostring(value))
+    return nil
+end
+
+-- The pose of the swing the character is in now, by the game's own animation variables; nil when what they swing
+-- with cannot be read.
+local function swingOf(character)
+    local weapon = variable(character, "Weapon", readString, "their figure no longer swings")
+    if weapon == nil then
+        return nil
+    end
+    local shoving = variable(character, "bDoShove", readBoolean, "they swing what they hold") == true
+    local stomping = shoving and variable(character, "isStompAnim", readBoolean, "a stomp shows as a shove") == true
+    local floor = not shoving and variable(character, "AimFloorAnim", readBoolean,
+        "a strike at the floor shows as a swing") == true
+    return PlayerAvatar.swingPose(weapon, shoving, LookData.attacks, stomping, floor, LookData.floors)
+end
+
+---Events.OnWeaponSwing(character, weapon): a local blind player's swing, shove or stomp starts (SwipeStatePlayer; no
+---vanilla Lua listens to it, the game's own anim variables say what it swings with).
 function PlayerAvatar.onWeaponSwing(character, _weapon)
-    if swingFailed or character == nil then
+    if character == nil then
         return
     end
     for playerIndex = 0, 3 do
         local walker = walkers[playerIndex]
         if walker ~= nil and walker.player == character then
-            local ok, weapon = pcall(weaponOf, character)
-            if not ok then
-                swingFailed = true
-                Log.warn("reading the player's swing failed; their figure no longer swings: " .. tostring(weapon))
-                return
-            end
-            local shoving = false
-            if not shoveFailed then
-                local read, value = pcall(shovingOf, character)
-                if read then
-                    shoving = value == true
-                else
-                    shoveFailed = true
-                    Log.warn("reading whether the player shoves failed; they swing what they hold: " .. tostring(value))
-                end
-            end
-            walker.swing = PlayerAvatar.swingPose(weapon, shoving, LookData.attacks)
+            walker.swing = swingOf(character)
             walker.swingAt = getTimestampMs()
         end
     end
@@ -248,6 +270,9 @@ local function pose(walker, player, now)
     end
     -- A swing shows over whatever the legs do (the default figure has none: it goes on standing or walking); not
     -- seated, nor when the look's frames have no such swing.
+    if walker.swing ~= nil and now - walker.swingAt < SETTLE_MS then
+        walker.swing = swingOf(player) or walker.swing
+    end
     if walker.swing ~= nil then
         local frame = PlayerAvatar.swingFrame(walker.swing, now - walker.swingAt)
         if frame ~= nil and sitting == nil and LookSprites.phases(walker.swing) > 0 then

@@ -3,6 +3,7 @@
 ---Clothes that are meshes draw as their class's layer (LookData.classes: a jacket, trousers, a cap, a backpack...)
 ---and hide the body parts the game hides under them; clothes that are textures give their tone to the body regions
 ---they cover; under a hat the hair is the style the game puts under that hat (or none), and a mask hides the beard.
+---What the right hand holds draws as the shape of its own model's class (design D17).
 ---Every layer gets a tone from its albedo, lifted so that dark clothes still read on black. The look is read again
 ---when the game says the clothes changed (OnClothingUpdated) and every couple of seconds (a haircut, a dye, a beard
 ---growing); when reading it fails, that player's figure is the default one for a few seconds, then it is tried again.
@@ -61,6 +62,17 @@ end
 -- How much of the hair a hat category hides: none, the hair, the hair and the beard. "nobeard" (a mask) is apart: it
 -- hides the beard only and leaves the hair to the hat.
 local HIDES_HAIR = { nohair = 1, nohairnobeard = 2 }
+
+---Pure: the class of what the right hand holds (design D17): its model's (LookData.weaponModels, by the model's name
+---in lower case), else the one the game's animation variable Weapon names (D14: another mod's weapon); nil when the
+---variable says nothing is held (the hand is empty, or what it holds is no weapon).
+function PlayerLook.weaponClass(model, weapon, data)
+    if weapon == nil or weapon == "" then
+        return nil
+    end
+    local class = model ~= nil and data.weaponModels ~= nil and data.weaponModels[string.lower(tostring(model))] or nil
+    return class or (data.weapons ~= nil and data.weapons[weapon]) or nil
+end
 
 ---Pure: the look of a character described by `desc` (PlayerLook.describe) facing `direction` (1..8): a bag hangs
 ---behind the body except in the facings where it is in front of it (LookData.classes' front lists).
@@ -123,8 +135,8 @@ function PlayerLook.compose(desc, direction, data)
     if not noHair and hairStyle ~= nil and hairStyle[1] then
         worn[#worn + 1] = { data.order.hair, 0, hairStyle[1], luminance(data.hairTexture, desc.hairColor) }
     end
-    -- What the right hand holds, by the game's own animation variable Weapon (design D14).
-    local weapon = data.weapons ~= nil and data.weapons[desc.weapon or ""]
+    -- What the right hand holds: its own model's shape (design D17), else by the game's variable Weapon (D14).
+    local weapon = PlayerLook.weaponClass(desc.weaponModel, desc.weapon, data)
     if weapon then
         worn[#worn + 1] = { data.order.weapon, 0, sex .. "weapon_" .. weapon, WEAPON_ALBEDO }
     end
@@ -186,6 +198,12 @@ local function weaponOf(player)
     return player:getVariableString("Weapon")
 end
 
+-- The model the game draws in the right hand (HandWeapon.getStaticModel: a variant's own [bytecode]), or nil.
+local function heldModel(player)
+    local item = player:getPrimaryHandItem()
+    return item ~= nil and item:getStaticModel() or nil
+end
+
 -- The i-th worn item as the look needs it, or nil for what is not clothing.
 local function readItem(worn, i, female)
     local item = worn:get(i):getItem()
@@ -199,15 +217,15 @@ local function readItem(worn, i, female)
         model = maybe("item model", model, clothing, female) }
 end
 
----What the game shows of a character: { female, skin, hair, hairColor, beard, beardColor, weapon, items = { { name,
----choice, base, tint, model } } }, the items in the order they are worn.
+---What the game shows of a character: { female, skin, hair, hairColor, beard, beardColor, weapon, weaponModel,
+---items = { { name, choice, base, tint, model } } }, the items in the order they are worn.
 function PlayerLook.describe(player)
     local visual = player:getHumanVisual()
     local female = player:isFemale()
     local desc = { female = female, skin = visual:getSkinTextureIndex(), hair = visual:getHairModel(),
         hairColor = colourOf(visual:getHairColor()), beard = visual:getBeardModel(),
         beardColor = maybe("beard colour", beardColour, visual), weapon = maybe("weapon", weaponOf, player),
-        items = {} }
+        weaponModel = maybe("weapon model", heldModel, player), items = {} }
     local worn = player:getWornItems()
     for i = 0, worn:size() - 1 do
         local ok, entry = pcall(readItem, worn, i, female)
@@ -222,7 +240,7 @@ end
 
 local function signature(desc)
     local parts = { tostring(desc.female), tostring(desc.skin), tostring(desc.hair), tostring(desc.beard),
-        tostring(desc.weapon) }
+        tostring(desc.weapon), tostring(desc.weaponModel) }
     for _, c in ipairs({ desc.hairColor or {}, desc.beardColor or {} }) do
         parts[#parts + 1] = string.format("%.2f,%.2f,%.2f", c[1] or 0, c[2] or 0, c[3] or 0)
     end

@@ -12,7 +12,8 @@ local DATA = {
         backpack = { order = 60, hides = "", bag = true, frontm = "5 6 7", frontf = "6" },
         cap = { order = 80, hides = "", hat = true } },
     order = { hair = 70, beard = 75, weapon = 85, bagBehind = 5 },
-    weapons = { ["2handed"] = "bat", knife = "knife" },
+    weapons = { ["2handed"] = "bat", ["1handed"] = "pipe", knife = "knife" },
+    weaponModels = { handaxe = "handaxe", fireaxe = "axe" },
     hair = {
         male = { crewcut = { "m_short", { Group01 = "crewcut", default = "bald" } }, bald = { false, {} } },
         female = { long = { "f_long", { Group01 = "long", default = "hatlong" } }, hatlong = { "f_hatlong", {} } },
@@ -135,6 +136,18 @@ function tests.what_the_hand_holds_is_drawn_over_the_rest()
         "something the table does not know: nothing")
     T.truthy(string.find(ids(PlayerLook.compose({ female = true, skin = 0, hair = "Long", weapon = "knife",
         items = {} }, 2, DATA)), "f_weapon_knife", 1, true), "a woman's knife")
+end
+
+function tests.a_weapon_draws_as_its_own_models_shape()
+    T.eq(PlayerLook.weaponClass("HandAxe", "1handed", DATA), "handaxe",
+        "a hand axe is an axe, not the one-handed pipe (the owner, 2026-11-02: «сокира показується як нож»)")
+    T.eq(PlayerLook.weaponClass("FireAxe", "2handed", DATA), "axe", "a model's name in any case")
+    T.eq(PlayerLook.weaponClass("ModdedSword", "1handed", DATA), "pipe", "another mod's model: by the variable")
+    T.eq(PlayerLook.weaponClass(nil, "knife", DATA), "knife", "no model read: by the variable")
+    T.eq(PlayerLook.weaponClass("HandAxe", "", DATA), nil, "the variable says nothing is held: nothing")
+    T.eq(PlayerLook.weaponClass("Flashlight", nil, DATA), nil, "no variable: nothing")
+    local look = ids(PlayerLook.compose(man(nil, { weapon = "1handed", weaponModel = "HandAxe" }), 2, DATA))
+    T.truthy(string.find(look, "m_weapon_handaxe", 1, true), "the look holds the hand axe")
 end
 
 function tests.a_mask_hides_the_beard_only_and_leaves_the_hair_to_the_hat()

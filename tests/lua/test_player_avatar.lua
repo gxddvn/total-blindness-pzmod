@@ -63,6 +63,22 @@ function tests.a_swing_is_the_weapons_and_empty_hands_shove()
     T.eq(PlayerAvatar.swingPose("knife", false, nil), "atk_shove", "no table: a shove")
 end
 
+function tests.at_a_zombie_lying_at_the_feet_it_stomps_or_strikes_down()
+    local attacks = { ["2handed"] = "atk_2handed", handgun = "atk_handgun", stomp = "atk_stomp" }
+    local floors = { ["2handed"] = "atk_floor2handed" }
+    T.eq(PlayerAvatar.swingPose("", true, attacks, true, false, floors), "atk_stomp",
+        "a shove at a zombie lying close is the stomp (the owner, 2026-11-02: no animation kicking one lying)")
+    T.eq(PlayerAvatar.swingPose("2handed", true, attacks, true, false, floors), "atk_stomp", "with a bat in hand too")
+    T.eq(PlayerAvatar.swingPose("2handed", true, attacks, false, false, floors), "atk_shove", "else the shove")
+    T.eq(PlayerAvatar.swingPose("2handed", false, attacks, false, true, floors), "atk_floor2handed",
+        "a bat strikes down at the floor")
+    T.eq(PlayerAvatar.swingPose("handgun", false, attacks, false, true, floors), "atk_handgun",
+        "a gun has no strike at the floor: it shoots")
+    T.eq(PlayerAvatar.swingPose("", true, { }, true, false, floors), "atk_shove", "no stomp frames: a shove")
+    T.truthy(PlayerAvatar.swingFrame("atk_stomp", 500) ~= nil, "a stomp lasts longer than a shove")
+    T.truthy(PlayerAvatar.swingFrame("atk_floorheavy", 1200) ~= nil, "a heavy strike at the floor longer still")
+end
+
 function tests.a_swing_goes_through_its_three_frames_then_ends()
     T.eq(PlayerAvatar.swingFrame("atk_2handed", 0), 1, "raised")
     T.eq(PlayerAvatar.swingFrame("atk_2handed", 200), 2, "striking")
