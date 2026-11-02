@@ -4,7 +4,7 @@
 ---(design D17), a garment of each of its 22 classes (D11), what the mod adds to read, hear and inject, and tools for
 ---the own-sound echoes (D9). The loot window lists each bag by its name. Right-clicking the world opens
 ---"Total Blindness test": Echolocation's level, zombies at the clicked square (standing, knocked down, crawling), a car
----there with its key and a full tank, god mode, a serum and the injections counted for the character (design D18), and
+---there with its key and a full tank, god mode, a serum and the serums injected in the world (design D18), and
 ---the sandbox options the test plan switches. Those change at once:
 ---the debug menu's sandbox editor sets only the Java option (SandboxOptions.set [bytecode]), and the mod reads
 ---SandboxVars, which follow it only after a reload.
@@ -70,7 +70,8 @@ TestKit.OPTIONS = {
     { name = "EchoAutoMinInterval", label = "Automatic: shortest interval (10)", values = { 0.5, 3 } },
     { name = "EchoEngineRadius", label = "Running car: tiles around it (5f)", values = { 4, 1 } },
     { name = "SerumSuccessChance", label = "Serum: chance of success (21)", values = { 0.25, 1, 0 } },
-    { name = "SerumGuaranteedAfter", label = "Serum: always works from injection (21)", values = { 2, 1, 0 } },
+    { name = "SerumLastAlwaysWorks", label = "Serum: the world's last always works (21)", values = { true, false } },
+    { name = "SerumCount", label = "Serums per world (21)", values = { 2, 3, 1 } },
     { name = "SurgerySuccessChance", label = "Surgery: chance of success (27)", values = { 0.25, 1 } },
 }
 
@@ -182,10 +183,10 @@ function TestKit.setOption(player, name, value)
     say(player, name .. " = " .. tostring(value))
 end
 
--- The mod's own serum module (design D18): the injections it counts for this character, in world ModData.
+-- The mod's own serum module (design D18): the serums injected in this world, in world ModData.
 local function serumModule()
     local ok, Serum = pcall(require, "TotalBlindness/Serum")
-    return ok and type(Serum) == "table" and Serum.tries ~= nil and Serum or nil
+    return ok and type(Serum) == "table" and Serum.used ~= nil and Serum or nil
 end
 
 function TestKit.forgetInjections(player)
@@ -194,8 +195,8 @@ function TestKit.forgetInjections(player)
         say(player, "the mod's serum module has no injection count")
         return
     end
-    Serum.setTries(player, 0)
-    say(player, "serum injections forgotten")
+    Serum.setUsed(0)
+    say(player, "the world's serum injections forgotten")
 end
 
 function TestKit.giveSerum(player)
@@ -284,9 +285,10 @@ local function onFillWorldObjectContextMenu(playerNum, context, worldobjects, te
         not player:isGodMod())
 
     local Serum = serumModule()
-    local serum = subMenu(menu, "Serum (21)" .. (Serum and (": " .. Serum.tries(player) .. " injections so far") or ""))
+    local serum = subMenu(menu, "Serum (21)" .. (Serum and (": " .. Serum.used() .. " of "
+        .. number(TestKit.option("SerumCount")) .. " injected in this world") or ""))
     serum:addOption("One in my inventory", player, TestKit.giveSerum)
-    serum:addOption("Forget my injections", player, TestKit.forgetInjections)
+    serum:addOption("Forget the world's injections", player, TestKit.forgetInjections)
 
     local options = subMenu(menu, "Sandbox, at once")
     for _, spec in ipairs(TestKit.OPTIONS) do

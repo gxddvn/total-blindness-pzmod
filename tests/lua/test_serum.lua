@@ -38,21 +38,19 @@ function tests.treatment_is_not_guaranteed()
     T.eq(Serum.succeeds(0, 0), false, "chance 0 never works")
 end
 
-function tests.from_the_guaranteed_injection_on_it_always_works()
-    T.eq(Serum.chanceFor(0.25, 0, 2), 0.25, "the first injection: the chance")
-    T.eq(Serum.chanceFor(0.25, 1, 2), 1, "the second: always")
-    T.eq(Serum.chanceFor(0.25, 4, 2), 1, "any later one too")
-    T.eq(Serum.chanceFor(0.25, 0, 1), 1, "guaranteed from the first")
-    T.eq(Serum.chanceFor(0.25, 9, 0), 0.25, "0: never guaranteed")
+function tests.the_worlds_last_serum_always_works()
+    T.eq(Serum.chanceFor(0.25, 0, 2, true), 0.25, "the first of two: the chance")
+    T.eq(Serum.chanceFor(0.25, 1, 2, true), 1, "the second of two is the last: always")
+    T.eq(Serum.chanceFor(0.25, 4, 2, true), 1, "one beyond the world's count (debug): always")
+    T.eq(Serum.chanceFor(0.25, 1, 3, true), 0.25, "the second of three: the chance")
+    T.eq(Serum.chanceFor(0.25, 0, 1, true), 1, "a world of one serum: it is the last")
+    T.eq(Serum.chanceFor(0.25, 1, 2, false), 0.25, "switched off: only the chance")
 end
 
-local function character(username, forename, blind)
+local function character(username, blind)
     local traits = { blind = blind }
     local player = {}
     function player:getUsername() return username end
-    function player:getDescriptor()
-        return { getForename = function() return forename end, getSurname = function() return "Ochoa" end }
-    end
     function player:hasTrait(trait) return traits[trait] == true end
     function player:getCharacterTraits()
         return { remove = function(_, trait) traits[trait] = nil end, add = function(_, trait) traits[trait] = true end }
@@ -61,7 +59,7 @@ local function character(username, forename, blind)
     return player, traits
 end
 
-function tests.injections_count_per_character_in_world_mod_data()
+function tests.injections_count_for_the_whole_world()
     local Registries = require("TotalBlindness/Registries")
     local saved = { trait = Registries.getTotalBlindnessTrait, roll = ZombRandFloat, ModData = ModData,
         CharacterTrait = CharacterTrait, isServer = isServer, sendSyncPlayerFields = sendSyncPlayerFields,
@@ -74,20 +72,18 @@ function tests.injections_count_per_character_in_world_mod_data()
     sendSyncPlayerFields = function() end
     HaloTextHelper = { addGoodText = function() end, addBadText = function() end }
     getText = function(key) return key end
-    SandboxVars = nil -- the defaults: 25 %, always from the second injection
+    SandboxVars = nil -- the defaults: 25 %, two serums a world, the last always works
     ZombRandFloat = function() return 0.99 end -- every roll fails
 
-    local first, traits = character("dom", "Dominga", true)
-    T.eq(Serum.treat(first, {}), false, "the first injection with an unlucky roll: no effect")
-    T.eq(Serum.treat(first, {}), true, "the second: cured whatever the roll")
-    T.truthy(traits.short and not traits.blind, "Short Sighted instead of Total Blindness")
-    T.eq(Serum.tries(first), 2, "two injections counted")
-    local another = character("dom", "Maria", true)
-    T.eq(Serum.treat(another, {}), false, "the same player's next character starts afresh")
-    local sighted = character("sam", "Sam", false)
+    local sighted = character("sam", false)
     T.eq(Serum.treat(sighted, {}), false, "nothing to treat")
-    T.eq(Serum.tries(sighted), 0, "a dose is never counted for someone who can see")
-    T.eq(store[Serum.MOD_DATA].serumTries["dom|Dominga Ochoa"], 2, "kept in world ModData by account and name")
+    T.eq(Serum.used(), 0, "a dose is never counted for someone who can see")
+    local first = character("ann", true)
+    T.eq(Serum.treat(first, {}), false, "the world's first serum with an unlucky roll: no effect")
+    local second, traits = character("bob", true)
+    T.eq(Serum.treat(second, {}), true, "the world's last serum, whoever injects it: cured whatever the roll")
+    T.truthy(traits.short and not traits.blind, "Short Sighted instead of Total Blindness")
+    T.eq(store[Serum.MOD_DATA].serumsUsed, 2, "counted in world ModData")
 
     Registries.getTotalBlindnessTrait = saved.trait
     ZombRandFloat, ModData, CharacterTrait, isServer = saved.roll, saved.ModData, saved.CharacterTrait, saved.isServer
