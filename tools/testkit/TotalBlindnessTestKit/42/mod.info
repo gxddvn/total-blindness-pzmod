@@ -1,0 +1,5 @@
+id=TotalBlindnessTestKit
+name=Total Blindness test kit
+description=A helper for testing Total Blindness in a test save only: named bags of test items, and a right-click menu for Echolocation's level, zombies, a car, god mode and the mod's sandbox options. Never shipped.
+tags=Build 42
+versionMin=42.15
