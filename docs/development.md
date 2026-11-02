@@ -128,20 +128,22 @@ is taken out and its height kept, as the game moves the character by that travel
 ### The player's own look
 
 `tools/gen_looks.py` renders the layers the player's own figure is put together from (design D11), twice as fine as
-zoom 1 and smoothed (design D12: `RES`, `SS`; the face's features from the skin's texture), about an hour on all
+zoom 1 and smoothed (design D12: `RES`, `SS`; the face's features from the skin's texture), about 90 minutes on 10
 cores: the body in fifteen parts (head, torso, hips, the limbs left and right), about twenty clothing classes,
-six hats and four bags per sex, fifteen hair shapes, nine beards and seven weapons in the right hand (design D14), in
-eighteen poses (standing, walking, running, two ways of sitting, four of crouching, and eight swings of three frames:
-seven by the kind of weapon and the shove), plus each layer's halo at half size. Strides render five facings (the
+six hats and four bags per sex, fifteen hair shapes, nine beards and 31 weapon classes in the right hand (design D17:
+`WEAPONS`, each of the game's weapon models sorted into one by `WEAPON_RULES` on its names, else by its folder), in
+twenty-four poses (standing, walking, running, two ways of sitting, four of crouching, and fourteen swings of three
+frames: seven by the kind of weapon, the shove, the stomp and five strikes at the floor, these on a frame reaching
+further below the feet, `REACHING_CANVAS`), plus each layer's halo at half size. Strides render five facings (the
 other three are their mirror images half a stride on); poses held still and swings all eight (mirrored, the other
-knee would be down, the weapon in the other hand), as do one-sided bags and the weapons, which have only their own
-swing and the shove. It writes the textures to `media/ui/TotalBlindness/Look/`: a layer's own, the smallest power of
+knee would be down, the weapon in the other hand), as do one-sided bags and the weapons, which have only their
+items' own swings and strikes at the floor, the shove and the stomp. It writes the textures to `media/ui/TotalBlindness/Look/`: a layer's own, the smallest power of
 two its frames fit in, or when they need more than 4096 x 2048, as many of those as they fill and a smaller one for
 the rest (`m_trousers_a`, `_b`); the body's parts share theirs (`m_body_a`, `_b`, ...). Each frame names its texture
 in `LookFrames.lua`; `LookData.lua` says which item draws as which class, which body parts it hides, its colours,
 the hair styles and their hat versions. Which mesh an item draws as is decided by words in its model's name
 (`GARMENT_WORDS`, `HAT_WORDS`), hair by its style's name (`HAIR_WORDS`). `--cache FRAMES.bin` keeps the rendered
-frames (about 2 GB in memory, 185 MB on disk), and a later run with it packs them again without rendering (frames
+frames (about 3 GB in memory, 285 MB on disk), and a later run with it packs them again without rendering (frames
 of other layers or poses are rendered again; drop the file after changing the rendering itself).
 `--preview OUT.png --look man|woman|fighter --pose atk_2handed --frame 2 --direction 3` renders a look straight from
 the game's files; `--check OUT.png` with the same options puts it together from the generated textures the way the

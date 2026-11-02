@@ -969,3 +969,28 @@ around the player and also darkens the character. See design D4.
   28-31) and never trash, so the crates it remembered where trash lies fade.
 - Lua tests: 245 (new: names and flags, a damaged fence, a barber's pole, knocked-down signs, the four outdoor shapes,
   a boulder once, memory without trash).
+
+**V30 what you hold, the stomp, strikes at the floor (2026-11-02, design D17), awaiting the final test:**
+- The owner: «навіть сокира показується як нож», no animation stomping a zombie lying down, and an error in the log
+  «до цього теж таке було». The error, in console.txt on 2026-10-25, 10-29 and 11-01: `MemoryMap` called `next()`,
+  which the game's Lua lacks (Kahlua's BaseLib, TableLib and the game's `stdlib.lua` define none [bytecode]); the first
+  contradicted memory threw and switched spatial memory off for the session. It now walks the table with `pairs`;
+  `validate.py` rejects calls to what Kahlua lacks and `tests/lua/run.lua` removes those globals, so such a call fails
+  in the tests as in the game.
+- A concept (`concept-d17-hands-stomp.png`, layout `d17combat`); the owner: «~30 класів форм», «Ногою + удар зброєю
+  вниз».
+- **What you hold** (`gen_looks.WEAPONS`, `WEAPON_RULES`; `LookData.weaponModels`, 448 models): 31 classes, each one of
+  the game's own weapons; `PlayerLook.weaponClass` takes the held item's model (`getStaticModel`), else the game's
+  `Weapon` variable (another mod's weapon). A class's layer has its items' swings and strikes at the floor, the shove
+  and the stomp (`weapon_swings`).
+- **The stomp and strikes at the floor** (`ATTACKS`: `Bob_AttackFloorStamp`, `Bob_AttackFloor1Hand`, `...Stab`, `...Bat`,
+  `...Spear`, `...2H_Heavy`, frames at 0.2 / 0.45 / 0.65 of the clip, the stomp at 0.2 / 0.36 / 0.55): `PlayerAvatar`
+  reads `isStompAnim` and `AimFloorAnim` over the swing's first 200 ms (the game sets them after `OnWeaponSwing`
+  [bytecode]); a gun still shoots. The strikes at the floor render on a frame 40 px taller below the feet.
+- **Checked:** frames put together from the textures match the direct render pixel for pixel for the new weapons and
+  every new swing (a stride's mirrored facings differ by design); the classes over all of the game's weapon models
+  (tests: a hand axe, a fire axe, a wood axe, a machete, a pan, a pickaxe's handle...).
+- **Cost:** 160 layers in 179 textures, 188 MB on disk (D14: 122 MB); a dressed player holding an axe about 280 MB of
+  textures in video memory (D14: 164-198 MB), the body alone 112 MB; the full render 87 minutes on 10 cores.
+- Lua tests: 247 (new: the class of what is held, the stomp and strikes at the floor).
+
