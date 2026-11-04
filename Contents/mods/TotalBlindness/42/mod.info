@@ -1,6 +1,10 @@
 id=TotalBlindness
 name=Total Blindness
-description=Negative trait: the world goes dark and you perceive it through echolocation. Early prototype.
+description=A negative trait for Build 42: the world goes dark and you find your way by sound, through echolocation. Public beta.
 poster=poster.png
+icon=icon.png
+author=gxddvn
+modversion=0.9.0
+url=https://github.com/gxddvn/total-blindness-pzmod
 tags=Build 42
 versionMin=42.15

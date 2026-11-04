@@ -1,0 +1,70 @@
+# Release plan
+
+The checklist for the first public release and for every update after it. Status is kept here, so the
+next session can pick up where the last one stopped.
+
+## Decisions
+
+| Decision | Choice | Date |
+|---|---|---|
+| Mod name | **Total Blindness** (no Workshop mod with this name as of 2026-11-03; the closest is the B41-only "Blind Trait Mod", last updated in 2022) | 2026-11-03 |
+| Author | **gxddvn**, the same name everywhere; a team name can come later (GitHub organisation transfer, Steam profile name) | 2026-11-03 |
+| Workshop title | `Total Blindness — Blind Trait & Echolocation [B42]` (longer than `mod.info` name, for search) | proposed |
+| First version | `0.9.0`, public beta; `1.0.0` after the first round of fixes | proposed |
+| Icon | **Chosen: G6** with the plain sans title (the mod as a whole is not gothic, so no gothic font). Built by `tools/gen_icon.py` into `docs/art/`. The way there, on the comparison sheets `docs/concept/icon-sheet*.png`: A eye, B sonar, C room (sheet 1); the owner liked A as a brand and C as information, so D–F mixed them (2); then A's eye dripping over C's room, G and H (3); smoother drips and a darker background (4); drips without sharp turns or bulges (5); a creepier gothic eye: thorn lashes, corner wings, a milky dead iris, red veins, a blade cut (6); bigger drips ending in drops (7); drips that leave the lid in a soft funnel, thin to a thread and swell into the drop (8) | 2026-11-04 |
+| Licence | code MIT; files derived from Project Zomboid assets need a carve-out; MIT also allows anyone to reupload | open |
+
+**Never changes after the first public upload:** `id=TotalBlindness` in `mod.info` and the Workshop item id
+written into `workshop.txt` by the uploader. Saves and server configs refer to both. Name, description and
+author can change any time.
+
+## Stages
+
+| # | Stage | Owner | Status |
+|---|---|---|---|
+| 0 | Decisions above | owner | name and author done |
+| 1 | Code freeze: push, final run of the full test in `docs/testing.md`, `mod.info` for the beta | owner tests, Claude fixes | `mod.info` done |
+| 2 | Icon: master image, exports (`preview.png` 512, `poster.png`, small `icon=` without text, GitHub social preview 1280×640, banner) | Claude, owner picks | done: `docs/art/`, `preview.png` 512, `poster.png` 512, `icon.png` 32; the GitHub social preview is uploaded by hand (repo Settings → Social preview) |
+| 3 | Media: 8–10 screenshots 1920×1080, a 30–60 s trailer on YouTube, 2–3 GIFs for the README | owner records in game, Claude gives the shot list | — |
+| 4 | Texts: README for players, player guide in `docs/guide/`, `workshop.txt`, `CHANGELOG.md`, issue template | Claude | — |
+| 5 | Publish: GitHub Release, Workshop hidden → check → public, Nexus (optional), announcements | owner uploads, Claude prepares | — |
+| 6 | First week after release: comments, issues, hotfixes | both | — |
+
+## Stage notes
+
+**1. `mod.info`.** The game's parser (`zombie/gameStates/ChooseGameInfo`, `[install]` 42.21) reads `author`,
+`icon`, `url`, `modversion`, `category`, `require`, `incompatible`, `loadModAfter`, `loadModBefore`, `pack`,
+`tiledef`, `versionMin`, `versionMax`. It does not read `tags`; that line is harmless. `icon=` is added once
+the icon is picked.
+
+**2. Icon sizes.** `tools/package.py` accepts a square `preview.png` of 256 or 512 px up to 1 024 000 bytes.
+Text is unreadable below 64 px, so the small `icon=` drops the title and the room: the eye alone. Installed B42
+mods mostly use a 32 px `icon=` (24 of 52) and a 256 or 512 px poster. `tools/gen_icon.py` rebuilds every size
+from code (it needs Pillow, see its docstring): `docs/art/icon-master-2048.png`, `icon-512.png`,
+`icon-small-{128,64,32}.png`, `social-preview-1280x640.png` (GitHub social preview and README header), and
+writes `preview.png`, `poster.png` and `icon.png` in place.
+
+**3. Media.** Motion explains this mod, not stills: the wave spreading and fading. Concept renders in
+`docs/concept/` are mock-ups and are never shown as screenshots. Shot list: a click in a room; a street with
+frozen zombies in red outlines; the own character in black and white; rings of an unknown sound; remembered
+places; a braille book; the serum; the sandbox options.
+
+**4. Texts.** One source, several shop windows. The player guide lives in `docs/guide/`, one page per topic:
+what it is and is not; install (single player, server `Mods=` and `WorkshopItems=`); first steps and
+controls; echolocation; hearing; memory; living blind (maps, braille, audiobooks, reading aloud); getting
+sight back (serum, surgery); multiplayer; all 25 sandbox options with defaults; compatibility and limits;
+FAQ; troubleshooting (`docs/troubleshooting.md`, where `console.txt` is); changelog. Developer documents
+move to `docs/dev/`. On Steam the same texts go into a Steam Guide in the Project Zomboid hub and a pinned
+"FAQ / Bug reports" discussion, converted to BBCode.
+
+**5. Workshop upload.** Upload from the clean build (`python3 tools/package.py --install ~/Zomboid/Workshop/TotalBlindness`),
+never from the repo symlink. First upload hidden; subscribe to the item, remove the local Workshop folder
+for the check, start the game from the subscription; then public (Steam asks to accept the Workshop
+agreement). Screenshots and the YouTube trailer are added on the Steam page. Put the symlink back with
+`--relink` afterwards. Every update gets Change Notes on Steam and an entry in `CHANGELOG.md`.
+
+## Open questions
+
+- Licence: add the carve-out for files derived from game assets (figures, `Look/*.png`, braille books);
+  keep MIT, which allows reuploads, or not.
+- Version `0.9.0` public beta or `1.0.0`.
