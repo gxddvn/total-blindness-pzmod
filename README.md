@@ -86,3 +86,9 @@ To hand the mod to another player, or to test a hosted game, build a clean copy 
   that replace that shader.
 - In multiplayer, other players' name tags show through the darkness; a server can turn name display off.
   Details in [phases.md](docs/phases.md) (V10).
+
+## License
+
+Code and original art: MIT, see [LICENSE](LICENSE). Files generated from Project Zomboid's own models, scripts
+and translations are not covered by it; [NOTICE.md](NOTICE.md) lists them. Please don't reupload the mod to the
+Steam Workshop: for a server or a modpack, add the original Workshop item or a collection that includes it.
