@@ -72,15 +72,22 @@ def png_size(path):
     return struct.unpack(">II", data[16:24])
 
 
+# The game's Workshop uploader takes a square 256 or 512 preview (SteamWorkshopItem.validatePreviewImage, 42.21,
+# mirrored in tools/package.py); the poster follows the same sizes.
+SQUARE_IMAGE = ((256, 256), (512, 512))
+
+
 def check_png(path, expected, level="WARN"):
+    """expected: one (width, height) or a tuple of allowed ones."""
+    allowed = expected if isinstance(expected[0], tuple) else (expected,)
     if not path.is_file():
         report(level, f"{rel(path)}: missing")
         return
     size = png_size(path)
     if size is None:
         report("FAIL", f"{rel(path)}: not a PNG")
-    elif size != expected:
-        report(level, f"{rel(path)}: {size[0]}x{size[1]}, expected {expected[0]}x{expected[1]}")
+    elif size not in allowed:
+        report(level, f"{rel(path)}: {size[0]}x{size[1]}, expected " + " or ".join(f"{w}x{h}" for w, h in allowed))
 
 
 def read_key_values(path):
@@ -293,7 +300,7 @@ def check_mod_info(version_dir):
     if info.get("id", [None])[0] != MOD_ID:
         report("FAIL", f"{rel(path)}: id must stay '{MOD_ID}' (changing it breaks saves and dependencies)")
     for poster in info.get("poster", []):
-        check_png(version_dir / poster, (256, 256), level="FAIL" if not (version_dir / poster).is_file() else "WARN")
+        check_png(version_dir / poster, SQUARE_IMAGE, level="FAIL" if not (version_dir / poster).is_file() else "WARN")
 
 
 def check_workshop():
@@ -305,7 +312,7 @@ def check_workshop():
         for key in ("version", "title", "visibility"):
             if key not in info:
                 report("WARN", f"workshop.txt: no '{key}='")
-    check_png(ROOT / "preview.png", (256, 256))
+    check_png(ROOT / "preview.png", SQUARE_IMAGE)
 
 
 def check_files():

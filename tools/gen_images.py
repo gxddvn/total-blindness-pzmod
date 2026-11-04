@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the mod's placeholder images. Standard library only (no PIL).
+"""Generate the mod's small UI images. Standard library only (no PIL). The Workshop preview, the poster and
+the mod icon come from tools/gen_icon.py.
 
 Outputs (paths relative to the repo root):
-  preview.png                                                          256x256  Workshop preview
-  Contents/mods/TotalBlindness/42/poster.png                           256x256  in-game mod list poster
   Contents/mods/TotalBlindness/42/media/ui/Traits/trait_totalblindness.png  18x18  trait icon
   Contents/mods/TotalBlindness/42/media/textures/Item_TotalBlindness_OpticNerveSerum.png  32x32  serum icon
   Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_EchoClick.png, _EchoAuto.png      64x64  D-pad wheel icons
@@ -20,8 +19,6 @@ ROOT = Path(__file__).resolve().parent.parent
 MOD_VERSION_DIR = ROOT / "Contents" / "mods" / "TotalBlindness" / "42"
 
 ECHO = (120, 230, 220)   # sonar rings
-WALL = (175, 240, 255)   # revealed geometry (trait icon)
-SHAPE = (236, 240, 246)  # what a pulse reached (poster)
 BODY = (235, 235, 235)   # the player
 SLASH = (215, 45, 45)
 
@@ -109,137 +106,6 @@ class Canvas:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(png)
         print(f"wrote {path.relative_to(ROOT)} ({self.width}x{self.height})")
-
-
-def iso(cx, cy, x, y, z=0.0):
-    """Tile coordinates to poster pixels (2:1 isometric, 40 px per wall height)."""
-    return cx + (x - y) * 16, cy + (x + y) * 8 - z * 40
-
-
-def inside_polygon(px, py, points):
-    """Even-odd test for a point in a polygon."""
-    inside = False
-    j = len(points) - 1
-    for i in range(len(points)):
-        xi, yi = points[i]
-        xj, yj = points[j]
-        if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
-            inside = not inside
-        j = i
-    return inside
-
-
-def fill_polygon(c, points, rgb, alpha=255):
-    """Fills a polygon, 2x2 supersampled so its edges are smooth."""
-    xs, ys = [p[0] for p in points], [p[1] for p in points]
-    for y in range(max(0, int(min(ys)) - 1), min(c.height, int(max(ys)) + 2)):
-        for x in range(max(0, int(min(xs)) - 1), min(c.width, int(max(xs)) + 2)):
-            hits = sum(inside_polygon(x + dx, y + dy, points) for dx in (0.25, 0.75) for dy in (0.25, 0.75))
-            if hits:
-                c.plot(x, y, rgb, int(alpha * hits / 4))
-
-
-def poster():
-    """The spec v3 look (design D7): a black world, and what a pulse reached as white line drawings, never the game's
-    own picture: a room corner with striped walls, a window with its cross, a doorway with its door swung open, a
-    table on legs, a chair with its back, and a zombie as a skeletal silhouette reaching forward, frozen where it
-    stood. The pulse's dashed front runs out around the player, the only thing seen as it is."""
-    c = Canvas(256, 256, (0, 0, 0, 255))
-    cx, cy, reach, k = 128, 146, 5.0, 1.12
-    level = 40 * k  # pixels per floor level
-
-    def at(x, y, z=0.0):
-        return cx + (x - y) * 16 * k, cy + (x + y) * 8 * k - z * level
-
-    def fade(x, y):
-        return max(0.0, min(1.0, 1.15 - math.hypot(x, y) / reach))
-
-    def seg(x0, y0, z0, x1, y1, z1, alpha, thickness=1):
-        if alpha > 0.02:
-            ax, ay = at(x0, y0, z0)
-            bx, by = at(x1, y1, z1)
-            c.line(ax, ay, bx, by, SHAPE, int(255 * min(1.0, alpha)), thickness=thickness)
-
-    def plane(x0, y0, x1, y1, z0, z1, stripes, posts=(True, True), strength=1.0):
-        a = strength * fade((x0 + x1) / 2, (y0 + y1) / 2)
-        seg(x0, y0, z0, x1, y1, z0, a, 2)
-        seg(x0, y0, z1, x1, y1, z1, a, 2)
-        if posts[0]:
-            seg(x0, y0, z0, x0, y0, z1, a)
-        if posts[1]:
-            seg(x1, y1, z0, x1, y1, z1, a)
-        for i in range(1, stripes + 1):
-            z = z0 + (z1 - z0) * i / (stripes + 1)
-            seg(x0, y0, z, x1, y1, z, a * 0.5)
-
-    # The north wall (y = -3) with a window at x 0.5..1.5, the west wall (x = -3) with a doorway at y 0..1.
-    plane(-3, -3, 0.5, -3, 0, 1, 5)
-    plane(1.5, -3, 3.5, -3, 0, 1, 5)
-    plane(0.5, -3, 1.5, -3, 0, 0.35, 1)
-    plane(0.5, -3, 1.5, -3, 0.85, 1, 0)
-    a = fade(1, -3)
-    seg(0.5, -3, 0.35, 0.5, -3, 0.85, a)
-    seg(1.5, -3, 0.35, 1.5, -3, 0.85, a)
-    seg(1, -3, 0.35, 1, -3, 0.85, a)
-    seg(0.5, -3, 0.6, 1.5, -3, 0.6, a)
-    plane(-3, -3, -3, 0, 0, 1, 5)
-    plane(-3, 1, -3, 3.5, 0, 1, 5)
-    plane(-3, 0, -3, 1, 0.85, 1, 0)
-    a = fade(-3, 0.5)
-    seg(-3, 0, 0, -3, 0, 0.85, a, 2)
-    seg(-3, 1, 0, -3, 1, 0.85, a, 2)
-    plane(-3, 0, -3 + 0.97 * 0.85, 0.26 * 0.85, 0, 0.85, 2, posts=(False, True), strength=0.9)
-    # A table on legs with stripes across its top, and a chair facing it with its back to the west.
-    a = fade(1.5, -1.5)
-    x0, y0, x1, y1, h = 0.8, -1.9, 2.2, -1.1, 0.42
-    for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
-        seg(ax, ay, h, bx, by, h, a, 2)
-    for (x, y) in ((x0 + 0.08, y0 + 0.08), (x1 - 0.08, y0 + 0.08), (x1 - 0.08, y1 - 0.08), (x0 + 0.08, y1 - 0.08)):
-        seg(x, y, 0, x, y, h, a * 0.8)
-    for t in (1 / 3, 2 / 3):
-        y = y0 + (y1 - y0) * t
-        seg(x0, y, h, x1, y, h, a * 0.45)
-    a = fade(0.1, -1.5)
-    x0, y0, x1, y1, h = -0.15, -1.75, 0.35, -1.25, 0.25
-    for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
-        seg(ax, ay, h, bx, by, h, a, 2)
-    for (x, y) in ((x0 + 0.06, y0 + 0.06), (x1 - 0.06, y0 + 0.06), (x1 - 0.06, y1 - 0.06), (x0 + 0.06, y1 - 0.06)):
-        seg(x, y, 0, x, y, h, a * 0.8)
-    seg(x0, y0, h, x0, y0, 0.62, a)
-    seg(x0, y1, h, x0, y1, 0.62, a)
-    seg(x0, y0, 0.62, x0, y1, 0.62, a)
-
-    # A zombie frozen mid-step, reaching towards the player: a skeletal, striped silhouette (EchoPainter's pose).
-    fx, fy = at(2.4, 1.3)
-    a = int(255 * fade(2.4, 1.3) * 1.1)
-    facing = -1
-
-    def limb(u0, v0, u1, v1, thickness=1, alpha=a):
-        c.line(fx + u0 * level * facing, fy - v0 * level, fx + u1 * level * facing, fy - v1 * level, SHAPE,
-               min(255, alpha), thickness=thickness)
-
-    c.ellipse(fx + 0.04 * level * facing, fy - 0.69 * level, 0.075 * level, 0.081 * level, SHAPE, min(255, a))
-    limb(0.03, 0.59, 0, 0.31, 2)
-    limb(-0.07, 0.55, 0.13, 0.55)
-    limb(-0.065, 0.31, 0.065, 0.31)
-    limb(-0.07, 0.55, 0.23, 0.52)
-    limb(0.09, 0.55, 0.27, 0.5)
-    limb(-0.03, 0.31, -0.1, 0.14)
-    limb(-0.1, 0.14, -0.07, 0)
-    limb(0.03, 0.31, 0.1, 0)
-    for v, w in ((0.53, 0.07), (0.48, 0.065), (0.43, 0.055)):
-        limb(0.02 - w, v, 0.02 + w, v, alpha=int(a * 0.6))
-
-    # The pulse's dashed front and a fainter ring behind it; the player at the centre.
-    for radius, alpha in ((reach, 230), (reach - 0.5, 90)):
-        c.ellipse(cx, cy, radius * 16 * k * math.sqrt(2), radius * 8 * k * math.sqrt(2), ECHO, alpha, dash=7, gap=5)
-    c.disc(cx + 1, cy - 0.7 * level, 0.09 * level, BODY)
-    c.line(cx + 1, cy - 0.6 * level, cx, cy - 0.31 * level, BODY, thickness=3)
-    c.line(cx, cy - 0.31 * level, cx - 3, cy, BODY, thickness=2)
-    c.line(cx, cy - 0.31 * level, cx + 3, cy, BODY, thickness=2)
-    c.line(cx + 1, cy - 0.56 * level, cx - 4, cy - 0.33 * level, BODY, thickness=2)
-    c.line(cx + 1, cy - 0.56 * level, cx + 5, cy - 0.33 * level, BODY, thickness=2)
-    return c
 
 
 def distance_to_segment(px, py, ax, ay, bx, by):
@@ -416,9 +282,6 @@ def rows_texture(step):
 
 
 def main():
-    image = poster()
-    image.save(ROOT / "preview.png", with_alpha=False)
-    image.save(MOD_VERSION_DIR / "poster.png", with_alpha=False)
     trait_icon().save(MOD_VERSION_DIR / "media" / "ui" / "Traits" / "trait_totalblindness.png")
     serum_icon().save(MOD_VERSION_DIR / "media" / "textures" / "Item_TotalBlindness_OpticNerveSerum.png")
     echo_icon().save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoClick.png")

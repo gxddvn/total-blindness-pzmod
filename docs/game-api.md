@@ -39,7 +39,7 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
             poster.png
             media/...
     workshop.txt
-    preview.png                       <- 256x256, 8-bit colour
+    preview.png                       <- 256x256 or 512x512, 8-bit colour
 ```
 
 - Load order: `common/`, then the version folder closest to the game version. Folder names resolve to
@@ -49,7 +49,8 @@ Zomboid/Workshop/TotalBlindness/      <- repo root; the game ignores everything 
 - Folder and file names are case-sensitive on Linux and macOS: `common`, not `Common`. `[wiki]`
 - `mod.info` fields in the community template [`pzmc-template`](https://github.com/Project-Zomboid-Community-Modding/pzmc-template):
   `id`, `name`, `description`, `poster`, `tags=Build 42`, `versionMin=42.0`. The template keeps an empty
-  `common/.placeholder`. Poster and `preview.png` are 256×256. `workshop.txt` holds `version=1`, `title=`,
+  `common/.placeholder`. Poster and `preview.png` are 256×256 in the template; the game's uploader also takes a
+  512×512 preview (`SteamWorkshopItem.validatePreviewImage`, `[bytecode]` 42.21, checked in `tools/package.py`). `workshop.txt` holds `version=1`, `title=`,
   repeated `description=` lines, `tags=` and `visibility=`.
 - **Lua modules:** vanilla uses `require "Path"` only as a statement and never uses the return value
   (0 cases of `local x = require(...)`). Returning module tables comes from the PZwiki trait guide `[wiki]`,
