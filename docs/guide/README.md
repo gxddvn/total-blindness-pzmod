@@ -1,0 +1,25 @@
+# Total Blindness: player guide
+
+Total Blindness is a negative trait for Project Zomboid, Build 42. Your character is completely blind: the world is
+black, and you find your way by sound. This guide explains everything the mod does, page by page.
+
+| Page | What's in it |
+|---|---|
+| [Getting started](getting-started.md) | Installing, taking the trait, your first minutes, controls |
+| [Echolocation](echolocation.md) | Clicking, what the wave shows, the skill, automatic clicks, sounds that echo by themselves |
+| [Hearing and memory](hearing-and-memory.md) | How heard sounds show up, how places you know stay with you |
+| [Living blind](living-blind.md) | Maps and print, braille books, audiobooks, learning from someone reading aloud |
+| [Getting sight back](getting-sight-back.md) | The Optic Nerve Serum and eye surgery |
+| [Multiplayer](multiplayer.md) | Servers, what's shared, what to know |
+| [Settings](settings.md) | Your own options and all 28 sandbox options with their defaults |
+| [Problems and questions](troubleshooting.md) | Compatibility, known limits, common problems, reporting a bug |
+
+## In one minute
+
+1. Subscribe on the Steam Workshop, enable **Total Blindness** in the main menu's **Mods**, start a new game.
+2. Take the **Total Blindness** trait (it gives you +12 points).
+3. Press **K** to click your tongue: a wave runs along the floor and the room appears in white lines for a few
+   seconds, then fades.
+4. Zombies hear your clicks. Seeing costs noise.
+5. Read braille books, listen to audiobooks on CDs, or have a friend read to you. A very rare serum may give
+   some sight back.

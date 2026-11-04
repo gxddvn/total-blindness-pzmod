@@ -1,0 +1,63 @@
+name: Bug report
+description: Something in Total Blindness doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The log matters most: without `console.txt` most bugs can't be found.
+        It lives in your Zomboid folder: `C:\Users\<you>\Zomboid\console.txt` on Windows,
+        `~/Zomboid/console.txt` on macOS and Linux. Attach it right after the bug, before you restart the game:
+        a restart overwrites it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. New game, Total Blindness trait
+        2. Go into a house, press K
+        3. ...
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: Shown in the main menu, bottom corner.
+      placeholder: "42.21.0"
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version
+      description: From the mod list in the game, or the date you subscribed.
+      placeholder: "0.9.0"
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where
+      options:
+        - Single player
+        - Split-screen
+        - Multiplayer, I host
+        - Multiplayer, dedicated server
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: The full list, especially anything that changes graphics, shaders, the map, books or traits.
+  - type: textarea
+    id: log
+    attributes:
+      label: console.txt
+      description: Drag the file here.
+    validations:
+      required: true

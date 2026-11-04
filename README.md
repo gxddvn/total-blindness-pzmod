@@ -1,51 +1,87 @@
-# Total Blindness: a Project Zomboid mod
+![Total Blindness: a blind trait for Project Zomboid, Build 42](docs/art/social-preview-1280x640.png)
 
-A Build 42 mod that adds **Total Blindness**, a negative trait. The world goes dark, and the character
-perceives it only through sound. At the press of a key the character clicks, a wave spreads out along the floor,
-and what it reaches appears for a moment as simple solids drawn in level white lines: walls, door and window frames,
-furniture, trees, and zombies as red silhouettes. It is a frozen snapshot of what the wave detected, never the game's
-own picture, while the real world goes on. The click is a real noise, so zombies hear it.
+# Total Blindness
 
-> **Status: prototype.** All of spec v2 and the spec v3 picture in its look G are built and statically checked (unit
-> tests, the game's own files and bytecode, code reviews). Look G was chosen from a concept and seen in the game once;
-> the floor, the echoes of your own sounds, characters you keep hearing (design D9), people and zombies as the
-> game's own models in black and white (design D10), your own look with crouching (design D11, seen once) and
-> sharper figures up close (design D12) are built from concepts; D12 is not yet seen in the game.
-> See the [roadmap](docs/phases.md) and the [final test](docs/testing.md#tf-full-test-spec-v2).
+A Project Zomboid mod for **Build 42** that takes your sight away completely. The world goes black. You see only
+your own character, in black and white, and the interface. You find your way by sound: click your tongue and a wave
+runs along the floor, showing the room for a moment in white lines. Zombies hear the clicks. Seeing costs noise.
+
+**Public beta 0.9.0** · Build 42.15 and later · English and Ukrainian · single player, split-screen and servers
+
+<!-- media: G1 (one click in a room) goes here once recorded, see docs/release-media.md -->
 
 ## How it plays
 
-- Take **Total Blindness** (negative, +12 points, incompatible with Deaf). The world is black; only your own
-  character and the UI are visible: you as the game shows you (your body, hair, beard, hat, bag and clothes) in black
-  and white, walking, running, sneaking and crouching with you. Maps and the minimap are unavailable.
-- Press **K** (rebindable in the mod options), or with a gamepad pick "Echolocation click" on the D-pad right
-  wheel, to click your tongue. A ring spreads from you along the floor, stopped by walls, and what it passes appears
-  for a few seconds as simple black solids covered in level white lines, with thin outlines: walls, doorways,
-  windows, fences, furniture of its kind (a table on legs, a chair with its back, a stove with burners), stairs,
-  trees, cars, and the floor in dimmer lines. It is a **snapshot**: zombies, the game's own zombies in black and white
-  with a red outline, stand frozen where and as they were at the click, not where they are now. Zombies can hear the
-  clicks.
-- Your own loud sounds echo too: a door or a window you open, close or smash, hammering, a shot or a blow send a
-  smaller wave from where they were made. Steps and your voice do not.
-- The range depends on your new **Echolocation** skill. Each manual click trains it. **Automatic
-  echolocation** (mod option) clicks for you, but teaches almost nothing and keeps making noise.
-- Between clicks you hear the world: a familiar sound heard clearly shows its source in the same style (a
-  zombie's silhouette, a car, a door in its frame); a faint or unknown one shows only as pulsing rings. A zombie you
-  keep hearing stays where you last heard it until it goes quiet.
-- Places you pulse and walk through again and again stay as faint remembered shapes in the same look: walls,
-  doorways, furniture by kind, your usual routes and the roads. Small loot is never remembered.
-- Printed books are closed to you. Braille editions of every skill book, audiobooks on CDs, and a friend reading
-  aloud still teach you.
-- Two ways back: a very rare serum (two per world; the second always works) that leaves you short-sighted, and
-  eye surgery by another player with top First Aid, in a hospital, with the right tools.
-- Server owners tune ranges, the pause between clicks, XP, noise, the echo in a running car, memory, loot and cure
-  chances on the **Total Blindness** sandbox page (28 options).
-- Languages: English and Ukrainian.
+- **Take the trait.** Total Blindness is a negative trait worth +12 points. It can't be combined with Deaf. Maps,
+  the minimap and printed books are closed to you.
+- **Click to see.** Press **K** (or pick it on the gamepad's D-pad right wheel). The wave stops at walls and shows
+  walls, door and window frames, furniture by kind, stairs, trees, cars and the floor, for a few seconds.
+- **Every click is a snapshot.** Zombies are drawn in black and white with a red outline, where they were when you
+  clicked. The real world keeps moving.
+- **Your loud actions echo too.** A door you open, a window you smash, a hammer, a shot or a blow light up the place
+  around them.
+- **Train Echolocation.** A new skill: manual clicks train it and make the wave reach from 4 to 16 tiles. Automatic
+  clicking is there for comfort, but teaches almost nothing.
+- **Listen.** A familiar sound heard clearly shows its source: a zombie's silhouette, a car, a door. A faint or
+  unknown one shows only as rings. A zombie you keep hearing stays where you last heard it.
+- **Remember.** Places you come back to stay as faint outlines, with your usual routes and the roads.
+- **Learn without print.** Braille editions of every skill book, audiobooks on CDs, and friends reading aloud.
+- **A way back, maybe.** Two serums in the whole world, the second always works and leaves you short-sighted. Or eye
+  surgery by another player with top First Aid.
 
-## Install (development build)
+```mermaid
+flowchart LR
+    K[Click: K] --> W[Wave along the floor<br/>stopped by walls]
+    W --> P[The room in white lines<br/>a frozen snapshot]
+    P --> F[Holds 1.5 s, fades 1.5 s]
+    K --> N[Noise: zombies within<br/>4 to 8 tiles hear it]
+    A[Your loud actions:<br/>doors, windows, blows, shots] --> W2[A smaller wave<br/>from where they happen]
+    H[Sounds around you] --> S[A silhouette if you know it<br/>rings if you don't]
+    R[Places you come back to] --> M[Faint remembered outlines]
+```
 
-The game loads the mod straight from this repository placed in (or linked into) `Zomboid/Workshop/`. There is
-no build step. On macOS, link the repo:
+<!-- media: screenshots S1–S10 go here once recorded, see docs/release-media.md -->
+
+## Install
+
+- **Steam Workshop**: the link comes with the first release. Subscribe, enable **Total Blindness** in the main menu's
+  **Mods**, start a new game.
+- **By hand**: download the zip from [Releases](https://github.com/gxddvn/total-blindness-pzmod/releases) and unzip it
+  into your `Zomboid/Workshop/` folder.
+- **On a server**: see [Multiplayer](docs/guide/multiplayer.md).
+
+## Player guide
+
+Everything the mod does, explained: **[docs/guide](docs/guide/README.md)**.
+
+| | |
+|---|---|
+| [Getting started](docs/guide/getting-started.md) | Installing, the trait, your first minutes, controls |
+| [Echolocation](docs/guide/echolocation.md) | Clicks, the skill, automatic clicks, sounds that echo by themselves |
+| [Hearing and memory](docs/guide/hearing-and-memory.md) | Heard sounds, remembered places |
+| [Living blind](docs/guide/living-blind.md) | Maps and print, braille, audiobooks, reading aloud |
+| [Getting sight back](docs/guide/getting-sight-back.md) | The serum and eye surgery |
+| [Multiplayer](docs/guide/multiplayer.md) | Servers and what they keep |
+| [Settings](docs/guide/settings.md) | Your options and all 28 sandbox options |
+| [Problems and questions](docs/guide/troubleshooting.md) | Compatibility, known limits, bug reports |
+
+## Compatibility
+
+- Build 42 only.
+- The black world comes from the mod's own copy of the game's screen shader (`screen.frag`), so it conflicts with
+  other mods that replace that shader.
+- In multiplayer, other players' name tags show through the darkness; a server can turn names off.
+
+## Found a bug?
+
+Open a [bug report](https://github.com/gxddvn/total-blindness-pzmod/issues/new?template=bug_report.yml) and attach
+your `console.txt` from right after the problem, before restarting the game. How to find it:
+[Reporting a bug](docs/guide/troubleshooting.md#reporting-a-bug).
+
+## For developers
+
+The game loads the mod straight from this repository placed in (or linked into) `Zomboid/Workshop/`. There is no
+build step. On macOS, link the repo:
 
 ```bash
 ln -s /path/to/total-blindness-pzmod ~/Zomboid/Workshop/TotalBlindness
@@ -58,13 +94,9 @@ cd $env:USERPROFILE\Zomboid\Workshop
 git clone -b development https://github.com/gxddvn/total-blindness-pzmod.git TotalBlindness
 ```
 
-Details, including the `-debug` launch option: [docs/development.md](docs/development.md).
-
-To hand the mod to another player, or to test a hosted game, build a clean copy instead:
-`python3 tools/package.py --zip` writes `build/TotalBlindness/` (a Workshop item) and `build/TotalBlindness.zip`
-([Packaging](docs/development.md#packaging)).
-
-## Documentation
+Details, including the `-debug` launch option: [docs/development.md](docs/development.md). To hand the mod to
+another player, or to test a hosted game, build a clean copy: `python3 tools/package.py --zip` writes
+`build/TotalBlindness/` (a Workshop item) and `build/TotalBlindness.zip` ([Packaging](docs/development.md#packaging)).
 
 | Doc | What's in it |
 |---|---|
@@ -75,17 +107,9 @@ To hand the mod to another player, or to test a hosted game, build a clean copy 
 | [technical-research.md](docs/technical-research.md) | Feasibility and chosen approaches |
 | [development.md](docs/development.md) | Setup, checks, conventions |
 | [testing.md](docs/testing.md) | In-game test procedures |
-| [troubleshooting.md](docs/troubleshooting.md) | Logs and common problems |
+| [troubleshooting.md](docs/troubleshooting.md) | Logs and common problems, in depth |
+| [release.md](docs/release.md) | The release plan and its status |
 | [master-spec.md](docs/master-spec.md) | The original brief |
-
-## Limitations
-
-- Build 42 only.
-- Multiplayer support is built (XP and memory go through the server) but not yet tested.
-- The black world comes from the mod's copy of the game's `screen.frag` shader, so it conflicts with other mods
-  that replace that shader.
-- In multiplayer, other players' name tags show through the darkness; a server can turn name display off.
-  Details in [phases.md](docs/phases.md) (V10).
 
 ## License
 

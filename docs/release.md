@@ -23,10 +23,10 @@ author can change any time.
 | # | Stage | Owner | Status |
 |---|---|---|---|
 | 0 | Decisions above | owner | done (Workshop title confirmed in stage 4) |
-| 1 | Code freeze: push, final run of the full test in `docs/testing.md`, `mod.info` for the beta | owner tests, Claude fixes | `mod.info` done |
+| 1 | Code freeze: push, final run of the full test in `docs/testing.md`, `mod.info` for the beta | owner tests, Claude fixes | done: the full test TF passed (owner, 2026-11-04); the owner pushes |
 | 2 | Icon: master image, exports (`preview.png` 512, `poster.png`, small `icon=` without text, GitHub social preview 1280×640, banner) | Claude, owner picks | done: `docs/art/`, `preview.png` 512, `poster.png` 512, `icon.png` 32; the GitHub social preview is uploaded by hand (repo Settings → Social preview) |
-| 3 | Media: 8–10 screenshots 1920×1080, a 30–60 s trailer on YouTube, 2–3 GIFs for the README | owner records in game, Claude gives the shot list | — |
-| 4 | Texts: README for players, player guide in `docs/guide/`, `workshop.txt`, `CHANGELOG.md`, issue template | Claude | — |
+| 3 | Media: 8–10 screenshots 1920×1080, a 30–60 s trailer on YouTube, 2–3 GIFs for the README | owner records in game, Claude gives the shot list | shot list ready: [release-media.md](release-media.md); recording next |
+| 4 | Texts: README for players, player guide in `docs/guide/`, `workshop.txt`, `CHANGELOG.md`, issue template | Claude | done, except the screenshots and GIFs (placeholders in README) and the Workshop title; the Steam Guide and pinned discussion come in stage 5, once the item exists |
 | 5 | Publish: GitHub Release, Workshop hidden → check → public, Nexus (optional), announcements | owner uploads, Claude prepares | — |
 | 6 | First week after release: comments, issues, hotfixes | both | — |
 
@@ -45,16 +45,14 @@ from code (it needs Pillow, see its docstring): `docs/art/icon-master-2048.png`,
 writes `preview.png`, `poster.png` and `icon.png` in place.
 
 **3. Media.** Motion explains this mod, not stills: the wave spreading and fading. Concept renders in
-`docs/concept/` are mock-ups and are never shown as screenshots. Shot list: a click in a room; a street with
-frozen zombies in red outlines; the own character in black and white; rings of an unknown sound; remembered
-places; a braille book; the serum; the sandbox options.
+`docs/concept/` are mock-ups and are never shown as screenshots. The shot list, the trailer plan and the GIFs are in [release-media.md](release-media.md).
 
 **4. Texts.** One source, several shop windows. The player guide lives in `docs/guide/`, one page per topic:
 what it is and is not; install (single player, server `Mods=` and `WorkshopItems=`); first steps and
 controls; echolocation; hearing; memory; living blind (maps, braille, audiobooks, reading aloud); getting
-sight back (serum, surgery); multiplayer; all 25 sandbox options with defaults; compatibility and limits;
+sight back (serum, surgery); multiplayer; all 28 sandbox options with defaults; compatibility and limits;
 FAQ; troubleshooting (`docs/troubleshooting.md`, where `console.txt` is); changelog. Developer documents
-move to `docs/dev/`. On Steam the same texts go into a Steam Guide in the Project Zomboid hub and a pinned
+stay in `docs/` (decided 2026-11-04: too many links in the docs, the memory notes and the vault point there). On Steam the same texts go into a Steam Guide in the Project Zomboid hub and a pinned
 "FAQ / Bug reports" discussion, converted to BBCode.
 
 **5. Workshop upload.** Upload from the clean build (`python3 tools/package.py --install ~/Zomboid/Workshop/TotalBlindness`),
