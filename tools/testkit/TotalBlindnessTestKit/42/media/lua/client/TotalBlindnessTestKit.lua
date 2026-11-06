@@ -8,6 +8,11 @@
 ---the sandbox options the test plan switches. Those change at once:
 ---the debug menu's sandbox editor sets only the Java option (SandboxOptions.set [bytecode]), and the mod reads
 ---SandboxVars, which follow it only after a reload.
+---"Photos for the release" (docs/release-media.md) stages a shot at the clicked square, sends a click and saves clean
+---frames with the game's own Core.TakeFullScreenshot(name) into Zomboid/Screenshots/ [bytecode: a name without ".."
+---is used as given, under ZomboidFileSystem.getScreenshotDir()]. The interface is hidden for the shot with vanilla's
+---ISUIHandler.setVisibleAllUI, which keeps the mod's picture: UIManager.render fires OnPreUIDraw, where the mod draws,
+---before it checks visibleAllUi [bytecode].
 local TestKit = {}
 
 local TAG = "[TotalBlindnessTestKit] "
@@ -204,20 +209,29 @@ function TestKit.giveSerum(player)
 end
 
 -- addZombiesInOutfit's arguments as vanilla's horde spawner passes them (ISSpawnHordeUI:onSpawn).
+local function addZombie(square, knockedDown, crawler)
+    addZombiesInOutfit(square:getX(), square:getY(), square:getZ(), 1, nil, nil, crawler, false, false,
+        knockedDown, false, false, 1, false, 0, false, false)
+end
+
 function TestKit.spawnZombies(player, square, count, knockedDown, crawler)
     for _ = 1, count do
-        addZombiesInOutfit(square:getX(), square:getY(), square:getZ(), 1, nil, nil, crawler, false, false,
-            knockedDown, false, false, 1, false, 0, false, false)
+        addZombie(square, knockedDown, crawler)
     end
     say(player, count .. (crawler and " crawler" or (knockedDown and " knocked-down zombie" or " zombie"))
         .. (count > 1 and "s" or ""))
 end
 
 -- As vanilla's scenarios and getKey/repair commands (Trailer3Scenario_Building, VehicleCommands).
-function TestKit.spawnCar(player, square)
+-- quiet: no halo text over the character (photos), the log only.
+function TestKit.spawnCar(player, square, quiet)
     local car = addVehicleDebug("Base.CarNormal", IsoDirections.N, nil, square)
     if car == nil then
-        say(player, "no car: the square is taken")
+        if quiet then
+            print(TAG .. "no car: the square is taken")
+        else
+            say(player, "no car: the square is taken")
+        end
         return
     end
     car:repair()
@@ -230,7 +244,201 @@ function TestKit.spawnCar(player, square)
         battery:getInventoryItem():setUsedDelta(1)
     end
     player:getInventory():AddItem(car:createVehicleKey())
-    say(player, "car here, its key in your inventory")
+    if quiet then
+        print(TAG .. "car here, its key in your inventory")
+    else
+        say(player, "car here, its key in your inventory")
+    end
+end
+
+-- Photos for the release (docs/release-media.md). Each preset: what to stage at the clicked square (zombies, a car),
+-- how long to wait, whether to click (and click again), and the frames to save. A still is taken once the wave has
+-- reached its full range; a burst (`before`) starts just before the click so a GIF shows it from black to the fade.
+-- S9 (traits) and S10 (sandbox page) are menus outside the world: take those with Cmd+Shift+4.
+TestKit.PHOTOS = {
+    { id = "s1-room", label = "S1 room: a click, the shot", pulse = true },
+    { id = "s2-street", label = "S2 street: a car where you clicked, a click, the shot", car = true, pulse = true },
+    { id = "s3-zombies", label = "S3 zombies: 4 where you clicked, a click, the shot", zombies = 4, wait = 1500,
+      pulse = true },
+    { id = "s4-self", label = "S4 yourself (zoom in first): a click, the shot", pulse = true },
+    { id = "s5-hearing", label = "S5 hearing: 3 zombies where you clicked (behind a wall), 3 shots, no click",
+      zombies = 3, wait = 3000, shots = 3, every = 1000 },
+    { id = "s6-memory", label = "S6 memory (walk the house 5-6 times first): the shot, no click" },
+    { id = "s7-fight", label = "S7 fight: in 2 s, 12 shots over 3 s while you hit", wait = 2000, shots = 12,
+      every = 250 },
+    { id = "s8-reading", label = "S8 reading (open the inventory first): the shot with the interface", keepUI = true },
+}
+
+TestKit.BURSTS = {
+    { id = "g1-click", label = "G1 one click: 4 s of frames", wait = 800, pulse = true, before = 300, shots = 40,
+      every = 100 },
+    { id = "g2-frozen", label = "G2 frozen: 3 zombies where you clicked, two clicks 3 s apart, 7 s of frames",
+      zombies = 3, wait = 1500, pulse = true, second = 3000, before = 300, shots = 56, every = 125 },
+    { id = "g3-hearing", label = "G3 hearing: 3 zombies where you clicked, 5 s of frames, no click", zombies = 3,
+      wait = 2000, shots = 40, every = 125 },
+}
+
+local SPREAD = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 } }
+
+local photoJobs = {}   -- { at = ms, run = function }, run by onTick in time order
+local photoSession = nil
+
+local function modModule(name)
+    local ok, module = pcall(require, "TotalBlindness/" .. name)
+    return ok and type(module) == "table" and module or nil
+end
+
+local function later(ms, run)
+    table.insert(photoJobs, { at = getTimestampMs() + ms, run = run })
+end
+
+local function pad3(n)
+    if n < 10 then
+        return "00" .. tostring(n)
+    elseif n < 100 then
+        return "0" .. tostring(n)
+    end
+    return tostring(n)
+end
+
+-- How long the wave takes to reach its full range (Pulse.growMs), in ms; 1 s when the mod can't tell.
+local function waveMs(player)
+    local Skill, Settings = modModule("EcholocationSkill"), modModule("Settings")
+    if Skill == nil or Settings == nil then
+        return 1000
+    end
+    local ok, ms = pcall(function()
+        return Skill.range(player) / Settings.get("EchoWaveSpeed") * 1000
+    end)
+    return ok and type(ms) == "number" and ms or 1000
+end
+
+-- Hides the interface, the mod's debug numbers and automatic clicks for the shot; finishPhotos puts them back.
+local function beginPhotos(player, keepUI)
+    local Controller, Config = modModule("EcholocationController"), modModule("Config")
+    local index = player:getPlayerNum()
+    photoSession = { player = player, keepUI = keepUI, saved = {} }
+    if Controller ~= nil then
+        photoSession.auto = Controller.isAutomatic(index)
+        Controller.setAutomatic(index, false)
+    end
+    if Config ~= nil then
+        photoSession.config = Config
+        photoSession.overlay = Config.debugOverlay
+        Config.debugOverlay = false
+    end
+    if not keepUI then
+        ISUIHandler.setVisibleAllUI(false)
+    end
+end
+
+local function finishPhotos()
+    local session = photoSession
+    if session == nil then
+        return
+    end
+    photoSession = nil
+    if not session.keepUI then
+        ISUIHandler.setVisibleAllUI(true)
+    end
+    if session.config ~= nil then
+        session.config.debugOverlay = session.overlay
+    end
+    local Controller = modModule("EcholocationController")
+    if Controller ~= nil and session.auto ~= nil then
+        Controller.setAutomatic(session.player:getPlayerNum(), session.auto)
+    end
+    local first = session.saved[1]
+    say(session.player, #session.saved .. (#session.saved == 1 and " photo" or " photos") .. " in Zomboid/Screenshots"
+        .. (first and (": " .. first .. (#session.saved > 1 and " ..." or "")) or ""))
+end
+
+local function shoot(name)
+    getCore():TakeFullScreenshot(name)
+    if photoSession ~= nil then
+        table.insert(photoSession.saved, name)
+    end
+    print(TAG .. "photo " .. name)
+end
+
+local function pulse(player)
+    local Controller = modModule("EcholocationController")
+    if Controller ~= nil then
+        Controller.pulse(player, false)
+    else
+        print(TAG .. "photo: the mod's EcholocationController is missing, no click")
+    end
+end
+
+local function stage(player, square, spec)
+    if spec.car then
+        TestKit.spawnCar(player, square, true)
+    end
+    local cell = getCell()
+    for i = 1, spec.zombies or 0 do
+        local offset = SPREAD[(i - 1) % #SPREAD + 1]
+        local spot = cell and cell:getGridSquare(square:getX() + offset[1], square:getY() + offset[2], square:getZ())
+        addZombie(spot or square, false, false)
+    end
+end
+
+---Runs one photo preset or burst at the clicked square.
+function TestKit.takePhotos(player, square, spec)
+    if photoSession ~= nil then
+        say(player, "photos still running")
+        return
+    end
+    if spec.zombies or spec.car then
+        stage(player, square, spec)
+    end
+    local stamp = tostring(math.floor(getTimestampMs() / 1000) % 1000000)
+    local shots, every = spec.shots or 1, spec.every or 0
+    local start = math.max(300, spec.wait or 300) -- the context menu is closed by then
+    local ready = 450                                -- the interface is hidden at 250 ms; a frame later it is gone
+    local first = start
+    later(250, function() beginPhotos(player, spec.keepUI) end)
+    if spec.pulse then
+        later(start, function() pulse(player) end)
+        if spec.second then
+            later(start + spec.second, function() pulse(player) end)
+        end
+        if spec.before then
+            first = start - spec.before
+        else
+            first = start + waveMs(player) + 250
+        end
+    end
+    first = math.max(ready, first)
+    for i = 1, shots do
+        local name = spec.id .. "-" .. stamp .. (shots > 1 and ("-" .. pad3(i)) or "") .. ".png"
+        later(first + (i - 1) * every, function() shoot(name) end)
+    end
+    later(first + (shots - 1) * every + 400, finishPhotos)
+    print(TAG .. "photos " .. spec.id .. ": " .. shots .. " frame(s) from " .. tostring(math.floor(first)) .. " ms")
+end
+
+local function onTick()
+    if #photoJobs == 0 then
+        return
+    end
+    local now = getTimestampMs()
+    local due = {}
+    local i = 1
+    while i <= #photoJobs do
+        if now >= photoJobs[i].at then
+            table.insert(due, table.remove(photoJobs, i))
+        else
+            i = i + 1
+        end
+    end
+    table.sort(due, function(a, b) return a.at < b.at end)
+    for _, job in ipairs(due) do
+        local ok, err = pcall(job.run)
+        if not ok then
+            print(TAG .. "photo step failed: " .. tostring(err))
+            finishPhotos()
+        end
+    end
 end
 
 local function clickedSquare(player, worldobjects)
@@ -299,6 +507,17 @@ local function onFillWorldObjectContextMenu(playerNum, context, worldobjects, te
     end
 
     menu:addOption("Lay the test bags again", player, TestKit.layBags)
+
+    if square ~= nil then
+        local photos = subMenu(menu, "Photos for the release")
+        for _, spec in ipairs(TestKit.PHOTOS) do
+            photos:addOption(spec.label, player, TestKit.takePhotos, square, spec)
+        end
+        local bursts = subMenu(photos, "GIF frames")
+        for _, spec in ipairs(TestKit.BURSTS) do
+            bursts:addOption(spec.label, player, TestKit.takePhotos, square, spec)
+        end
+    end
 end
 
 local function onGameStart()
@@ -320,6 +539,7 @@ end
 
 Events.OnGameStart.Add(onGameStart)
 Events.OnFillWorldObjectContextMenu.Add(onFillWorldObjectContextMenu)
+Events.OnTick.Add(onTick)
 print(TAG .. "loaded")
 
 return TestKit

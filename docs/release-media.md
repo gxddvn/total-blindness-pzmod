@@ -11,10 +11,32 @@ the backup, not the main act.
   frame. Stage a scene with the test kit (`tools/testkit`: zombies, a car, items), close its menus, then record.
 - **Keep the picture lit** while recording: in the mod's options set Automatic echolocation on with the interval at
   0.5–1 s, so the scene redraws all the time. Turn it off for the shots that show a single manual click (K).
-- **Capture**: macOS `Cmd+Shift+5` records the screen or a part of it to `.mov`; `Cmd+Shift+4` takes a still. Steam's
-  F12 works too when the game runs through Steam.
+- **Capture**: stills and GIF frames come from the test kit's photo mode (below). Trailer clips: macOS
+  `Cmd+Shift+5` records the screen or a part of it to `.mov`.
 - **Where**: one folder, e.g. `~/Desktop/tb-media/`, with the file names below. Send the folder path; Claude does
   the rest (crops, GIFs, sizes). GIFs need `ffmpeg`, which this Mac doesn't have yet; Claude asks before installing it.
+
+## Photo mode in the test kit (screenshots S1–S8 and GIF frames)
+
+The test kit takes the stills and the GIF frames itself: right-click the world › **Total Blindness test** ›
+**Photos for the release**, and pick the shot. Right-click where the staging should go: the car for S2, the zombies
+for S3, S5 and the GIFs. The kit:
+
+- puts the car or the zombies there;
+- hides the interface (except for S8), the mod's debug numbers and automatic clicks;
+- sends one click and waits until the wave has reached its full range;
+- saves the frame with the game's own screenshot function into `~/Zomboid/Screenshots/` (for example
+  `s1-room-123456.png`, or `g1-click-123456-001.png` and on for GIF frames);
+- puts everything back and says how many photos it saved.
+
+Before shooting, set Echolocation to level 10 (Total Blindness test › Echolocation level) for the widest picture,
+and zoom the camera the way you want it. S7 (fight) and the GIF bursts take a few seconds: keep playing while they
+run. S9 and S10 are menus outside the game world: take those with `Cmd+Shift+4`. Retakes never overwrite: each run
+gets its own number.
+
+**First time:** take S1 once and say "done". Claude checks the file in `~/Zomboid/Screenshots/` (that the game saved
+it, that it is 1920×1080, without the interface) before you shoot the rest. The game's screenshot function is not
+used by any vanilla Lua, so this one check comes first.
 
 ## Screenshots (8–10, for Steam, Nexus and the README)
 

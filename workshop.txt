@@ -1,5 +1,5 @@
 version=1
-title=Total Blindness
+title=Total Blindness — Blind Trait & Echolocation [B42]
 description=[h1]Total Blindness[/h1]
 description=A negative trait for Build 42 that takes your sight away completely. The world is black: you see only your own character, as the game shows you (your hair, clothes, hat and bag) in black and white, and the interface. You find your way by sound.
 description=
