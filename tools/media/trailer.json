@@ -1,0 +1,22 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "fade": 0.35,
+  "captionFont": "AvenirNext-DemiBold",
+  "clips": [
+    {"file": "t1-first-click_take2.mp4", "start": 0.2, "end": 5.9, "fadeIn": 0.6,
+     "caption": {"text": "You are blind.", "from": 0.4, "to": 3.6}},
+    {"file": "t2-house_take2.mp4", "start": 1.2, "end": 8.4},
+    {"file": "t3-street_take1.mp4", "start": 19.6, "end": 26.0},
+    {"file": "t4-zombies_take1.mp4", "start": 2.4, "end": 10.4,
+     "caption": {"text": "Seeing costs noise.", "from": 1.8, "to": 5.4}},
+    {"file": "t5-hearing_take2.mp4", "start": 1.8, "end": 8.6,
+     "caption": {"text": "Listen.", "from": 0.2, "to": 2.6}},
+    {"file": "t6-fight_take1.mp4", "start": 2.6, "end": 9.0},
+    {"file": "t7-living_take3.mp4", "start": 0.3, "end": 8.9, "fadeOut": 0.6,
+     "masks": [[1600, 1004, 320, 76], [479, 110, 250, 17], [356, 71, 240, 19]]}
+  ],
+  "title": {"duration": 4.5, "icon": "docs/art/icon-512.png", "size": 560,
+            "subtitle": "Project Zomboid  ·  Build 42  ·  Steam Workshop"}
+}

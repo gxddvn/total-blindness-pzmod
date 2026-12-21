@@ -8,7 +8,7 @@ runs along the floor, showing the room for a moment in white lines. Zombies hear
 
 **Public beta 0.9.0** · Build 42.15 and later · English and Ukrainian · single player, split-screen and servers
 
-<!-- media: G1 (one click in a room) goes here once recorded, see docs/release-media.md -->
+![One click: the wave lights up the room for a moment, then it fades](docs/media/g1-click.gif)
 
 ## How it plays
 
@@ -39,6 +39,10 @@ flowchart LR
     H[Sounds around you] --> S[A silhouette if you know it<br/>rings if you don't]
     R[Places you come back to] --> M[Faint remembered outlines]
 ```
+
+| Every click is a snapshot: the zombies jump to where they are now | A sound you know shows its source |
+|---|---|
+| ![Two clicks a few seconds apart: the zombies' figures jump closer](docs/media/g2-frozen.gif) | ![Zombies walking up, seen only by the sounds they make](docs/media/g3-hearing.gif) |
 
 <!-- media: screenshots S1–S10 go here once recorded, see docs/release-media.md -->
 

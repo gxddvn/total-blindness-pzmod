@@ -14,7 +14,7 @@ the backup, not the main act.
 - **Capture**: stills and GIF frames come from the test kit's photo mode (below). Trailer clips: the test kit's
   director plays each one by itself (below) while macOS `Cmd+Shift+5` records the screen or a part of it to `.mov`.
 - **Where**: one folder, e.g. `~/Desktop/tb-media/`, with the file names below. Send the folder path; Claude does
-  the rest (crops, GIFs, sizes). GIFs need `ffmpeg`, which this Mac doesn't have yet; Claude asks before installing it.
+  the rest (crops, GIFs, sizes) with the Mac's own tools (below), no `ffmpeg`.
 
 ## Photo mode in the test kit (screenshots S1–S8 and GIF frames)
 
@@ -95,8 +95,8 @@ corner right after Play. The black start and the end are trimmed when the traile
 zombies and the bodies of those it killed; "Remove the zombies and bodies near me" clears anything else left between
 takes.
 
-**GIFs come from the same recordings**: G1 from T1, G2 from T4, G3 from T5 (ffmpeg, no separate takes). The photo
-mode's GIF frames stay as a fallback.
+**GIFs come from the same recordings**: G1 from T1, G2 from T4, G3 from T5 (no separate takes). The photo mode's GIF
+frames stay as a fallback.
 
 Swings are vanilla's own attack call (`DoAttack`, what a mouse click triggers), stomps the shove with a zombie on
 the floor, walking vanilla's "Walk to" path-finding. `console.txt` has a line starting with
@@ -176,10 +176,49 @@ Claude turns these into GIFs about 800 px wide, small enough for GitHub (under ~
 
 ## Cutting the trailer
 
-Claude cuts it with `ffmpeg` (owner's choice, 2026-11-04): trims the clips to their slots, adds the on-screen
-texts and the title card (made from `docs/art/`), keeps the game's sound, and exports a 1080p MP4 for YouTube.
-The trailer is in English only (the owner, 2026-12-21: «трейлер робимо на англ»).
-`ffmpeg` gets installed (Homebrew) when the clips arrive.
+The trailer is cut with the Mac's own AVFoundation, no `ffmpeg` (owner's choice, 2026-12-21; the 2026-11-04 plan
+was `ffmpeg`, which would have needed Homebrew). `tools/media/trailer.swift` reads `tools/media/trailer.json`: which
+clip, from which second to which, the on-screen texts and the black boxes over debug text. It joins the clips with
+short dips to black, keeps the game's sound with the same fades, and ends on the icon with
+"Project Zomboid · Build 42 · Steam Workshop" under it (the icon already carries the name). The trailer is in English
+only (the owner, 2026-12-21: «трейлер робимо на англ»).
+
+```sh
+swiftc -O tools/media/trailer.swift -o /tmp/tb-trailer
+R=~/Downloads/pzTrailerRef
+/tmp/tb-trailer tools/media/trailer.json $R/cuts $R/total-blindness-trailer.mp4
+```
+
+The first cut (2026-12-21), 53.6 s, 1920×1080, H.264 with AAC sound, about 48 MB:
+
+| Time | Clip, seconds used | Text |
+|---|---|---|
+| 0:00–0:05.7 | `t1-first-click_take2`, 0.2–5.9 | "You are blind." |
+| 0:05.7–0:12.9 | `t2-house_take2`, 1.2–8.4 | — |
+| 0:12.9–0:19.3 | `t3-street_take1`, 19.6–26.0 | — |
+| 0:19.3–0:27.3 | `t4-zombies_take1`, 2.4–10.4 | "Seeing costs noise." |
+| 0:27.3–0:34.1 | `t5-hearing_take2`, 1.8–8.6 | "Listen." |
+| 0:34.1–0:40.5 | `t6-fight_take1`, 2.6–9.0 | — |
+| 0:40.5–0:49.1 | `t7-living_take3`, 0.3–8.9 | — |
+| 0:49.1–0:53.6 | the icon and the subtitle | — |
+
+T7 keeps the interface, so three black boxes cover what debug mode adds: the coordinates and the version in the
+bottom-right corner, the item ID line in the book's tooltip, and an ID card whose name came out in Ukrainian in the
+English inventory. The texts are drawn into pictures first: a `CATextLayer` stays empty when AVFoundation renders
+offline on macOS. The sound is the game's own, quiet (about −30 to −55 dB a second, the fight louder); no music.
+
+**GIFs** come from the clips through `tools/media/gif.swift` (AVFoundation frames, ImageIO writes the GIF), 12 frames a
+second, 800 px wide, looping, into `docs/media/` for the README:
+
+```sh
+swiftc -O tools/media/gif.swift -o /tmp/tb-gif
+C=~/Downloads/pzTrailerRef/cuts
+/tmp/tb-gif $C/t1-first-click_take2.mp4 docs/media/g1-click.gif 1.4 5.8 12 800 380 240 1280 720
+/tmp/tb-gif $C/t4-zombies_take1.mp4 docs/media/g2-frozen.gif 3.0 7.8 12 800
+/tmp/tb-gif $C/t5-hearing_take2.mp4 docs/media/g3-hearing.gif 2.4 7.4 12 800 320 180 1280 720
+```
+
+G1 is 1.5 MB, G2 1.1 MB, G3 0.1 MB. The last four numbers crop the frame (x, y, width, height) before scaling.
 
 ## Open questions
 
