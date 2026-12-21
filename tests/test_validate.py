@@ -82,6 +82,14 @@ return M
         found = check_lua_source("local a = 1\n\nfunction f()\n")[0]
         self.assertEqual(found, [(3, "'function' is never closed")])
 
+    def test_non_ascii_text_in_a_string(self):
+        """The game's Lua shows "Мова" written as it is broken; its UTF-8 byte escapes and comments are fine."""
+        hint = "non-ASCII text in a string shows broken in the game's Lua (Kahlua)"
+        self.assertTrue(any(hint in m for m in errors('local a = "Language / Мова"\n')))
+        self.assertTrue(any(hint in m for m in errors("local a = [[Мова]]\n")))
+        self.assertEqual(errors('-- Мова\nlocal a = "\\208\\156\\208\\190\\208\\178\\208\\176" -- Мова\n'), [])
+        self.assertEqual(check_lua_source('\nlocal a = { "x", "й" }\n')[0][0][0], 2)
+
     def test_names_are_collected(self):
         _, names = check_lua_source("player:hasTrait(t)\n")
         self.assertIn(("hasTrait", 1), names)

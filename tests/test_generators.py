@@ -34,6 +34,12 @@ class GeneratorTests(unittest.TestCase):
         self.assertNotIn("RM_TotalBlindness_Audiobook_Author", english)
         self.assertEqual(gen_strings.lua_string('a "b"\\n'), '"a \\"b\\"\\\\n"')
 
+    def test_non_ascii_text_is_written_as_utf8_byte_escapes(self):
+        """The game's Lua keeps one byte per character of a literal: "Мова" as it is would show as "\\x1c>20"."""
+        self.assertEqual(gen_strings.lua_string("Мова 2"), '"\\208\\156\\208\\190\\208\\178\\208\\176 2"')
+        self.assertEqual(gen_strings.lua_string("…"), '"\\226\\128\\166"')
+        self.assertTrue(gen_strings.strings_lua().isascii(), "Strings.lua must be ASCII only")
+
     def test_every_audiobook_line_has_a_translation(self):
         import json
         import re

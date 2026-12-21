@@ -362,7 +362,9 @@ machine ([development.md → Packaging](development.md#packaging)):
 29. Main menu → Options → Language → Українська (restart the game if it asks). The Mods list describes the mod in
     Ukrainian; the trait reads «Повна сліпота»; the mod options, the sandbox page, the context menus and the halo
     texts («Я не бачу карти.») are Ukrainian. A braille book is «… (шрифт Брайля)», an audiobook «Аудіокнига: … для
-    початківців», and its chapters play in Ukrainian. Nothing shows a raw key such as `UI_TotalBlindness_…`.
+    початківців», and its chapters play in Ukrainian. Nothing shows a raw key such as `UI_TotalBlindness_…`, and
+    nothing shows symbols in place of letters, such as `>2=0 A;V?>B0` for «Повна сліпота» (fixed 2026-12-21:
+    `docs/game-api.md`, "Non-ASCII text in Lua").
 29a. The mod's language (owner, 2026-12-21). Options › Mods › Total Blindness: the first line is "Language / Мова"
     (by default "Game language / Як у грі"). With the game in Ukrainian pick **English** and apply in a running
     game: the mod's options (once reopened), the halo texts, the context menus, the trait's and the skill's names

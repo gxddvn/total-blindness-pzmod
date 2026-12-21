@@ -51,6 +51,10 @@ LUA_KEYWORDS = {"and", "break", "do", "else", "elseif", "end", "false", "for", "
 # is an error: the mod wraps such values with FigureSprites.wrap.
 REMAINDER_HINT = ("'%' in the game's Lua (Kahlua) is Java's remainder, negative for a negative left side: "
                   "use FigureSprites.wrap or keep the left side a plain name or a group without '-'")
+# The game's Lua compiler keeps one byte per character of a literal (LexState.save), so "о" (U+043E) shows as ">";
+# the tests' Lua 5.1 reads bytes and cannot show it (docs/game-api.md, "Non-ASCII text in Lua").
+NON_ASCII_HINT = ("non-ASCII text in a string shows broken in the game's Lua (Kahlua): write its UTF-8 bytes as "
+                  "decimal escapes, \"\\208\\156\" for \"М\" (tools/gen_strings.py lua_string)")
 WRONG_CASE_DIRS = {"Common", "Media", "Lua", "Client", "Server", "Shared", "Scripts", "Textures", "Sound", "UI"}
 PHASE_STATUSES = {"TODO", "IN PROGRESS", "BLOCKED", "COMPLETE"}
 
@@ -148,7 +152,7 @@ def lua_tokens(src):
             j = src.find(close, m.end())
             if j < 0:
                 raise LuaSyntaxError(line, "unterminated long string")
-            yield "string", "", line
+            yield "string", src[i:j + len(close)], line
             line += src.count("\n", i, j)
             i = j + len(close)
             continue
@@ -166,7 +170,7 @@ def lua_tokens(src):
                 j += 1
             if j >= n:
                 raise LuaSyntaxError(start_line, "unterminated string")
-            yield "string", "", start_line
+            yield "string", src[i:j + 1], start_line
             i = j + 1
             continue
         m = NAME.match(src, i)
@@ -197,7 +201,9 @@ def check_lua_source(src):
     try:
         for kind, value, line in lua_tokens(src):
             tokens.append((kind, value, line))
-            if kind == "op":
+            if kind == "string" and any(ord(char) > 127 for char in value):
+                errors.append((line, NON_ASCII_HINT))
+            elif kind == "op":
                 if value in "([{":
                     brackets.append((value, line, len(tokens) - 1))
                     if value == "(" and missing_global_called(tokens):

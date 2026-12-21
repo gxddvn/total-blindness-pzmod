@@ -232,8 +232,16 @@ translated texts can be reached:
   for Lua callers in `__classmetatables[X.class].__index` (workshop mods Bicycle and Gunworks do).
 - The mod list reads `mod.info` again each time (`getModInfo` → `ChooseGameInfo.readModInfo`) and shows
   `modInfo:getDescription()` (`ModInfoPanelDesc`, Lua).
-- Lua files are read as UTF-8 (`IndieFileLoader.getStreamReader`), so Cyrillic literals are safe. A mod cannot write
-  its own files: Lua's file writer writes under `~/Zomboid/Lua/` only (no `getModFileWriter` in B42).
+- **Non-ASCII text in Lua** `[bytecode]` (42.23, `org/luaj/kahluafork/compiler/LexState`). Lua files are read as
+  UTF-8 (`IndieFileLoader.getStreamReader`), but the compiler keeps one byte per character of a literal
+  (`save(int)`: `i2b` into a `byte[]`) and decodes the bytes as UTF-8 at the end (`newstring`). A Cyrillic letter
+  therefore shows as the low byte of its code: «Повна сліпота» became `>2=0 A;V?>B0` (owner's videos, 2026-12-21;
+  «П», U+041F, became the invisible 0x1F). A `\ddd` escape (up to 255, `read_string`) goes through `save` as that
+  byte, so UTF-8 bytes written as escapes come out whole: `"\208\156"` is «М», in the game and in real Lua 5.1 alike.
+  `tools/gen_strings.py` writes `Strings.lua` that way, and `tools/validate.py` fails any string with non-ASCII text.
+  Comments are not kept, so non-ASCII there is harmless. The unit tests' Lua 5.1 reads bytes and cannot show this.
+- A mod cannot write its own files: Lua's file writer writes under `~/Zomboid/Lua/` only (no `getModFileWriter` in
+  B42).
 - Mod options: `PZAPI.ModOptions:load()` runs when the options screen is built (`MainOptions:addModOptionsPanel`),
   which then names each option with `getText(option.name)`; a combobox shows no tooltip; `onChangeApply(option,
   index)` comes before `option.selected` changes. Saved in `GameFile.MOD_OPTIONS` (`~/Zomboid/Lua/`).

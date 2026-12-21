@@ -11,9 +11,16 @@ local Log = require("TotalBlindness/Log")
 
 local PlayerOptions = {}
 
-PlayerOptions.LANGUAGE_NAME = "Language / Мова"
----In the order of Lang.CHOICES: the game saves the index.
-PlayerOptions.LANGUAGE_VALUES = { "Game language / Як у грі", "English", "Українська" }
+-- Non-ASCII letters are UTF-8 byte escapes, as in Strings.lua: written as they are, the game shows them broken
+-- (docs/game-api.md, "Non-ASCII text in Lua").
+---"Language / Мова"
+PlayerOptions.LANGUAGE_NAME = "Language / \208\156\208\190\208\178\208\176"
+---In the order of Lang.CHOICES: the game saves the index. "Game language / Як у грі", "English", "Українська".
+PlayerOptions.LANGUAGE_VALUES = {
+    "Game language / \208\175\208\186 \209\131 \208\179\209\128\209\150",
+    "English",
+    "\208\163\208\186\209\128\208\176\209\151\208\189\209\129\209\140\208\186\208\176",
+}
 
 -- relabel() names everything in the mod's language. The options screen reads the names when it is built, right
 -- after the saved values are loaded (MainOptions:addModOptionsPanel), through getText, which gives back a text
