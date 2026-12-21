@@ -58,7 +58,10 @@ The owner asked for the clips to play themselves (2026-12-21): «щоб я за�
   and turns them to face the scene;
 - dresses them in the trailer's clothes (jeans, black jacket, black shoes: the look of concept D11; what is worn
   already stays), gives a baseball bat for the fight, raises Echolocation to 10, switches automatic clicks and the
-  mod's debug numbers off, turns god mode on and stops zombies from attacking (they come close and stand);
+  mod's debug numbers off, turns god mode on and stops zombies from attacking (they come close and stand; t7 has
+  no zombies and skips both, so their badges stay off its screen);
+- switches the debug cheat **Invisible** off while it plays: with it on, zombies never see the character, so they
+  stand where they appear and make no sound the mod could show;
 - hides the interface (not for t7), plays its steps, then puts all of that back, removes the zombies it made and says
   how long it took. A movement key (WASD) stops a scene at once; so does "Stop the scene" in the same menu.
 
@@ -68,7 +71,7 @@ The owner asked for the clips to play themselves (2026-12-21): «щоб я за�
 | T2 House | a route through the house | a click, then walks the route with a click every 2.5 s, a last click |
 | T3 Street | a route from the door into the street | the same, a click every 2 s |
 | T4 Zombies | a place and a target | 4 zombies at the target; three clicks 3 s apart show them closer each time |
-| T5 Hearing | a place and a target behind a wall | 3 zombies at the target, no click, 10 s of listening |
+| T5 Hearing | a place and a target behind a wall | 3 zombies at the target walk up to the character, no click, 10 s of listening |
 | T6 Fight | a place and a target | 2 zombies at the target, a click, then walks up (a click every 2 s), swings at standing ones and stomps fallen ones, up to 30 s |
 | T7 Living blind | a place | interface on: reads a braille book for 6 s, then tries a paper map ("can't see the map") |
 
@@ -85,16 +88,34 @@ point to point. **Routes: walk / sneak** switches the tempo for both routes: sne
 crouching look (running can't be scripted: the game takes it from the keyboard every frame).
 
 **Recording a clip.** Zoom the camera, start `Cmd+Shift+5` (in its Options, turn "Show Mouse Pointer" off), pick the
-scene's Play, keep the hands off the keyboard until it says it is done, stop the recording. The black start and the
-end are trimmed when the trailer is cut. A scene removes its own zombies and the bodies of those it killed; "Remove
-the zombies and bodies near me" clears anything else left between takes.
+scene's Play, keep the hands off the keyboard until it says it is done, stop the recording. On Windows the Xbox Game
+Bar records instead (`Win+Alt+R` starts and stops; one long recording for many scenes is fine, Claude finds each
+take by the hidden interface and the "done after" line); it shows the game's own pointer, so move the mouse into a
+corner right after Play. The black start and the end are trimmed when the trailer is cut. A scene removes its own
+zombies and the bodies of those it killed; "Remove the zombies and bodies near me" clears anything else left between
+takes.
 
 **GIFs come from the same recordings**: G1 from T1, G2 from T4, G3 from T5 (ffmpeg, no separate takes). The photo
 mode's GIF frames stay as a fallback.
 
-**Checked against the game's code, not yet in the game.** Swings are vanilla's own attack call (`DoAttack`, what a
-mouse click triggers), stomps the shove with a zombie on the floor, walking vanilla's "Walk to" path-finding. On the
-first run of each scene, watch `console.txt` for lines starting with `[TotalBlindnessDirector]`.
+Swings are vanilla's own attack call (`DoAttack`, what a mouse click triggers), stomps the shove with a zombie on
+the floor, walking vanilla's "Walk to" path-finding. `console.txt` has a line starting with
+`[TotalBlindnessDirector]` for each step that can go wrong.
+
+**First shoot, 2026-12-21 (Windows laptop, Game Bar, the first run of the director in the game).** T2 (the house
+take), T3, T4 and T6 came out usable; Claude cut them into `~/Downloads/pzTrailerRef/cuts/`. What it taught:
+
+- **Clear the area before every take** ("Remove the zombies and bodies near me"): zombies left from earlier tests
+  stood in almost every scene, and T1 had five of them instead of its black start. T1 goes in a furnished room.
+- **The cheat Invisible** was on: the zombies never came, and T5 stayed black for 10 s. The director now switches it
+  off, and T5's zombies walk up to the character (a standing zombie is heard in 2 % of the mod's polls, a coming one
+  in 35 %).
+- **T7 shows the interface**, so the game runs in English, and the Lua console, the FPS counter and the debug
+  cheats (Build, the extended health panel) are off. The coordinates and the version in the bottom-right corner of
+  debug mode are covered in the cut. The book never opened in that take and nothing said why; the scene now logs
+  the reading check and says "the book did not open" when it fails.
+- Game Bar recorded about 23 frames a second; set its video frame rate to 60 if the game keeps up.
+- Not yet re-shot: T1, T5 and T7.
 
 ## Screenshots (8–10, for Steam, Nexus and the README)
 
