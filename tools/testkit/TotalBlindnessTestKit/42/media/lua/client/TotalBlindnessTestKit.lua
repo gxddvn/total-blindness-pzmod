@@ -158,15 +158,23 @@ function TestKit.setGod(player, on)
     say(player, "god mode " .. (on and "on" or "off"))
 end
 
-function TestKit.setLevel(player, level)
+-- As vanilla's debug stats panel (ISStatsAndBody). Returns the level before, or nil without the perk.
+local function setPerkLevel(player, level)
     local perk = Perks and Perks.Echolocation
     if perk == nil then
+        return nil
+    end
+    local before = player:getPerkLevel(perk)
+    player:setPerkLevelDebug(perk, level)
+    player:getXp():setXPToLevel(perk, level)
+    return before
+end
+
+function TestKit.setLevel(player, level)
+    if setPerkLevel(player, level) == nil then
         say(player, "Perks.Echolocation is missing")
         return
     end
-    -- as vanilla's debug stats panel (ISStatsAndBody)
-    player:setPerkLevelDebug(perk, level)
-    player:getXp():setXPToLevel(perk, level)
     say(player, "Echolocation " .. level)
 end
 
@@ -279,6 +287,7 @@ TestKit.BURSTS = {
 }
 
 local SPREAD = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 } }
+local PHOTO_LEVEL = 10 -- Echolocation for every shot: the widest wave (16 tiles by default)
 
 local photoJobs = {}   -- { at = ms, run = function }, run by onTick in time order
 local photoSession = nil
@@ -313,11 +322,15 @@ local function waveMs(player)
     return ok and type(ms) == "number" and ms or 1000
 end
 
--- Hides the interface, the mod's debug numbers and automatic clicks for the shot; finishPhotos puts them back.
-local function beginPhotos(player, keepUI)
+-- Hides the interface, the mod's debug numbers and automatic clicks for the shot; finishPhotos puts them back,
+-- with the Echolocation level takePhotos raised.
+local function beginPhotos()
+    if photoSession == nil then
+        return
+    end
+    local player, keepUI = photoSession.player, photoSession.keepUI
     local Controller, Config = modModule("EcholocationController"), modModule("Config")
     local index = player:getPlayerNum()
-    photoSession = { player = player, keepUI = keepUI, saved = {} }
     if Controller ~= nil then
         photoSession.auto = Controller.isAutomatic(index)
         Controller.setAutomatic(index, false)
@@ -329,6 +342,7 @@ local function beginPhotos(player, keepUI)
     end
     if not keepUI then
         ISUIHandler.setVisibleAllUI(false)
+        photoSession.hidden = true
     end
 end
 
@@ -338,8 +352,11 @@ local function finishPhotos()
         return
     end
     photoSession = nil
-    if not session.keepUI then
+    if session.hidden then
         ISUIHandler.setVisibleAllUI(true)
+    end
+    if session.level ~= nil and session.level ~= PHOTO_LEVEL then
+        setPerkLevel(session.player, session.level)
     end
     if session.config ~= nil then
         session.config.debugOverlay = session.overlay
@@ -388,6 +405,10 @@ function TestKit.takePhotos(player, square, spec)
         say(player, "photos still running")
         return
     end
+    -- the widest picture for the shot; finishPhotos gives the character their level back. Raised before the wave's
+    -- timing below is worked out, which depends on it.
+    photoSession = { player = player, keepUI = spec.keepUI, saved = {} }
+    photoSession.level = setPerkLevel(player, PHOTO_LEVEL)
     if spec.zombies or spec.car then
         stage(player, square, spec)
     end
@@ -396,7 +417,7 @@ function TestKit.takePhotos(player, square, spec)
     local start = math.max(300, spec.wait or 300) -- the context menu is closed by then
     local ready = 450                                -- the interface is hidden at 250 ms; a frame later it is gone
     local first = start
-    later(250, function() beginPhotos(player, spec.keepUI) end)
+    later(250, beginPhotos)
     if spec.pulse then
         later(start, function() pulse(player) end)
         if spec.second then

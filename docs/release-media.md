@@ -29,10 +29,20 @@ for S3, S5 and the GIFs. The kit:
   `s1-room-123456.png`, or `g1-click-123456-001.png` and on for GIF frames);
 - puts everything back and says how many photos it saved.
 
-Before shooting, set Echolocation to level 10 (Total Blindness test › Echolocation level) for the widest picture,
-and zoom the camera the way you want it. S7 (fight) and the GIF bursts take a few seconds: keep playing while they
-run. S9 and S10 are menus outside the game world: take those with `Cmd+Shift+4`. Retakes never overwrite: each run
-gets its own number.
+The kit raises Echolocation to level 10 for each shot (the widest wave, 16 tiles) and gives the character their
+level back afterwards. Zoom the camera the way you want it before picking the shot.
+
+Lessons from the first shoot (2026-11-06): the level was 1 then (a 5-tile wave, so G1 and G2 caught nothing),
+which the kit now fixes itself. Beyond that:
+
+- S1, S6 and G1 need a furnished house: in an open field the wave has nothing to show.
+- S4 needs the camera zoomed in on the character.
+- S8: close the debug menu first; it was over the inventory.
+- G2: click a spot 4–6 tiles from you, inside the wave's reach.
+- Run the game fullscreen at 1920×1080 if the Mac offers it; the shots come out at the game window's size.
+
+S7 (fight) and the GIF bursts take a few seconds: keep playing while they run. S9 and S10 are menus outside the
+game world: take those with `Cmd+Shift+4`. Retakes never overwrite: each run gets its own number.
 
 **First time:** take S1 once and say "done". Claude checks the file in `~/Zomboid/Screenshots/` (that the game saved
 it, that it is 1920×1080, without the interface) before you shoot the rest. The game's screenshot function is not
