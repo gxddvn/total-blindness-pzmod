@@ -14,7 +14,11 @@
 --- * a stomp: setDoShove(true), then DoAttack(0), as the shove key does [bytecode: updateInternal2 sets doShove,
 ---   CombatManager.pressedAttack reads it];
 --- * clothes: setWornItem(item:getBodyLocation(), item), as vanilla's trailer scenarios (Trailer3Scenario_Building);
---- * zombies removed as vanilla's "Remove all zombies" (DebugContextMenu.OnRemoveAllZombies).
+--- * zombies removed as vanilla's "Remove all zombies" (DebugContextMenu.OnRemoveAllZombies);
+--- * a zombie sent to the character: IsoZombie.pathToCharacter, as the engine's own chase;
+--- * reading: ISReadABook queued as vanilla's "Read" does (ISInventoryPaneContextMenu.readItem).
+---The debug cheat "Invisible" hides the character from the zombies (they stand where they appear and make no noise
+---the mod could hear), so a scene switches it off and puts it back (the first Windows shoot, 2026-12-21).
 local TestKit = require("TotalBlindnessTestKit")
 local Logic = require("TotalBlindnessDirectorLogic")
 
@@ -52,16 +56,18 @@ Director.SCENES = {
       steps = { { kind = "wait", ms = 1500 }, { kind = "zombies", count = 4 }, { kind = "wait", ms = 1500 },
           { kind = "click" }, { kind = "wait", ms = 3000 }, { kind = "click" }, { kind = "wait", ms = 3000 },
           { kind = "click" }, { kind = "wait", ms = 2500 } } },
-    { id = "t5-hearing", label = "T5 Hearing: 3 zombies at the target (behind a wall), no click, 10 s",
+    -- the zombies walk up: one standing still is heard 2 % of polls (Config.hearing.chanceIdle), one coming 35 %
+    { id = "t5-hearing", label = "T5 Hearing: 3 zombies at the target (behind a wall) walk up, no click, 10 s",
       needs = "place", target = true,
-      steps = { { kind = "wait", ms = 1500 }, { kind = "zombies", count = 3 }, { kind = "wait", ms = 10000 } } },
+      steps = { { kind = "wait", ms = 1500 }, { kind = "zombies", count = 3, come = true },
+          { kind = "wait", ms = 10000 } } },
     { id = "t6-fight", label = "T6 Fight: 2 zombies at the target, walks up with a bat and beats them",
       needs = "place", target = true, weapon = true,
       steps = { { kind = "wait", ms = 1500 }, { kind = "zombies", count = 2 }, { kind = "wait", ms = 1000 },
           { kind = "click" }, { kind = "fight", timeout = 30000, clickEvery = 2000 }, { kind = "wait", ms = 2500 } } },
     { id = "t7-living", label = "T7 Living blind: reads braille, then tries a paper map (interface on)",
       needs = "place", keepUI = true,
-      steps = { { kind = "wait", ms = 1000 }, { kind = "read" }, { kind = "wait", ms = 6000 },
+      steps = { { kind = "wait", ms = 1000 }, { kind = "read" }, { kind = "wait", ms = 5000 },
           { kind = "stopActions" }, { kind = "map" }, { kind = "wait", ms = 3500 } } },
 }
 
@@ -280,6 +286,13 @@ HANDLERS.zombies = {
             end
         end
         print(TAG .. made .. " zombie(s) at " .. s.target.x .. "," .. s.target.y .. "," .. s.target.z)
+        -- step.come: sent to the character at once, so a zombie that cannot see them (behind a wall) still comes and
+        -- is heard on the way
+        if step.come then
+            for _, zombie in ipairs(s.spawned) do
+                try("zombie walks up", function() zombie:pathToCharacter(s.player) end)
+            end
+        end
     end,
 }
 
@@ -386,15 +399,42 @@ HANDLERS.fight = {
     end,
 }
 
+-- The book did not open in the first Windows shoot (2026-12-21) and nothing said why, so the step queues the action
+-- itself, logs what decides it (ISReadABook:isValid, the light, the pages) and after a second says whether the
+-- character is reading. It takes that second of the scene's reading time.
+local READ_CHECK = 1000 -- ms
+
 HANDLERS.read = {
     start = function(_, s)
-        local inventory = s.player:getInventory()
+        local player = s.player
+        local inventory = player:getInventory()
         local book = findItem(inventory, Director.BOOK) or inventory:AddItem(Director.BOOK)
-        if book ~= nil then
-            ISInventoryPaneContextMenu.readItem(book, s.player:getPlayerNum())
-        else
-            print(TAG .. "no " .. Director.BOOK)
+        if book == nil then
+            say(player, "no " .. Director.BOOK)
+            return
         end
+        local action = ISReadABook:new(player, book)
+        s.reading = action
+        local ok, valid = pcall(function() return action:isValid() end)
+        print(TAG .. "read " .. Director.BOOK .. ": valid " .. tostring(ok and valid or ("error " .. tostring(valid)))
+            .. ", too dark " .. tostring(player:tooDarkToRead()) .. ", pages " .. book:getAlreadyReadPages() .. "/"
+            .. book:getNumberOfPages() .. ", " .. math.floor(action.maxTime or 0) .. " ticks")
+        ISTimedActionQueue.add(action)
+    end,
+    update = function(_, s, ms)
+        if ms < READ_CHECK then
+            return false
+        end
+        if s.reading ~= nil then
+            local queued = ISTimedActionQueue.hasAction(s.reading)
+            local reading = s.player:isReading()
+            print(TAG .. "read after " .. READ_CHECK .. " ms: queued " .. tostring(queued) .. ", reading "
+                .. tostring(reading))
+            if not reading then
+                say(s.player, "the book did not open (see console.txt)")
+            end
+        end
+        return true
     end,
 }
 
@@ -449,6 +489,9 @@ local function finish(reason)
     if r.dontAttack ~= nil then
         try("zombies attack", function() player:setZombiesDontAttack(r.dontAttack) end)
     end
+    if r.invisible then
+        try("invisible", function() player:setInvisible(true) end)
+    end
     if r.sneaking ~= nil then
         try("sneaking", function() player:setSneaking(r.sneaking) end)
     end
@@ -490,13 +533,21 @@ local function begin(s)
         r.config, r.overlay = Config, Config.debugOverlay
         Config.debugOverlay = false
     end
-    r.god = player:isGodMod()
-    r.dontAttack = player:isZombiesDontAttack()
+    r.invisible = player:isInvisible()
+    if r.invisible then
+        player:setInvisible(false) -- the zombies must see the character to come (see the header)
+        print(TAG .. "Invisible switched off for the scene")
+    end
     r.sneaking = player:isSneaking()
     r.primary, r.secondary = player:getPrimaryHandItem(), player:getSecondaryHandItem()
     r.hands = true
-    player:setGodMod(true)
-    player:setZombiesDontAttack(true) -- they come and stand close; a hit reaction would stop the character's swing
+    -- an interface scene (t7) has no zombies, and god mode would show its badge on screen
+    if not s.spec.keepUI then
+        r.god = player:isGodMod()
+        r.dontAttack = player:isZombiesDontAttack()
+        player:setGodMod(true)
+        player:setZombiesDontAttack(true) -- they come and stand close; a hit reaction would stop the swing
+    end
     stopWalking(player)
     dress(player)
     if s.spec.weapon then
