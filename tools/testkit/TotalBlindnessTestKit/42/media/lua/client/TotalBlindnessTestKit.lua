@@ -169,6 +169,7 @@ local function setPerkLevel(player, level)
     player:getXp():setXPToLevel(perk, level)
     return before
 end
+TestKit.setPerkLevel = setPerkLevel -- the director (TotalBlindnessDirector.lua) raises it for its scenes too
 
 function TestKit.setLevel(player, level)
     if setPerkLevel(player, level) == nil then
@@ -216,11 +217,13 @@ function TestKit.giveSerum(player)
     say(player, "a serum in your inventory")
 end
 
--- addZombiesInOutfit's arguments as vanilla's horde spawner passes them (ISSpawnHordeUI:onSpawn).
+-- addZombiesInOutfit's arguments as vanilla's horde spawner passes them (ISSpawnHordeUI:onSpawn). Returns the
+-- ArrayList of the zombies it made [bytecode: every overload returns one], which the director removes again.
 local function addZombie(square, knockedDown, crawler)
-    addZombiesInOutfit(square:getX(), square:getY(), square:getZ(), 1, nil, nil, crawler, false, false,
+    return addZombiesInOutfit(square:getX(), square:getY(), square:getZ(), 1, nil, nil, crawler, false, false,
         knockedDown, false, false, 1, false, 0, false, false)
 end
+TestKit.addZombie = addZombie
 
 function TestKit.spawnZombies(player, square, count, knockedDown, crawler)
     for _ = 1, count do
@@ -295,6 +298,12 @@ local photoSession = nil
 local function modModule(name)
     local ok, module = pcall(require, "TotalBlindness/" .. name)
     return ok and type(module) == "table" and module or nil
+end
+TestKit.modModule = modModule
+
+---Whether a photo preset is running (the director waits for it, and the photo mode for a scene).
+function TestKit.photosRunning()
+    return photoSession ~= nil
 end
 
 local function later(ms, run)
@@ -403,6 +412,10 @@ end
 function TestKit.takePhotos(player, square, spec)
     if photoSession ~= nil then
         say(player, "photos still running")
+        return
+    end
+    if TestKit.sceneRunning ~= nil and TestKit.sceneRunning() then
+        say(player, "a trailer scene is running")
         return
     end
     -- the widest picture for the shot; finishPhotos gives the character their level back. Raised before the wave's

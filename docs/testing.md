@@ -27,7 +27,9 @@ from before is in `~/Zomboid/SaveBackups/Sandbox/`).
   once** for the options the steps switch (click pause, automatic shortest interval, running-car tiles, the serum's
   chance and guaranteed injection, the surgery chance), changed at once and saved with the world. The debug
   menu's own sandbox editor reaches the mod only after a reload. "Lay the test bags again" gives a fresh set.
-- Its lines in `console.txt` start with `[TotalBlindnessTestKit]`.
+- **Right-click anywhere → Total Blindness trailer:** the director, which plays the trailer's clips by itself
+  (`docs/release-media.md`, "Director: trailer scenes").
+- Its lines in `console.txt` start with `[TotalBlindnessTestKit]` (the director's with `[TotalBlindnessDirector]`).
 
 ## What to send back
 

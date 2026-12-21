@@ -11,8 +11,8 @@ the backup, not the main act.
   frame. Stage a scene with the test kit (`tools/testkit`: zombies, a car, items), close its menus, then record.
 - **Keep the picture lit** while recording: in the mod's options set Automatic echolocation on with the interval at
   0.5–1 s, so the scene redraws all the time. Turn it off for the shots that show a single manual click (K).
-- **Capture**: stills and GIF frames come from the test kit's photo mode (below). Trailer clips: macOS
-  `Cmd+Shift+5` records the screen or a part of it to `.mov`.
+- **Capture**: stills and GIF frames come from the test kit's photo mode (below). Trailer clips: the test kit's
+  director plays each one by itself (below) while macOS `Cmd+Shift+5` records the screen or a part of it to `.mov`.
 - **Where**: one folder, e.g. `~/Desktop/tb-media/`, with the file names below. Send the folder path; Claude does
   the rest (crops, GIFs, sizes). GIFs need `ffmpeg`, which this Mac doesn't have yet; Claude asks before installing it.
 
@@ -48,6 +48,54 @@ game world: take those with `Cmd+Shift+4`. Retakes never overwrite: each run get
 it, that it is 1920×1080, without the interface) before you shoot the rest. The game's screenshot function is not
 used by any vanilla Lua, so this one check comes first.
 
+## Director: trailer scenes (clips t1–t7)
+
+The owner asked for the clips to play themselves (2026-12-21): «щоб я зайшов, включив запис екрану, просто в дебазі
+вибрав ... сценарій ... і гра і персонаж сам все зробив». The test kit's director does that: right-click the world ›
+**Total Blindness trailer** › a scene › **Play**. A scene:
+
+- takes the character to the place saved for it (or plays where they stand), waits until the world there has loaded
+  and turns them to face the scene;
+- dresses them in the trailer's clothes (jeans, black jacket, black shoes: the look of concept D11; what is worn
+  already stays), gives a baseball bat for the fight, raises Echolocation to 10, switches automatic clicks and the
+  mod's debug numbers off, turns god mode on and stops zombies from attacking (they come close and stand);
+- hides the interface (not for t7), plays its steps, then puts all of that back, removes the zombies it made and says
+  how long it took. A movement key (WASD) stops a scene at once; so does "Stop the scene" in the same menu.
+
+| Scene | Needs | What it plays |
+|---|---|---|
+| T1 First click | a place in a furnished room | 2 s of black, one click, 5 s for the wave and the fade |
+| T2 House | a route through the house | a click, then walks the route with a click every 2.5 s, a last click |
+| T3 Street | a route from the door into the street | the same, a click every 2 s |
+| T4 Zombies | a place and a target | 4 zombies at the target; three clicks 3 s apart show them closer each time |
+| T5 Hearing | a place and a target behind a wall | 3 zombies at the target, no click, 10 s of listening |
+| T6 Fight | a place and a target | 2 zombies at the target, a click, then walks up (a click every 2 s), swings at standing ones and stomps fallen ones, up to 30 s |
+| T7 Living blind | a place | interface on: reads a braille book for 6 s, then tries a paper map ("can't see the map") |
+
+**Saving a place.** Stand where the camera should start, face the way the scene should look, and right-click the
+square where the zombies should appear (T4–T6), then **Save the place**. Without a saved place a scene plays where
+the character stands, with the zombies on the square right-clicked to open the menu, or 8 tiles ahead. **Teleport to
+its place** goes there without playing; **Forget its place** clears it. Places and routes are kept in the character's
+save.
+
+**Recording a route (T2, T3).** Stand at the start, **Record the route from here**, walk it the way the clip should
+go (open the doors on the way and leave them open: the walk path-finds between the points), then
+right-click › **Stop the route**. A point is kept every 3 tiles and on every floor change; the scene path-finds from
+point to point. **Routes: walk / sneak** switches the tempo for both routes: sneaking is slower and shows the
+crouching look (running can't be scripted: the game takes it from the keyboard every frame).
+
+**Recording a clip.** Zoom the camera, start `Cmd+Shift+5` (in its Options, turn "Show Mouse Pointer" off), pick the
+scene's Play, keep the hands off the keyboard until it says it is done, stop the recording. The black start and the
+end are trimmed when the trailer is cut. A scene removes its own zombies and the bodies of those it killed; "Remove
+the zombies and bodies near me" clears anything else left between takes.
+
+**GIFs come from the same recordings**: G1 from T1, G2 from T4, G3 from T5 (ffmpeg, no separate takes). The photo
+mode's GIF frames stay as a fallback.
+
+**Checked against the game's code, not yet in the game.** Swings are vanilla's own attack call (`DoAttack`, what a
+mouse click triggers), stomps the shove with a zombie on the floor, walking vanilla's "Walk to" path-finding. On the
+first run of each scene, watch `console.txt` for lines starting with `[TotalBlindnessDirector]`.
+
 ## Screenshots (8–10, for Steam, Nexus and the README)
 
 | # | File | Scene | What must be visible |
@@ -63,21 +111,26 @@ used by any vanilla Lua, so this one check comes first.
 | S9 | `s9-trait.png` | Character creation, traits screen | Total Blindness selected, its +12 and its tooltip |
 | S10 | `s10-options.png` | Sandbox options, the Total Blindness page | the mod's settings |
 
+**Both languages.** S8, S9 and S10 show the game's own interface: take each twice, with the game in English and in
+Ukrainian (the language in the game's Options, then a restart), as `s8-braille-en.png` and `s8-braille-ua.png` and so
+on. The other shots have no text in them and serve both languages.
+
 Optional: `s11-car.png`, the echo of a running engine from inside a car; `s12-serum.png`, the Optic Nerve Serum
 with its tooltip.
 
 ## Trailer (about 45 s, for YouTube, embedded on Steam and Nexus)
 
 Record each clip separately, 5–10 s each, a little longer than its slot; Claude or the owner cuts them together.
+The director's scenes T1–T7 (above) play these clips; the file names stay as below.
 Sound matters: keep the game's sound on, the clicks are part of the mod.
 
-| Time | Clip file | What happens | On-screen text |
+| Time | Clip file | What happens | On-screen text (EN / UA) |
 |---|---|---|---|
-| 0:00–0:05 | `t1-first-click.mov` | Black screen. One click (K): the wave reveals a room, then it fades | "You are blind." |
+| 0:00–0:05 | `t1-first-click.mov` | Black screen. One click (K): the wave reveals a room, then it fades | "You are blind." / «Ти не бачиш.» |
 | 0:05–0:12 | `t2-house.mov` | Walking through the house, clicking now and then: rooms appear and fade | — |
 | 0:12–0:18 | `t3-street.mov` | Out of the door into the street: car, trees, fences in the wave | — |
-| 0:18–0:26 | `t4-zombies.mov` | A click shows frozen zombies; they move in the dark; the next click shows them closer | "Seeing costs noise." |
-| 0:26–0:32 | `t5-hearing.mov` | Standing still: a groan behind a wall shows a zombie's silhouette; rings of unknown sounds | "Listen." |
+| 0:18–0:26 | `t4-zombies.mov` | A click shows frozen zombies; they move in the dark; the next click shows them closer | "Seeing costs noise." / «Бачити — значить шуміти.» |
+| 0:26–0:32 | `t5-hearing.mov` | Standing still: a groan behind a wall shows a zombie's silhouette; rings of unknown sounds | "Listen." / «Слухай.» |
 | 0:32–0:38 | `t6-fight.mov` | A fight: each strike's echo shows the zombie reel and fall | — |
 | 0:38–0:43 | `t7-living.mov` | A braille book read, an audiobook on a CD player, the map refusing to open | — |
 | 0:43–0:48 | title card (Claude makes it) | the icon, "Total Blindness", "Project Zomboid · Build 42 · Steam Workshop" | — |
@@ -96,6 +149,9 @@ Claude turns these into GIFs about 800 px wide, small enough for GitHub (under ~
 
 Claude cuts it with `ffmpeg` (owner's choice, 2026-11-04): trims the clips to their slots, adds the on-screen
 texts and the title card (made from `docs/art/`), keeps the game's sound, and exports a 1080p MP4 for YouTube.
+The mod is in English and Ukrainian (the owner, 2026-12-21: «в нас повинно бути на укр та на англ»), so the same
+cut is exported twice: `trailer-en.mp4` and `trailer-ua.mp4`, differing only in the on-screen texts. The Ukrainian
+texts in the table are drafts for the owner to approve.
 `ffmpeg` gets installed (Homebrew) when the clips arrive.
 
 ## Open questions
