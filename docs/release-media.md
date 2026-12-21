@@ -121,8 +121,9 @@ silhouettes) came out right: `t1-first-click_take2.mp4` and `t5-hearing_take2.mp
 real fault: the book did open, but the progress bar and the text above the head ("I can't see a map.") were drawn
 under the character's figure, at the height the game gives them, where the figure's head is. The mod's world is now
 drawn in the game's text pass, under the game's own text above heads and the progress bar, and the bar is lifted
-above the figure's head (`WorldLayer`). Text above the head shows over the top of the head. T7 is shot again after
-this change.
+above the figure's head (`WorldLayer`). Text above the head shows over the top of the head. T7 was shot again after
+this change (`t7-living_take3.mp4`, 9 s): the bar shows above the head while the book is read, and "I can't see a
+map." over the head. The figure reads standing, with no book in its hands; a reading pose is in the backlog.
 
 ## Screenshots (8–10, for Steam, Nexus and the README)
 
