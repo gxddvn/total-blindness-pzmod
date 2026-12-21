@@ -147,6 +147,59 @@ on. The other shots have no text in them and serve both languages.
 Optional: `s11-car.png`, the echo of a running engine from inside a car; `s12-serum.png`, the Optic Nerve Serum
 with its tooltip.
 
+**S1–S8 taken from the trailer recordings (2026-12-21).** The clips are 1920×1080, so the photo mode was not needed
+for the shots without text. `tools/media/still.swift` takes one exact frame as a PNG, blacks out the FPS counter and
+debug lines, and crops. The files are in `docs/media/screenshots/`:
+
+| # | Clip, second | Size | Note |
+|---|---|---|---|
+| S1 | `t1-first-click_take2`, 2.8 | 1920×1080 | the room at the wave's full reach |
+| S2 | `t3-street_take1`, 25.0 | 1920×1080 | the car, a pole, fences, a café's tables, zombies |
+| S3 | `t4-zombies_take1`, 7.2 | 1920×1080 | the frozen group with red outlines |
+| S4 | `t7-living_take3`, 4.05 | 1280×720 | the figure up close; no weapon in hand, an empty progress bar above the head |
+| S5 | `t5-hearing_take2`, 6.0 | 1280×720 | three zombies heard as they walk up |
+| S6 | `t2-house_take2`, 0.6 | 1280×720 | the remembered outlines of the house, faint; no usual route in the frame |
+| S7 | `t6-fight_take1`, 7.6 | 1920×1080 | a zombie falling under a tree in the strike's echo |
+| S8 | `t7-living_take3`, 6.5 | 1280×720 | English only: the braille book and its tooltip, "I can't see a map." |
+
+```sh
+swiftc -O tools/media/still.swift -o /tmp/tb-still
+C=~/Downloads/pzTrailerRef/cuts; O=docs/media/screenshots; F=0,0,60,22
+/tmp/tb-still $C/t1-first-click_take2.mp4 $O/s1-room.png 2.8 --black $F
+/tmp/tb-still $C/t3-street_take1.mp4 $O/s2-street.png 25.0 --black $F
+/tmp/tb-still $C/t4-zombies_take1.mp4 $O/s3-zombies.png 7.2 --black $F
+/tmp/tb-still $C/t7-living_take3.mp4 $O/s4-self.png 4.05 --crop 320,250,1280,720
+/tmp/tb-still $C/t5-hearing_take2.mp4 $O/s5-hearing.png 6.0 --crop 380,160,1280,720
+/tmp/tb-still $C/t2-house_take2.mp4 $O/s6-memory.png 0.6 --crop 290,50,1280,720
+/tmp/tb-still $C/t6-fight_take1.mp4 $O/s7-fight.png 7.6 --black $F
+/tmp/tb-still $C/t7-living_take3.mp4 $O/s8-braille-en.png 6.5 --black 479,110,250,17 --black 356,71,240,19 \
+  --crop 300,0,1280,720
+```
+
+**The menus, from the owner's short recordings (2026-12-21, 18:06–18:33).** The menus are 1920×1080 and the FPS
+counter is masked again. The sandbox screen's `*DEV*` preset button only shows in debug mode, so it is masked too.
+In the braille shot, the debug `ID:` line of the tooltip is masked:
+
+| File | Recording, second | Size |
+|---|---|---|
+| `s8-braille-ua.png` | `18-32-27`, 3.5 | 1280×720 |
+| `s10-options-en.png` | `18-06-06`, 47.5 | 1920×1080 |
+| `s10-options-ua.png` | `18-22-57`, 0.5 | 1920×1080 |
+
+```sh
+R=~/Downloads/pzTrailerRef/"Project Zomboid 2026-12-21"; O=docs/media/screenshots; F=0,0,60,22
+/tmp/tb-still "$R 18-32-27.mp4" $O/s8-braille-ua.png 3.5 --black 530,161,222,16 --crop 300,0,1280,720
+/tmp/tb-still "$R 18-06-06.mp4" $O/s10-options-en.png 47.5 --black $F --black 1092,1044,56,28
+/tmp/tb-still "$R 18-22-57.mp4" $O/s10-options-ua.png 0.5 --black $F --black 1135,1044,56,28
+```
+
+**Still to take: `s9-trait-en` and `s9-trait-ua`.** The Ukrainian traits screen recorded on 2026-12-21
+(`18-23-31`) showed «Повна сліпота» as `>2=0 A;V?>B0`. Its description in the tooltip and the mod's description in
+the Mods list (`18-33-37`) were broken the same way. The cause was the mod's code: the game's Lua keeps one byte per
+character of a text written in a Lua file (`docs/game-api.md`, "Non-ASCII text in Lua"). Fixed the same day.
+Take S9 again once the fixed mod is installed: the game in Ukrainian for `-ua`, then in English for `-en`, debug
+mode and the FPS counter off.
+
 ## Trailer (about 45 s, for YouTube, embedded on Steam and Nexus)
 
 Record each clip separately, 5–10 s each, a little longer than its slot; Claude or the owner cuts them together.
@@ -202,9 +255,11 @@ The first cut (2026-12-21), 53.6 s, 1920×1080, H.264 with AAC sound, about 48 M
 | 0:40.5–0:49.1 | `t7-living_take3`, 0.3–8.9 | — |
 | 0:49.1–0:53.6 | the icon and the subtitle | — |
 
-T7 keeps the interface, so three black boxes cover what debug mode adds: the coordinates and the version in the
-bottom-right corner, the item ID line in the book's tooltip, and an ID card whose name came out in Ukrainian in the
-English inventory. The texts are drawn into pictures first: a `CATextLayer` stays empty when AVFoundation renders
+The game's FPS counter was on during both shoots and sits in the top-left corner of every clip, so a black box
+covers it (in T7 three narrow ones, around the interface's round button). T7 keeps the interface, so three more black
+boxes cover what debug mode adds: the coordinates and the version in the bottom-right corner, the item ID line in the
+book's tooltip, and an ID card whose name came out in Ukrainian in the English inventory. Turn the FPS counter off
+before any new take. The texts are drawn into pictures first: a `CATextLayer` stays empty when AVFoundation renders
 offline on macOS. The sound is the game's own, quiet (about −30 to −55 dB a second, the fight louder); no music.
 
 **GIFs** come from the clips through `tools/media/gif.swift` (AVFoundation frames, ImageIO writes the GIF), 12 frames a
@@ -214,11 +269,12 @@ second, 800 px wide, looping, into `docs/media/` for the README:
 swiftc -O tools/media/gif.swift -o /tmp/tb-gif
 C=~/Downloads/pzTrailerRef/cuts
 /tmp/tb-gif $C/t1-first-click_take2.mp4 docs/media/g1-click.gif 1.4 5.8 12 800 380 240 1280 720
-/tmp/tb-gif $C/t4-zombies_take1.mp4 docs/media/g2-frozen.gif 3.0 7.8 12 800
+/tmp/tb-gif $C/t4-zombies_take1.mp4 docs/media/g2-frozen.gif 3.0 7.8 12 800 32 18 1888 1062
 /tmp/tb-gif $C/t5-hearing_take2.mp4 docs/media/g3-hearing.gif 2.4 7.4 12 800 320 180 1280 720
 ```
 
-G1 is 1.5 MB, G2 1.1 MB, G3 0.1 MB. The last four numbers crop the frame (x, y, width, height) before scaling.
+G1 is 1.5 MB, G2 1.1 MB, G3 0.1 MB. The last four numbers crop the frame (x, y, width, height) before scaling; every
+crop leaves the FPS counter out.
 
 ## Open questions
 
