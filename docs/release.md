@@ -63,4 +63,8 @@ agreement). Screenshots and the YouTube trailer are added on the Steam page. Put
 
 ## Open questions
 
-- None for now.
+- The game updated to **42.23.0** on 2026-12-14, after the full test passed on 42.21. The shader check still
+  passes (`screen.frag` matches vanilla outside the mod's block). The game renamed some skills in Ukrainian
+  ("Різьблення" → "Різьбярство"), so the braille book and audiobook names were generated again on 2026-12-21
+  (`tools/gen_learning_items.py`; the English names did not change). Is the recording session also enough of a
+  check on 42.23, or does the release need another full test?
