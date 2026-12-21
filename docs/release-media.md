@@ -124,13 +124,13 @@ Record each clip separately, 5–10 s each, a little longer than its slot; Claud
 The director's scenes T1–T7 (above) play these clips; the file names stay as below.
 Sound matters: keep the game's sound on, the clicks are part of the mod.
 
-| Time | Clip file | What happens | On-screen text (EN / UA) |
+| Time | Clip file | What happens | On-screen text |
 |---|---|---|---|
-| 0:00–0:05 | `t1-first-click.mov` | Black screen. One click (K): the wave reveals a room, then it fades | "You are blind." / «Ти не бачиш.» |
+| 0:00–0:05 | `t1-first-click.mov` | Black screen. One click (K): the wave reveals a room, then it fades | "You are blind." |
 | 0:05–0:12 | `t2-house.mov` | Walking through the house, clicking now and then: rooms appear and fade | — |
 | 0:12–0:18 | `t3-street.mov` | Out of the door into the street: car, trees, fences in the wave | — |
-| 0:18–0:26 | `t4-zombies.mov` | A click shows frozen zombies; they move in the dark; the next click shows them closer | "Seeing costs noise." / «Бачити — значить шуміти.» |
-| 0:26–0:32 | `t5-hearing.mov` | Standing still: a groan behind a wall shows a zombie's silhouette; rings of unknown sounds | "Listen." / «Слухай.» |
+| 0:18–0:26 | `t4-zombies.mov` | A click shows frozen zombies; they move in the dark; the next click shows them closer | "Seeing costs noise." |
+| 0:26–0:32 | `t5-hearing.mov` | Standing still: a groan behind a wall shows a zombie's silhouette; rings of unknown sounds | "Listen." |
 | 0:32–0:38 | `t6-fight.mov` | A fight: each strike's echo shows the zombie reel and fall | — |
 | 0:38–0:43 | `t7-living.mov` | A braille book read, an audiobook on a CD player, the map refusing to open | — |
 | 0:43–0:48 | title card (Claude makes it) | the icon, "Total Blindness", "Project Zomboid · Build 42 · Steam Workshop" | — |
@@ -149,9 +149,7 @@ Claude turns these into GIFs about 800 px wide, small enough for GitHub (under ~
 
 Claude cuts it with `ffmpeg` (owner's choice, 2026-11-04): trims the clips to their slots, adds the on-screen
 texts and the title card (made from `docs/art/`), keeps the game's sound, and exports a 1080p MP4 for YouTube.
-The mod is in English and Ukrainian (the owner, 2026-12-21: «в нас повинно бути на укр та на англ»), so the same
-cut is exported twice: `trailer-en.mp4` and `trailer-ua.mp4`, differing only in the on-screen texts. The Ukrainian
-texts in the table are drafts for the owner to approve.
+The trailer is in English only (the owner, 2026-12-21: «трейлер робимо на англ»).
 `ffmpeg` gets installed (Homebrew) when the clips arrive.
 
 ## Open questions
