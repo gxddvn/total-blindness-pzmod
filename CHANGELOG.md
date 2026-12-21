@@ -26,3 +26,5 @@ The first public version, for Build 42.15 and later.
 - **Multiplayer and split-screen** support; 28 sandbox options.
 - **English and Ukrainian**: the mod follows the game's language (English for any other), or pick one in its
   options (Options → Mods → Total Blindness → Language / Мова).
+- The progress bar of an action (reading, crafting) and the text above your head show over your character; the bar
+  sits above their head.

@@ -490,7 +490,7 @@ function EcholocationRenderer.redrawInFront(playerIndex, player, depth, left, to
     end
 end
 
----OnPreUIDraw, after remembered structure. A failing game call switches LinePainter to its next way of drawing
+---In WorldLayer, after remembered structure. A failing game call switches LinePainter to its next way of drawing
 ---(quads off, or the next way of drawing lines); a failing kind of solid is logged once and no longer drawn, so one
 ---bad solid cannot take the whole echo away; anything else switches the echo off, logged once.
 function EcholocationRenderer.render()

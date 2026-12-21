@@ -1,4 +1,4 @@
----Draws heard sounds (Hearing, SoundClassifier) over the darkness in OnPreUIDraw, before the UI
+---Draws heard sounds (Hearing, SoundClassifier) over the darkness (WorldLayer)
 ---(spec v2 §22–27, §62; spec v3), each player's in their own viewport:
 ---  * unknown: a pulsing indicator where the sound seemed to come from: a small beating centre and dashed
 ---    rings that leave it one after another. Louder sounds send more rings and stay longer.
@@ -199,7 +199,7 @@ local function renderAll()
     end
 end
 
----OnPreUIDraw. On a failure it tries the next line mode; when none is left it logs once and switches
+---In WorldLayer. On a failure it tries the next line mode; when none is left it logs once and switches
 ---sound drawing off instead of erroring every frame.
 function SoundRenderer.render()
     if failed then

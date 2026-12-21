@@ -1,5 +1,5 @@
 ---Hides the world for blind players (design D4, D7): the mod's screen shader paints their world black (ScanShader).
----What the player perceives is drawn on top in OnPreUIDraw: remembered structure (MemoryRenderer), pulses
+---What the player perceives is drawn on top (WorldLayer): remembered structure (MemoryRenderer), pulses
 ---(EcholocationRenderer), sounds (SoundRenderer), and their own body (PlayerAvatar). Foraging search mode is taken over
 ---and kept off, because its item icons are UI and would show through.
 local Log = require("TotalBlindness/Log")
@@ -90,8 +90,8 @@ local function holdAll()
     end
 end
 
----OnPreUIDraw: drops players who left and holds each blind player's world black. A failure is logged once instead
----of erroring every frame; the black set when the darkness came on stays.
+---First in WorldLayer: drops players who left and holds each blind player's world black. A failure is logged once
+---instead of erroring every frame; the black set when the darkness came on stays.
 function Darkness.render()
     dropLeftPlayers()
     if failed then

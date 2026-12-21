@@ -11,8 +11,9 @@
 ---"Photos for the release" (docs/release-media.md) stages a shot at the clicked square, sends a click and saves clean
 ---frames with the game's own Core.TakeFullScreenshot(name) into Zomboid/Screenshots/ [bytecode: a name without ".."
 ---is used as given, under ZomboidFileSystem.getScreenshotDir()]. The interface is hidden for the shot with vanilla's
----ISUIHandler.setVisibleAllUI, which keeps the mod's picture: UIManager.render fires OnPreUIDraw, where the mod draws,
----before it checks visibleAllUi [bytecode].
+---ISUIHandler.setVisibleAllUI, which keeps the mod's picture: the mod shows its world layer again at once
+---(WorldLayer), and before the UI it draws in OnPreUIDraw, which UIManager.render fires before it checks visibleAllUi
+---[bytecode].
 local TestKit = {}
 
 local TAG = "[TotalBlindnessTestKit] "

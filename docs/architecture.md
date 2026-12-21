@@ -51,7 +51,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
 | `Darkness` | client | Blind baseline per player: the world painted black by the screen shader (`ScanShader`), held every frame; keeps foraging search mode off | ✅ v2, V18 |
-| `PlayerAvatar` | client | The player's own body over the darkness (design D9-D11): their own look in black and white with a white outline (`PlayerLook`, `LookSprites`; the default person from `FigureSprites` until it loads), facing as they face, walking, running and sneaking (crouched, low by a wall, running crouched) frame by frame with the distance covered, swinging what it holds or shoving (`OnWeaponSwing`, design D14), at a zombie lying at the feet stomping or striking down at the floor (`isStompAnim`, `AimFloorAnim` read over the swing's first 200 ms, design D17), standing, sitting on furniture, in a car or on the ground (the echo's silhouette when frames cannot be had); in a car, the car under them where it is now with whoever sits with them (design D15; its solids built again only when it moved); drawn last in `OnPreUIDraw`, then what stands in front of them near them is drawn again over them (`MemoryRenderer` and `EcholocationRenderer.redrawInFront`) | ✅ Phase 4, V23-V25, V28 |
+| `PlayerAvatar` | client | The player's own body over the darkness (design D9-D11): their own look in black and white with a white outline (`PlayerLook`, `LookSprites`; the default person from `FigureSprites` until it loads), facing as they face, walking, running and sneaking (crouched, low by a wall, running crouched) frame by frame with the distance covered, swinging what it holds or shoving (`OnWeaponSwing`, design D14), at a zombie lying at the feet stomping or striking down at the floor (`isStompAnim`, `AimFloorAnim` read over the swing's first 200 ms, design D17), standing, sitting on furniture, in a car or on the ground (the echo's silhouette when frames cannot be had); in a car, the car under them where it is now with whoever sits with them (design D15; its solids built again only when it moved); drawn last in `WorldLayer`, then what stands in front of them near them is drawn again over them (`MemoryRenderer` and `EcholocationRenderer.redrawInFront`) | ✅ Phase 4, V23-V25, V28 |
 | `PlayerLook` | client | The player's own look (design D11): reads the body, skin, hair, beard and worn items from the game (again on `OnClothingUpdated` and every 2 s; after a failure that player's figure is the default one for 5 s) and puts them together for a facing as layers back to front with their tones (`compose` is pure): clothes that are meshes as their class, hiding the body parts the game hides under them, a bag behind the body except in the facings where it hangs in front; clothes that are textures toning the body regions they cover; the hair under a hat as the game's alternate, a mask hiding the beard; what the right hand holds as its own model's class of 31 (`getStaticModel`, design D17), else by the game's `Weapon` variable | ✅ V25, V27, V30 |
 | `LookSprites` | client | Draws a look from its layers: loads each layer's textures on demand (a layer's own, or the several its frames fill; the body's parts share theirs), picks its frame (pose, facing, stride; a stride's three facings as mirror images half a stride on, poses held still and swings in all eight), and draws every halo white, every layer a pixel aside in black, then every layer in its tone, so the figure has one outline | ✅ V25, V27 |
 | `LookFrames`, `LookData` | client | Generated (`tools/gen_looks.py`): each layer's texture (`media/ui/TotalBlindness/Look/`) and frames; the clothing items, hair styles, beards, skins and classes the look is chosen from | ✅ V25 |
@@ -108,6 +108,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `BrailleLoot` | server | Adds braille editions to every loot list that has the printed book, at `BrailleBookRatio` of its weight | ✅ v2 |
 | `MapBlock` | client | World map, minimap and paper maps unavailable to blind players (vanilla gates); closes maps already open when blindness starts | ✅ v2 |
 | `DebugOverlay` | client | In `-debug`: Echolocation level and range, sound markers and characters still heard, memory, the echo's pulses, solids, lines and milliseconds per frame, the last pulse of any kind | ✅ v2, V23 |
+| `WorldLayer` | client | Where the blind world is drawn: one 0 by 0 UI element that follows the game world (`setFollowGameWorld`, as vanilla foraging) draws the steps `Main` adds (darkness, memory, pulses, sounds, the figure, debug numbers) in the game's text pass for player 0, under the game's progress bar and text above heads, and lifts the bar above the figure's head (`PlayerAvatar.overhead`); with split screen, or in a frame the pass did not draw them (the interface hidden, the element missing or failing), it draws them in `OnPreUIDraw` as before and shows or makes the element again | ✅ 2026-12-21 |
 | `media/shaders/screen.frag` | game-loaded | Vanilla 42.21 screen post-process plus a marked mod branch that paints a blind player's world black | ✅ v2, V18 |
 | `media/perks.txt`, `media/sandbox-options.txt` | game-loaded | The Echolocation perk; server settings | ✅ v2 |
 | `EchoServer` | server | Multiplayer: grants echolocation XP for a client's pulses (one command per pulse, each kind, a click's or an automatic pulse's, granted about as often as a client can pulse that way: three quarters of `EchoClickCooldown` or `EchoAutoMinInterval`, blind players only) | ✅ v2 |
@@ -137,11 +138,12 @@ Status: ✅ exists · ⏳ planned (phase).
                                    MemoryRenderer ──▶ EchoPainter (always, plain and dim)
 
  BlindnessManager.isActive(player) gates every step for every player.
- Screen stack for a blind player: world → screen.frag (black) → text (name tags, halo texts)
-   → OnPreUIDraw: remembered structure, pulses (floors, rings, solids), sounds, the player's own figure
-     (PlayerAvatar) and what stands in front of them near them again over it, debug numbers, each clipped to the
-     player's viewport (black faces leave room above the player's head while text shows there)
-   → the UI.
+ Screen stack for a blind player: world → screen.frag (black)
+   → the text pass: WorldLayer (remembered structure, pulses (floors, rings, solids), sounds, the player's own
+     figure (PlayerAvatar) and what stands in front of them near them again over it, debug numbers, each clipped to
+     the player's viewport; black faces leave room above the player's head while text shows there), then the
+     game's progress bar (lifted above the figure's head), name tags, halo texts and speech
+   → the UI. (Split screen, or a frame the text pass missed: WorldLayer draws in OnPreUIDraw, over the text.)
 ```
 
 ## Rules

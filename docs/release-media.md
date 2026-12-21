@@ -115,7 +115,14 @@ take), T3, T4 and T6 came out usable; Claude cut them into `~/Downloads/pzTraile
   debug mode are covered in the cut. The book never opened in that take and nothing said why; the scene now logs
   the reading check and says "the book did not open" when it fails.
 - Game Bar recorded about 23 frames a second; set its video frame rate to 60 if the game keeps up.
-- Not yet re-shot: T1, T5 and T7.
+
+**Second shoot, the same day.** T1 (a furnished room, the click lights it up) and T5 (three zombies walk up, heard as
+silhouettes) came out right: `t1-first-click_take2.mp4` and `t5-hearing_take2.mp4` in the same folder. T7 showed the
+real fault: the book did open, but the progress bar and the text above the head ("I can't see a map.") were drawn
+under the character's figure, at the height the game gives them, where the figure's head is. The mod's world is now
+drawn in the game's text pass, under the game's own text above heads and the progress bar, and the bar is lifted
+above the figure's head (`WorldLayer`). Text above the head shows over the top of the head. T7 is shot again after
+this change.
 
 ## Screenshots (8–10, for Steam, Nexus and the README)
 

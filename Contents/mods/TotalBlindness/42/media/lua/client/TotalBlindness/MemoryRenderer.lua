@@ -1,5 +1,5 @@
 ---Draws what a blind character remembers around them (SpatialMemory; spec v2 §33–38, spec v3), all the time, over
----the darkness in OnPreUIDraw, in echolocation's own language (look G: EchoSolids drawn by EchoPainter) but plainly:
+---the darkness (WorldLayer), in echolocation's own language (look G: EchoSolids drawn by EchoPainter) but plainly:
 ---dim cool outlines and sparse rows, no details, no door leaves, their strength following familiarity, nothing below
 ---Config.memory.showFrom. Memory must never look like a live scan (§36–37):
 ---  * walls and fences as slabs and posts, doors as doorways, windows as frames; those on the camera's side of the
@@ -310,7 +310,7 @@ function MemoryRenderer.redrawInFront(playerIndex, player, depth, left, top, rig
     end
 end
 
----OnPreUIDraw, after the black canvas and before the pulse picture and sounds.
+---In WorldLayer, after the black canvas and before the pulse picture and sounds.
 function MemoryRenderer.render()
     if failed then
         return

@@ -684,9 +684,10 @@ function EchoPainter.lastFrameRect()
 end
 
 -- Room for text above a head ------------------------------------------------------------------------------------
--- The game draws halo notes and speech before OnPreUIDraw; while a player's text shows, fills and rows leave room for
--- it above their head. getHaloTimerCount (the halo note's clock, 0 when none shows) and isSpeaking have no vanilla
--- Lua caller ([bytecode] IsoGameCharacter): if they fail, text may be covered, nothing else breaks.
+-- The game draws halo notes and speech over this layer, or under it when WorldLayer falls back to drawing before the
+-- UI; while a player's text shows, fills and rows leave room for it above their head, so it stands on black.
+-- getHaloTimerCount (the halo note's clock, 0 when none shows) and isSpeaking have no vanilla Lua caller ([bytecode]
+-- IsoGameCharacter): if they fail, text may be covered, nothing else breaks.
 local TEXT_WIDTH, TEXT_HEIGHT = 520, 170 -- screen pixels: text does not zoom
 local textBroken = false
 local textPlayer

@@ -9,7 +9,7 @@
 ---have loaded, or when it cannot be read, it is the default person (FigureSprites), and without frames the echo's
 ---white silhouette with swinging limbs. Nothing of the live world shows: the world, the character in it, is black
 ---(ScanShader).
----Drawn in OnPreUIDraw after everything perceived, then what stands in front of the character near them (a table, a
+---Drawn after everything perceived (WorldLayer), then what stands in front of the character near them (a table, a
 ---low wall) is drawn again over it, inside its rectangle: remembered structure first, then the pulses
 ---(MemoryRenderer, EcholocationRenderer.redrawInFront). Sitting, the character is taken half a tile nearer the camera,
 ---so the chair under them stays under them. In a car, the car goes with them (design D15): it is drawn where it is now
@@ -40,6 +40,7 @@ local MOVING_MS = 200 -- walking while the character moved this recently: frames
                       -- nothing, and pushing against a wall (still "moving" to the game) is standing
 local TWO_PI = 2 * math.pi
 local SEATED_NEARER = 0.5 -- tiles: a seated character is drawn in front of the seat under them
+local FIGURE_TOP = 0.85   -- levels above the feet: the top of a silhouette drawn by line
 
 ---playerIndex -> { player, x, y, time, movedAt, phase, motion, shape, skeleton, projection, car }
 local walkers = {}
@@ -292,7 +293,8 @@ local function coverFromFront(playerIndex, player, walker, p, x, y, z, left, top
     if left == nil then -- drawn by line: the silhouette's own reach
         local footX, footY = Projection.toScreen(p, x, y, z)
         local level = Projection.levelHeight(p)
-        left, top, right, bottom = footX - 0.3 * level, footY - 0.85 * level, footX + 0.3 * level, footY + 0.1 * level
+        left, top, right, bottom = footX - 0.3 * level, footY - FIGURE_TOP * level, footX + 0.3 * level,
+            footY + 0.1 * level
     end
     local viewLeft, viewTop = getPlayerScreenLeft(playerIndex), getPlayerScreenTop(playerIndex)
     left, top = math.max(left, viewLeft), math.max(top, viewTop)
@@ -386,6 +388,7 @@ local function renderAll()
             pose(walker, player, now)
             local x, y, z = player:getX(), player:getY(), player:getZ()
             local p = Projection.update(walker.projection, playerIndex, x, y, z)
+            walker.top = nil
             drawCar(walker, playerIndex, player, p, x, y)
             LinePainter.begin(DRAWS)
             LinePainter.clipTo(playerIndex)
@@ -402,13 +405,15 @@ local function renderAll()
                 left, top, right, bottom = EchoPainter.lastFrameRect()
             end
             coverFromFront(playerIndex, player, walker, p, x, y, z, left, top, right, bottom)
+            local _, footY = Projection.toScreen(p, x, y, z)
+            walker.footY, walker.top = footY, top or footY - FIGURE_TOP * Projection.levelHeight(p)
         else
             walkers[playerIndex] = nil
         end
     end
 end
 
----OnPreUIDraw, after the echo and the sounds. A failing game call switches LinePainter to its next way of drawing
+---In WorldLayer, after the echo and the sounds. A failing game call switches LinePainter to its next way of drawing
 ---(the other renderers do the same); anything else switches the silhouette off, logged once.
 function PlayerAvatar.render()
     if failed then
@@ -426,6 +431,17 @@ function PlayerAvatar.render()
     end
     failed = true
     Log.error("drawing the player's silhouette failed and is switched off: " .. tostring(err))
+end
+
+---Where the player's figure was drawn this frame, for what goes above it (WorldLayer lifts the progress bar there).
+---@return number|nil footY screen y of the feet, nil when the figure was not drawn
+---@return number|nil top screen y of the top of the head
+function PlayerAvatar.overhead(playerIndex)
+    local walker = walkers[playerIndex]
+    if walker == nil or walker.top == nil then
+        return nil
+    end
+    return walker.footY, walker.top
 end
 
 ---A new player object took this index (new character, loaded save, respawn): its walk starts over.

@@ -1,6 +1,6 @@
----Screen drawing for the mod's overlays (echolocation, sounds, spatial memory) in OnPreUIDraw: lines, filled
+---Screen drawing for the mod's overlays (echolocation, sounds, spatial memory; WorldLayer draws them): lines, filled
 ---quadrilaterals and rows. Each overlay starts a budget for each player it draws (begin), so a crowded scene cannot
----stall the game; every line and every quad counts once. OnPreUIDraw draws on the whole screen, so each player's
+---stall the game; every line and every quad counts once. They draw on the whole screen, so each player's
 ---drawing is clipped to their own viewport (clipTo): in split-screen nothing of one player's perception reaches another's
 ---view, and what is off screen costs nothing.
 ---SpriteRenderer's line and polygon calls have no vanilla Lua caller; their signatures come from the bytecode
@@ -11,8 +11,9 @@
 ---positions, so a face of any size is one call and the rows of all faces fall on the same screen rows.
 ---Images (design D10): a piece of a texture over a screen rectangle (a figure's frame), its UVs also following the
 ---screen, so a clipped part still shows its own piece.
----The game draws the text above heads (halo notes, speech) before OnPreUIDraw, so opaque quads could hide it: while a
----player's text shows, fills and rows leave a rectangle above their head empty (hole); lines still cross it.
+---The game draws the text above heads (halo notes, speech) over this layer (WorldLayer), but before the UI when the
+---layer falls back there, where opaque quads could hide it: while a player's text shows, fills and rows leave a
+---rectangle above their head empty (hole), which also keeps the text on black; lines still cross it.
 ---If a game call throws, the next way is used: callers run their frame in pcall and call LinePainter.fallBack() when
 ---drawFailed() says the game's call was what failed. A failing quad call switches quads off (outlines stay).
 ---Widths are in screen pixels.

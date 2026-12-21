@@ -23,10 +23,12 @@ local ReadingMenu = require("TotalBlindness/ReadingMenu")
 local SerumMenu = require("TotalBlindness/SerumMenu")
 local SurgeryMenu = require("TotalBlindness/SurgeryMenu")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
+local WorldLayer = require("TotalBlindness/WorldLayer")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
     EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, OwnSounds, ZombieReactions, EngineEcho,
-    DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay }
+    DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay,
+    WorldLayer }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -126,14 +128,16 @@ if Events.OnWeaponSwingHitPoint ~= nil then
 else
     Log.warn("Events.OnWeaponSwingHitPoint is not available; shots and blows will not echo")
 end
--- Draw order before the UI, over the world the shader painted black: holding the black, remembered structure, pulse
--- shapes, sounds, the player's own body, debug numbers.
-Events.OnPreUIDraw.Add(Darkness.render)
-Events.OnPreUIDraw.Add(MemoryRenderer.render)
-Events.OnPreUIDraw.Add(EcholocationRenderer.render)
-Events.OnPreUIDraw.Add(SoundRenderer.render)
-Events.OnPreUIDraw.Add(PlayerAvatar.render)
-Events.OnPreUIDraw.Add(DebugOverlay.render)
+-- Draw order over the world the shader painted black: holding the black, remembered structure, pulse shapes, sounds,
+-- the player's own body, debug numbers. WorldLayer draws them under the game's text above heads and its progress bar,
+-- or before the UI when it cannot.
+WorldLayer.add(Darkness.render)
+WorldLayer.add(MemoryRenderer.render)
+WorldLayer.add(EcholocationRenderer.render)
+WorldLayer.add(SoundRenderer.render)
+WorldLayer.add(PlayerAvatar.render)
+WorldLayer.add(DebugOverlay.render)
+Events.OnPreUIDraw.Add(WorldLayer.onPreUIDraw)
 if Events.OnWorldSound ~= nil then
     Events.OnWorldSound.Add(Hearing.onWorldSound)
 else

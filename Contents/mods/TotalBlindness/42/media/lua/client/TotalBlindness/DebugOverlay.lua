@@ -20,7 +20,7 @@ local function enabled()
     return isDebugEnabled() == true
 end
 
----OnPreUIDraw, after the echolocation picture and sound markers.
+---Last in WorldLayer, after the echolocation picture, sound markers and the player's figure.
 function DebugOverlay.render()
     if not enabled() then
         return

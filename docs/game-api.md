@@ -450,8 +450,10 @@ This is the closest vanilla analogue to our click.
   the same way. `[install]`
 - **Text above heads** `[bytecode]`: `IsoGameCharacter.getHaloTimerCount()` is the halo note's clock
   (`haloNote.getInternalClock()`, 0 when none shows; HaloTextHelper texts end up there), and `isSpeaking()` calls
-  `IsSpeaking()`. No vanilla Lua caller; the mod reads them in pcall. That text is drawn before `OnPreUIDraw` (frame
-  order, §8), so the echo's black faces leave room above the player's head while it shows.
+  `IsSpeaking()`. No vanilla Lua caller; the mod reads them in pcall. That text is drawn in the text pass (frame
+  order, §8): over the mod's layer there, under it when the layer falls back to `OnPreUIDraw`; the echo's black faces
+  leave room above the player's head while it shows. The game places it (and the progress bar) 128 pixels above the
+  feet at zoom 1 (`renderlast`: `getNameCoords(…, offsetY + 128, zoom)`), about the top of the mod's figure's head.
 - A dashed line is many short segments, one draw call per dash. Every overlay caps its lines and quads per frame.
 
 ### World → screen projection `[vanilla]`
@@ -827,7 +829,27 @@ unless tagged otherwise.
   (`renderframe`; `OnPostRender` at its end), `Core.RenderOffScreenBuffer` draws it to the screen through the screen
   shader, then a text pass (`renderframetext`: `TextDrawObject.RenderBatch` for name tags and overhead text,
   `ChatElement.RenderBatch` for chat bubbles), then the UI (`renderframeui`, where `OnPreUIDraw` belongs).
-  So text above characters is drawn after the screen shader and before our UI overlays. A character's name is
+  So text above characters is drawn after the screen shader and before the UI.
+- **The text pass** `[bytecode]` (`IngameState.renderFrameTextInternal(playerIndex)`, after
+  `Core.StartFrameText(playerIndex)`, which sets that player's screen size, zoom 1): first every UI element that is
+  visible and follows the game world (`isFollowGameWorld`, `getRenderThisPlayerOnly()` -1 or this player; the
+  progress bars are skipped there), then `UIManager.getProgressBar(playerIndex)` if visible, `WorldMarkers`,
+  `IsoMarkers`, then the batched text (`TextDrawObject.RenderBatch`, `ChatElement.RenderBatch`). `UIManager.render`
+  skips the elements that follow the game world. The pass has no `visibleAllUi` check, and `UIElement.render` none
+  either: it calls the Lua table's `prerender` and `render` in pcall. Vanilla foraging draws its layer that way
+  (`ISSearchManager`: `ISPanel:new(0, 0, 0, 0)`, `setFollowGameWorld(true)`, `setRenderThisPlayerOnly(player)`,
+  coordinates less `getPlayerScreenLeft/Top`: client/Foraging/ISSearchManager.lua:102,1237). `WorldLayer` draws
+  there for player 0 alone (whole-screen coordinates then).
+- **The progress bar** `[bytecode]` (`ActionProgressBar`, one per player, `UIManager.getProgressBar(i)`): its
+  `update(i)` runs at the start of the player's world frame and sets it visible while the value is between 0 and 1,
+  hidden while `visibleAllUi` is off; `updateScreenPos` puts it at `(XToScreen - camera offset - offsetX) / zoom -
+  width / 2` and `(YToScreen - camera offset - offsetY - 128) / zoom - height` (less the user name's height in
+  multiplayer), through `setX`/`setY`, every frame. A `setY` between that and its render (an element in the text
+  pass) moves it for that frame. `UIManager` static calls work from Lua (`UIManager.getUI()`,
+  `UIManager.getSpeedControls()`: client/Foraging/ISSearchManager.lua:820,1116).
+- **Hiding the interface** `[install]` (`ISUIHandler.setVisibleAllUI(false)`, client/ISUI/ISUIHandler.lua:5): calls
+  `setVisible(false)` on every visible element in `UIManager.getUI()` and remembers them by `toString()`; showing it
+  again shows those that are still hidden. A character's name is
   drawn when its square is visible to the viewing player (`IsoGameCharacter.canSeePlayer` →
   `IsoGridSquare.getCanSee(playerIndex)`, lighting code in Java) and the server shows names; Lua cannot
   change that per viewer.
