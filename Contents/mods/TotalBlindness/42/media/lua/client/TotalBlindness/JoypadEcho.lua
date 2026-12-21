@@ -5,6 +5,7 @@
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local EcholocationController = require("TotalBlindness/EcholocationController")
+local Lang = require("TotalBlindness/Lang")
 
 local JoypadEcho = {}
 
@@ -34,10 +35,10 @@ local function addEntries(joypadData)
     if menu == nil or not menu:isReallyVisible() then
         return
     end
-    menu:addSlice(getText("UI_TotalBlindness_EchoKey"), getTexture(CLICK_ICON), click, playerObj)
+    menu:addSlice(Lang.text("UI_TotalBlindness_EchoKey"), getTexture(CLICK_ICON), click, playerObj)
     local automatic = EcholocationController.isAutomatic(playerIndex)
-    menu:addSlice(getText(automatic and "IGUI_TotalBlindness_AutoEchoTurnOff" or "IGUI_TotalBlindness_AutoEchoTurnOn"),
-        getTexture(AUTO_ICON), toggleAutomatic, playerObj)
+    local label = automatic and "IGUI_TotalBlindness_AutoEchoTurnOff" or "IGUI_TotalBlindness_AutoEchoTurnOn"
+    menu:addSlice(Lang.text(label), getTexture(AUTO_ICON), toggleAutomatic, playerObj)
 end
 
 ---Wraps ISDPadWheels.onDisplayRight once (OnGameBoot, after vanilla's UI files have loaded). The gamepad code

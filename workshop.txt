@@ -29,7 +29,7 @@ description=
 description=[h2]Settings and compatibility[/h2]
 description=[list]
 description=[*]28 sandbox options (range, the pause between clicks, XP, noise, the echo in a running car, memory, loot and cure chances) and player options (key, automatic mode and its interval).
-description=[*]Build 42 only. English and Ukrainian.
+description=[*]Build 42 only. English and Ukrainian: the game's language by default, or pick one in the mod's options.
 description=[*]The black world comes from the mod's copy of the game's screen shader (screen.frag), so it conflicts with other mods that replace it.
 description=[*]In multiplayer, other players' name tags show through the darkness; a server can turn names off.
 description=[/list]
@@ -51,7 +51,7 @@ description=[*]Знайомі місця запам'ятовуються тьм�
 description=[*]Карти й друковані книги недоступні; навчають книги шрифтом Брайля, аудіокниги та читання вголос.
 description=[*]Рідкісна сироватка та операція (у мультиплеєрі) можуть повернути зір.
 description=[/list]
-description=Мод повністю перекладено українською.
+description=Мод повністю перекладено українською. Мову мода можна обрати в його налаштуваннях: за замовчуванням — мова гри.
 description=Повний посібник (англійською): [url=https://github.com/gxddvn/total-blindness-pzmod/blob/master/docs/guide/README.md]посібник гравця[/url]. Про помилки пишіть в обговореннях, з файлом console.txt одразу після проблеми.
 description=[i]Будь ласка, не перезаливайте мод. Для сервера чи модпака додайте цей предмет або колекцію, що його містить.[/i]
 tags=Build 42;Traits;Hardmode;Skills;Multiplayer;Literature;WIP

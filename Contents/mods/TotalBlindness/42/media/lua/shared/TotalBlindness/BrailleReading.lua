@@ -6,6 +6,7 @@
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local LearningData = require("TotalBlindness/LearningData")
+local Lang = require("TotalBlindness/Lang")
 
 local BrailleReading = {}
 
@@ -96,7 +97,7 @@ function BrailleReading.install()
         local braille = BrailleReading.isBraille(self.item)
         local problem = BrailleReading.problem(BlindnessManager.isActive(self.character), braille)
         if problem ~= nil then
-            HaloTextHelper.addBadText(self.character, getText(problem))
+            HaloTextHelper.addBadText(self.character, Lang.text(problem))
             return false
         end
         if braille then

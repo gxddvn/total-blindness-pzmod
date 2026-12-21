@@ -13,6 +13,7 @@ Writes (all generated, do not edit by hand):
   and for each language in LANGUAGES (EN, UA), with book and skill names from the game's own translations:
   42/media/lua/shared/Translate/<LANG>/ItemName.json         braille book names ("… (Braille)"), other items
   42/media/lua/shared/Translate/<LANG>/Recorded_Media.json   audiobook names and lines
+  and then 42/media/lua/shared/TotalBlindness/Strings.lua (tools/gen_strings.py), which copies those names
 
 Usage: python3 tools/gen_learning_items.py [--check] [--game PATH]
   --check  compare with the committed files instead of writing; exit 1 on a difference.
@@ -280,7 +281,9 @@ def main(argv=None):
               f"{len(books_audio)} audiobooks)")
         return 0
     print(f"wrote {len(books)} braille books and {len(books_audio)} audiobooks")
-    return 0
+    # the mod's own copy of its texts, item and audiobook names included (the mod's language option)
+    import gen_strings
+    return gen_strings.main([])
 
 
 if __name__ == "__main__":

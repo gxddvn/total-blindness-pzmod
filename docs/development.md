@@ -171,6 +171,13 @@ language has the same files and keys, and the game shows English for any key a l
   language in its `LANGUAGES`, with book and skill names taken from the game's own translations. Edit the
   generator, never the output.
 - **`Mod.json`** holds the mod list's description in that language; English comes from `mod.info`.
+- **The mod's language option** (owner, 2026-12-21): a player picks English or Ukrainian in the mod's options;
+  by default the game's language, English for any language the mod has no files for. The game loads its own
+  language only, so `tools/gen_strings.py` copies the texts of both into `TotalBlindness/Strings.lua` (generated:
+  regenerate after editing a translation; `gen_learning_items.py` runs it too). The mod's code asks
+  `Lang.text(key, ...)` instead of `getText` for its own keys; vanilla keys (`ContextMenu_Read`) stay on `getText`.
+  `LanguageHooks.lua` puts item, audiobook, trait and skill names and the mod list's description in that language
+  ([game-api.md §2](game-api.md)); audiobook titles and lines and the sandbox options stay in the game's language.
 - **Adding a language**: add its code to `LANGUAGES` in the generator (with the braille suffix, the serum name and
   the audiobook texts), run it, and translate the hand-written files. The codes are the folder names in the game's
   `media/lua/shared/Translate/`.

@@ -23,4 +23,6 @@ The first public version, for Build 42.15 and later.
   aloud to the people around you.
 - **Getting sight back**: two Optic Nerve Serums per world (the second injection always works, and leaves you Short
   Sighted), and eye surgery by another player with First Aid 10.
-- **Multiplayer and split-screen** support; 28 sandbox options; English and Ukrainian.
+- **Multiplayer and split-screen** support; 28 sandbox options.
+- **English and Ukrainian**: the mod follows the game's language (English for any other), or pick one in its
+  options (Options → Mods → Total Blindness → Language / Мова).

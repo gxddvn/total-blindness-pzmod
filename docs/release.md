@@ -68,3 +68,7 @@ agreement). Screenshots and the YouTube trailer are added on the Steam page. Put
   ("Різьблення" → "Різьбярство"), so the braille book and audiobook names were generated again on 2026-12-21
   (`tools/gen_learning_items.py`; the English names did not change). Is the recording session also enough of a
   check on 42.23, or does the release need another full test?
+- **The mod's language option** is new for the release (owner, 2026-12-21: the trailer in English only, the mod in
+  English and Ukrainian on a player's choice, the game's language by default). It replaces item, trait and skill
+  names and the mod list's description through the game's own methods (`LanguageHooks.lua`), checked against the
+  game's code but not yet in the game: run step 29a of the full test (`docs/testing.md`) before publishing.

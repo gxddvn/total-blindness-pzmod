@@ -2,6 +2,7 @@
 ---sighted one sees the option greyed out with the reason.
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local Serum = require("TotalBlindness/Serum")
+local Lang = require("TotalBlindness/Lang")
 require("TotalBlindness/InjectSerumAction")
 
 local SerumMenu = {}
@@ -25,11 +26,11 @@ function SerumMenu.onFillInventoryContextMenu(playerIndex, context, items)
     for i = 1, #actualItems do
         local item = actualItems[i]
         if item:getFullType() == Serum.TYPE then
-            local option = context:addOption(getText("UI_TotalBlindness_InjectSerum"), item, inject, playerIndex)
+            local option = context:addOption(Lang.text("UI_TotalBlindness_InjectSerum"), item, inject, playerIndex)
             if not BlindnessManager.isActive(playerObj) then
                 option.notAvailable = true
                 local tooltip = ISInventoryPaneContextMenu.addToolTip()
-                tooltip.description = getText("UI_TotalBlindness_SerumOnlyBlind")
+                tooltip.description = Lang.text("UI_TotalBlindness_SerumOnlyBlind")
                 option.toolTip = tooltip
             end
             return

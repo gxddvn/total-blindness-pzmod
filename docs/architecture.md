@@ -58,7 +58,10 @@ Status: ✅ exists · ⏳ planned (phase).
 | `FigureSprites` | client | Figures as frames of the game's own models (design D10, D12): picks a frame by person or zombie, pose, one of eight directions and the stride's frame, and draws it as one textured quad from its set's texture with its feet where the character stands, scaled with the zoom; loads textures uncompressed (also for `LookSprites`) | ✅ V24, V26 |
 | `FigureFrames` | client | Generated (`tools/gen_figures.py`): each set's texture (`media/ui/TotalBlindness_Figures_person.png`, `_zombie.png`), where each frame lies in it and where its feet are; zombies also lie, reel back and go down (clips that travel are rendered with the root pinned) | ✅ V24, V26, V27, V28 |
 | `DashboardCheck` | client | A second after a blind player takes a seat in a vehicle, logs the seat and whether the dashboard shows, and asks vanilla to show it again for a driver whose dashboard is hidden | ✅ V24 |
-| `PlayerOptions` | client | Mod options: echolocation key, automatic mode and interval | ✅ v2 |
+| `PlayerOptions` | client | Mod options: the mod's language, echolocation key, automatic mode and interval | ✅ v2, 0.9 |
+| `Lang` | shared | The mod's language (English or Ukrainian; by default the game's) and `Lang.text`, the mod's `getText` | ✅ 0.9 |
+| `Strings` | shared | Generated (`tools/gen_strings.py`): the mod's texts in both languages, copied from `Translate/` | ✅ 0.9 |
+| `LanguageHooks` | client | Item, audiobook, trait and skill names and the mod list's description in the mod's language | ✅ 0.9 |
 | `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
 | `EcholocationController` | client | Manual (key, or the gamepad wheel, after the server's pause from the last click of either kind: `EchoClickCooldown`, 0.8 s) and automatic pulses: click sound, zombie-audible noise, a wave from the player (`EchoPulse`; no further than a running engine's, `EngineEcho.limit`), XP. Automatic mode per local player: the mod option by default, switchable per player on the wheel | ✅ v2, V28 |

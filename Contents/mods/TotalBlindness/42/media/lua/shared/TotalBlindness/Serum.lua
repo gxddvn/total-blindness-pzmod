@@ -12,6 +12,7 @@ local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
 local Registries = require("TotalBlindness/Registries")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local Lang = require("TotalBlindness/Lang")
 
 local Serum = {}
 
@@ -112,9 +113,9 @@ function Serum.treat(player, item)
             traits:add(CharacterTrait.SHORT_SIGHTED)
         end
         sendSyncPlayerFields(player, 0x00000002) -- PF_Traits (vanilla ISReadABook.lua:372)
-        HaloTextHelper.addGoodText(player, getText("IGUI_TotalBlindness_SerumWorked"))
+        HaloTextHelper.addGoodText(player, Lang.text("IGUI_TotalBlindness_SerumWorked"))
     else
-        HaloTextHelper.addBadText(player, getText("IGUI_TotalBlindness_SerumFailed"))
+        HaloTextHelper.addBadText(player, Lang.text("IGUI_TotalBlindness_SerumFailed"))
     end
     Log.info("serum used by player " .. tostring(player:getUsername()) .. ": " .. (cured and "cured" or "no effect")
         .. " (injection " .. tostring(tries + 1) .. ", chance " .. tostring(chance) .. ")")

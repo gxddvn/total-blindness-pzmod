@@ -12,6 +12,7 @@
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
 local Registries = require("TotalBlindness/Registries")
+local Lang = require("TotalBlindness/Lang")
 
 local ReadAloud = {}
 
@@ -131,7 +132,7 @@ local function share(action, skillBook, delta, readerPage)
                 addXpMultiplier(listener, skillBook.perk, multiplier, bookLevel, bookMaxLevel)
             end
             if isNew then
-                HaloTextHelper.addGoodText(listener, getText("IGUI_TotalBlindness_Listening"))
+                HaloTextHelper.addGoodText(listener, Lang.text("IGUI_TotalBlindness_Listening"))
             end
         end
     end

@@ -1,17 +1,102 @@
----Per-player preferences in the game's mod options (spec v2 §16, §18–19): the echolocation key, automatic
----mode and its interval. Server-wide balance is in Settings (sandbox options).
+---Per-player preferences in the game's mod options (spec v2 §16, §18–19): the mod's language, the echolocation key,
+---automatic mode and its interval. Server-wide balance is in Settings (sandbox options).
+---The language comes first, named in both languages so a player finds it whatever the game shows (the owner,
+---2026-12-21). The mod's own texts, the trait's and the skill's names and the mod list follow it at once; book and
+---disc names the next time a world loads (LanguageHooks.lua).
 require "PZAPI/ModOptions"
 local Config = require("TotalBlindness/Config")
+local Lang = require("TotalBlindness/Lang")
+local LanguageHooks = require("TotalBlindness/LanguageHooks")
+local Log = require("TotalBlindness/Log")
 
 local PlayerOptions = {}
 
-local options = PZAPI.ModOptions:create(Config.MOD_ID, getText("UI_TotalBlindness_Options"))
-local keyOption = options:addKeyBind("echoClick", getText("UI_TotalBlindness_EchoKey"), Keyboard.KEY_K,
-    getText("UI_TotalBlindness_EchoKeyTooltip"))
-local autoOption = options:addTickBox("echoAuto", getText("UI_TotalBlindness_AutoEcho"), false,
-    getText("UI_TotalBlindness_AutoEchoTooltip"))
-local intervalOption = options:addSlider("echoAutoInterval", getText("UI_TotalBlindness_AutoEchoInterval"),
-    0.5, 15, 0.5, 4, getText("UI_TotalBlindness_AutoEchoIntervalTooltip"))
+PlayerOptions.LANGUAGE_NAME = "Language / Мова"
+---In the order of Lang.CHOICES: the game saves the index.
+PlayerOptions.LANGUAGE_VALUES = { "Game language / Як у грі", "English", "Українська" }
+
+-- relabel() names everything in the mod's language. The options screen reads the names when it is built, right
+-- after the saved values are loaded (MainOptions:addModOptionsPanel), through getText, which gives back a text
+-- that is not a key as it is.
+local options = PZAPI.ModOptions:create(Config.MOD_ID, Config.MOD_ID)
+local languageOption = options:addComboBox("language", PlayerOptions.LANGUAGE_NAME)
+-- as addItem would fill it, without its getText
+languageOption.values = { PlayerOptions.LANGUAGE_VALUES[1], PlayerOptions.LANGUAGE_VALUES[2],
+    PlayerOptions.LANGUAGE_VALUES[3] }
+languageOption.selected = 1
+options:addDescription("UI_TotalBlindness_LanguageNote")
+local languageNote = options.data[#options.data] -- addDescription returns nothing
+local keyOption = options:addKeyBind("echoClick", "", Keyboard.KEY_K, "")
+local autoOption = options:addTickBox("echoAuto", "", false, "")
+local intervalOption = options:addSlider("echoAutoInterval", "", 0.5, 15, 0.5, 4, "")
+
+---The language picked in the options: "auto", "EN" or "UA". A combobox's value is its index (vanilla
+---ModOptions.lua: getValue returns `selected`).
+---@return string
+function PlayerOptions.language()
+    return Lang.CHOICES[languageOption:getValue()] or Lang.AUTO
+end
+
+---Names the options in the mod's language.
+function PlayerOptions.relabel()
+    options.name = Lang.text("UI_TotalBlindness_Options")
+    languageNote.text = Lang.text("UI_TotalBlindness_LanguageNote")
+    keyOption.name = Lang.text("UI_TotalBlindness_EchoKey")
+    keyOption.tooltip = Lang.text("UI_TotalBlindness_EchoKeyTooltip")
+    autoOption.name = Lang.text("UI_TotalBlindness_AutoEcho")
+    autoOption.tooltip = Lang.text("UI_TotalBlindness_AutoEchoTooltip")
+    intervalOption.name = Lang.text("UI_TotalBlindness_AutoEchoInterval")
+    intervalOption.tooltip = Lang.text("UI_TotalBlindness_AutoEchoIntervalTooltip")
+end
+
+---Takes a language: the mod's texts and the options' names; with `names`, item and audiobook names too, which is
+---done only before a world loads, so one world never mixes two.
+---@param choice string "auto", "EN" or "UA"
+---@param names boolean|nil
+function PlayerOptions.takeLanguage(choice, names)
+    Lang.setChoice(choice)
+    PlayerOptions.relabel()
+    if names then
+        local ok, err = pcall(LanguageHooks.apply)
+        if not ok then
+            Log.error("language: applying it failed: " .. tostring(err))
+        end
+    end
+end
+
+-- Apply in the options screen: the new index, before the option stores it.
+languageOption.onChangeApply = function(_, selected)
+    PlayerOptions.takeLanguage(Lang.CHOICES[selected] or Lang.AUTO)
+end
+
+-- The game loads the saved values whenever it builds its options screen; the language is taken right after.
+-- A Lua reload runs this file again: it wraps the game's function, not its own previous wrapper.
+local loaded = false
+local vanillaLoad = PZAPI.ModOptions.TotalBlindness_vanillaLoad or PZAPI.ModOptions.load
+PZAPI.ModOptions.TotalBlindness_vanillaLoad = vanillaLoad
+function PZAPI.ModOptions.load(self, ...)
+    local result = vanillaLoad(self, ...)
+    loaded = true
+    PlayerOptions.takeLanguage(PlayerOptions.language())
+    return result
+end
+
+---Reads the saved values before any screen does, so item and audiobook names are set before a world loads. The
+---game reads the same file again for its screen: nothing changes there.
+local function takeSavedLanguage()
+    if not loaded then
+        local ok, err = pcall(PZAPI.ModOptions.load, PZAPI.ModOptions)
+        if not ok then
+            Log.warn("language: reading the saved mod options failed: " .. tostring(err))
+        end
+    end
+    PlayerOptions.takeLanguage(PlayerOptions.language(), true)
+end
+
+-- OnInitWorld: in IsoWorld.init, before the audiobook list is read and the map's items load [bytecode].
+Events.OnGameBoot.Add(takeSavedLanguage)
+Events.OnInitWorld.Add(takeSavedLanguage)
+PlayerOptions.relabel()
 
 ---@return integer
 function PlayerOptions.echoKey()

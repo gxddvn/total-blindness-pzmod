@@ -4,6 +4,7 @@
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local Settings = require("TotalBlindness/Settings")
 local Surgery = require("TotalBlindness/Surgery")
+local Lang = require("TotalBlindness/Lang")
 require("TotalBlindness/EyeSurgeryAction")
 
 local SurgeryMenu = {}
@@ -15,21 +16,21 @@ local function operate(surgeon, patient)
 end
 
 local function addOption(context, surgeon, patient)
-    local option = context:addOption(getText("UI_TotalBlindness_EyeSurgery", patient:getDisplayName()), surgeon,
+    local option = context:addOption(Lang.text("UI_TotalBlindness_EyeSurgery", patient:getDisplayName()), surgeon,
         operate, patient)
     local tooltip = ISWorldObjectContextMenu.addToolTip()
     local facts = Surgery.facts(surgeon, patient, BlindnessManager.isActive)
     local missing = Surgery.missing(facts)
     if #missing > 0 then
         option.notAvailable = true
-        local lines = { getText("UI_TotalBlindness_Surgery_Needs") }
+        local lines = { Lang.text("UI_TotalBlindness_Surgery_Needs") }
         for i = 1, #missing do
             -- The skill line names the level this server asks for (SurgeryMinLevel); other lines ignore it.
-            lines[#lines + 1] = getText(missing[i], tostring(facts.minLevel))
+            lines[#lines + 1] = Lang.text(missing[i], tostring(facts.minLevel))
         end
         tooltip.description = table.concat(lines, " <LINE> ")
     else
-        tooltip.description = getText("UI_TotalBlindness_Surgery_Ready",
+        tooltip.description = Lang.text("UI_TotalBlindness_Surgery_Ready",
             tostring(math.floor(Settings.get("SurgerySuccessChance") * 100 + 0.5)))
     end
     option.toolTip = tooltip

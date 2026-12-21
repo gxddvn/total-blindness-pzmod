@@ -8,6 +8,7 @@
 local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local BrailleReading = require("TotalBlindness/BrailleReading")
+local Lang = require("TotalBlindness/Lang")
 
 local ReadingMenu = {}
 
@@ -46,7 +47,7 @@ local function brailleMenu(context, items, player, playerObj, actualItems)
     for i = 1, #actualItems do
         local problem = vanillaProblem(playerObj, actualItems[i])
         if problem ~= nil then
-            disabled(context, getText("ContextMenu_Read"), getText(problem))
+            disabled(context, getText("ContextMenu_Read"), Lang.text(problem))
             return
         end
     end
@@ -97,9 +98,9 @@ function ReadingMenu.install()
         local anyBraille, anyPrint = kinds(actualItems)
         local blind = BlindnessManager.isActive(playerObj)
         if blind and anyPrint then
-            disabled(context, getText("ContextMenu_Read"), getText("UI_TotalBlindness_CannotSeeTextTooltip"))
+            disabled(context, getText("ContextMenu_Read"), Lang.text("UI_TotalBlindness_CannotSeeTextTooltip"))
         elseif not blind and anyBraille then
-            disabled(context, getText("ContextMenu_Read"), getText("UI_TotalBlindness_BrailleTooltip"))
+            disabled(context, getText("ContextMenu_Read"), Lang.text("UI_TotalBlindness_BrailleTooltip"))
         elseif blind then
             brailleMenu(context, items, player, playerObj, actualItems)
         else
@@ -111,7 +112,7 @@ function ReadingMenu.install()
         menu.doPrintMediaMenu = function(context, items, player)
             local playerObj = getSpecificPlayer(player)
             if playerObj ~= nil and BlindnessManager.isActive(playerObj) then
-                disabled(context, getText("ContextMenu_Inspect"), getText("UI_TotalBlindness_CannotSeeTextTooltip"))
+                disabled(context, getText("ContextMenu_Inspect"), Lang.text("UI_TotalBlindness_CannotSeeTextTooltip"))
                 return
             end
             return originalPrintMedia(context, items, player)

@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import gen_learning_items  # noqa: E402
+import gen_strings  # noqa: E402
 
 
 class GeneratorTests(unittest.TestCase):
@@ -16,6 +17,22 @@ class GeneratorTests(unittest.TestCase):
         with redirect_stdout(out):
             code = gen_learning_items.main(["--check"])
         self.assertEqual(code, 0, out.getvalue())
+
+    def test_strings_are_up_to_date(self):
+        """Strings.lua is the mod's copy of its translation files (gen_strings.py): edit those, then regenerate."""
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = gen_strings.main(["--check"])
+        self.assertEqual(code, 0, out.getvalue())
+
+    def test_strings_have_both_languages_with_the_same_keys(self):
+        english, ukrainian = gen_strings.texts("EN"), gen_strings.texts("UA")
+        self.assertEqual(set(english), set(ukrainian))
+        self.assertIn("ModDescription", english)
+        self.assertIn("RM_TotalBlindness_Audiobook_Carpentry", english)
+        self.assertNotIn("RM_TotalBlindness_Audiobook_Carpentry_Title", english)
+        self.assertNotIn("RM_TotalBlindness_Audiobook_Author", english)
+        self.assertEqual(gen_strings.lua_string('a "b"\\n'), '"a \\"b\\"\\\\n"')
 
     def test_every_audiobook_line_has_a_translation(self):
         import json

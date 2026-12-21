@@ -8,6 +8,7 @@
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
 local Registries = require("TotalBlindness/Registries")
+local Lang = require("TotalBlindness/Lang")
 
 local Surgery = {}
 
@@ -128,11 +129,11 @@ function Surgery.operate(surgeon, patient)
             patient:getCharacterTraits():remove(blindness)
         end
         sendSyncPlayerFields(patient, 0x00000002) -- PF_Traits (vanilla ISReadABook.lua:372)
-        HaloTextHelper.addGoodText(patient, getText("IGUI_TotalBlindness_SurgeryWorked"))
-        HaloTextHelper.addGoodText(surgeon, getText("IGUI_TotalBlindness_SurgeryWorkedSurgeon"))
+        HaloTextHelper.addGoodText(patient, Lang.text("IGUI_TotalBlindness_SurgeryWorked"))
+        HaloTextHelper.addGoodText(surgeon, Lang.text("IGUI_TotalBlindness_SurgeryWorkedSurgeon"))
     else
-        HaloTextHelper.addBadText(patient, getText("IGUI_TotalBlindness_SurgeryFailed"))
-        HaloTextHelper.addBadText(surgeon, getText("IGUI_TotalBlindness_SurgeryFailed"))
+        HaloTextHelper.addBadText(patient, Lang.text("IGUI_TotalBlindness_SurgeryFailed"))
+        HaloTextHelper.addBadText(surgeon, Lang.text("IGUI_TotalBlindness_SurgeryFailed"))
     end
     Log.info("eye surgery by " .. tostring(surgeon:getUsername()) .. " on " .. tostring(patient:getUsername()) .. ": "
         .. (cured and "sight restored" or "no effect") .. " (chance " .. tostring(chance) .. ")")

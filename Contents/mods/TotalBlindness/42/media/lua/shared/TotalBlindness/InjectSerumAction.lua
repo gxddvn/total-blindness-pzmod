@@ -4,6 +4,7 @@
 require "TimedActions/ISBaseTimedAction"
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local Serum = require("TotalBlindness/Serum")
+local Lang = require("TotalBlindness/Lang")
 
 TBInjectSerumAction = ISBaseTimedAction:derive("TBInjectSerumAction")
 
@@ -23,7 +24,7 @@ function TBInjectSerumAction:start()
     if isClient() and self.item then
         self.item = self.character:getInventory():getItemById(self.item:getID())
     end
-    self.item:setJobType(getText("UI_TotalBlindness_InjectSerum"))
+    self.item:setJobType(Lang.text("UI_TotalBlindness_InjectSerum"))
     self.item:setJobDelta(0.0)
     self:setActionAnim(CharacterActionAnims.TakePills)
     self:setOverrideHandModels(nil, self.item)

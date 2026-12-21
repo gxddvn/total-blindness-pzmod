@@ -217,6 +217,27 @@ repair that leaves `%.` broken. Vanilla writes a literal percent as `%%` (`"%1%%
 
 `tools/validate.py` checks each language with the rule of each file.
 
+**A language the game does not show** `[bytecode]` (42.23, for the mod's language option): the game loads its own
+language's files only, so another language's texts must come from the mod itself (`Strings.lua`). Where the game's
+translated texts can be reached:
+- `getText` of a text that is not a key gives that text back (in debug mode it logs `Missing translation` once).
+- Item names: an item takes `scriptItem.getDisplayName()` when it is made or loaded, or, for a disc with recorded
+  media, `MediaData.getTranslatedItemDisplayName()` (`getText` of its `itemDisplayName`) in `setRecordedMediaIndex`,
+  which `load` calls. `Item:setDisplayName` and `Item:setTooltip` exist. The media list is read from Lua's
+  `RecMedia` by `RecordedMedia.init`, from `ZomboidRadio.Init` when a world loads; a multiplayer client builds its
+  own and gets only the ids' order from the server (`receiveRequestData`).
+- Kept once, no setter: a trait definition's `displayName` (`Translator.getText` in its constructor), a perk's
+  `name`. `CharacterTraitDefinition.setDescription` exists. The screens that show them are Lua (`getLabel` in 7
+  files, `perk:getName()` and `PerkFactory.getPerkName` in the skill screens), and B42 mods replace a Java method
+  for Lua callers in `__classmetatables[X.class].__index` (workshop mods Bicycle and Gunworks do).
+- The mod list reads `mod.info` again each time (`getModInfo` → `ChooseGameInfo.readModInfo`) and shows
+  `modInfo:getDescription()` (`ModInfoPanelDesc`, Lua).
+- Lua files are read as UTF-8 (`IndieFileLoader.getStreamReader`), so Cyrillic literals are safe. A mod cannot write
+  its own files: Lua's file writer writes under `~/Zomboid/Lua/` only (no `getModFileWriter` in B42).
+- Mod options: `PZAPI.ModOptions:load()` runs when the options screen is built (`MainOptions:addModOptionsPanel`),
+  which then names each option with `getText(option.name)`; a combobox shows no tooltip; `onChangeApply(option,
+  index)` comes before `option.selected` changes. Saved in `GameFile.MOD_OPTIONS` (`~/Zomboid/Lua/`).
+
 ## 3. Input and key bindings
 
 **Gamepad** `[install]`. Lua gets no event for a gamepad button in play (only connect/activate events). Extra

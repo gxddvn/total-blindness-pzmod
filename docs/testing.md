@@ -363,6 +363,16 @@ machine ([development.md → Packaging](development.md#packaging)):
     Ukrainian; the trait reads «Повна сліпота»; the mod options, the sandbox page, the context menus and the halo
     texts («Я не бачу карти.») are Ukrainian. A braille book is «… (шрифт Брайля)», an audiobook «Аудіокнига: … для
     початківців», and its chapters play in Ukrainian. Nothing shows a raw key such as `UI_TotalBlindness_…`.
+29a. The mod's language (owner, 2026-12-21). Options › Mods › Total Blindness: the first line is "Language / Мова"
+    (by default "Game language / Як у грі"). With the game in Ukrainian pick **English** and apply in a running
+    game: the mod's options (once reopened), the halo texts, the context menus, the trait's and the skill's names
+    and the mod's description in the Mods list are in English at once, while books and discs keep their names
+    until the save is loaded again. Load it again: the braille books, the serum and the audiobook discs are in
+    English, those already in the save too; the audiobooks still play in Ukrainian and the sandbox page stays
+    Ukrainian. Then the game in English with **Українська** picked: the
+    same, the other way round. Then the game in another language (e.g. Deutsch) with **Game language**: the mod is
+    in English. `console.txt` in debug mode: `[TotalBlindness] language …` lines, and no line saying a hook was not
+    found (`… not found; it stays in the game's language`).
 
 **L. Gamepad (optional, a few minutes; any controller, or a second split-screen player)**
 

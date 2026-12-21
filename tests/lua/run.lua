@@ -60,7 +60,8 @@ local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geom
     "test_echo_server", "test_echo_shapes", "test_echo_solids", "test_line_painter", "test_echo_painter",
     "test_memory_renderer", "test_echolocation_renderer", "test_echo_floor", "test_heard_figures",
     "test_own_sounds", "test_player_avatar", "test_figure_sprites", "test_dashboard_check", "test_look_sprites",
-    "test_player_look", "test_zombie_reactions", "test_engine_echo", "test_director" }
+    "test_player_look", "test_zombie_reactions", "test_engine_echo", "test_director", "test_lang",
+    "test_language_hooks" }
 if arg and #arg > 0 then SUITES = arg end
 
 local failures, passed = 0, 0

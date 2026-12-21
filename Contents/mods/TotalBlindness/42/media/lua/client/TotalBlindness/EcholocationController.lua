@@ -18,6 +18,7 @@ local EngineEcho = require("TotalBlindness/EngineEcho")
 local OwnSounds = require("TotalBlindness/OwnSounds")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Pulse = require("TotalBlindness/Pulse")
+local Lang = require("TotalBlindness/Lang")
 
 local EcholocationController = {}
 
@@ -134,7 +135,7 @@ function EcholocationController.update(player)
     local told = tostring(wanted) .. "/" .. tostring(minimum)
     if limited and state.told ~= told then
         state.told = told
-        HaloTextHelper.addText(player, getText("IGUI_TotalBlindness_AutoLimited", string.format("%.1f", seconds)))
+        HaloTextHelper.addText(player, Lang.text("IGUI_TotalBlindness_AutoLimited", string.format("%.1f", seconds)))
     end
     local last = lastPulse[playerIndex]
     if last ~= nil and getTimestampMs() - last < seconds * 1000 then

@@ -5,7 +5,7 @@
 ## Compatibility
 
 - **Build 42 only**, from 42.15. Build 41 is not supported.
-- **Languages**: English and Ukrainian.
+- **Languages**: English and Ukrainian, the game's by default; pick one in the mod's options ([Settings](settings.md)).
 - **Shader mods**: the black world comes from the mod's own copy of the game's screen shader (`screen.frag`). Any
   other mod that replaces that shader conflicts with it (ShadowZ, for example). Only one of them can work.
 - **Memory**: drawing your own character in their own look takes about 165–200 MB of video memory. The first time a

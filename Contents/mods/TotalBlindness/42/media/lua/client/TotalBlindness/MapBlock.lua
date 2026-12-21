@@ -6,6 +6,7 @@
 ---Known limit: the gates take no player, so in split-screen one blind player blocks maps for everyone.
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local Log = require("TotalBlindness/Log")
+local Lang = require("TotalBlindness/Lang")
 
 local MapBlock = {}
 
@@ -81,7 +82,7 @@ function MapBlock.install()
         ISInventoryPaneContextMenu.onCheckMap = function(map, player, ...)
             local playerObj = getSpecificPlayer(player)
             if playerObj ~= nil and BlindnessManager.isActive(playerObj) then
-                playerObj:Say(getText("IGUI_TotalBlindness_CannotSeeMap"))
+                playerObj:Say(Lang.text("IGUI_TotalBlindness_CannotSeeMap"))
                 return
             end
             return original(map, player, ...)
