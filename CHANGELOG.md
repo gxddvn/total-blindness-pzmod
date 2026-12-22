@@ -2,7 +2,7 @@
 
 What changes for players in each version. The same notes go into the Steam Workshop's Change Notes.
 
-## 0.9.0: first public beta (not released yet)
+## 0.9.0: first public beta (2026-12-22)
 
 The first public version, for Build 42.15 and later.
 
