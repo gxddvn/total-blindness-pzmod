@@ -13,7 +13,7 @@ The game's Workshop folder holds a **symlink to this repo**, so every change is 
 There is nothing to copy and nothing to pull:
 
 ```bash
-ln -s /Users/gxddvn/GithubPersonal/total-blindness-pzmod ~/Zomboid/Workshop/TotalBlindness
+ln -s /path/to/total-blindness-pzmod ~/Zomboid/Workshop/TotalBlindness
 ```
 
 - Launch option `-debug` is set in Steam (Properties → Launch Options).
