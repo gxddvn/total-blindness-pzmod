@@ -1,4 +1,5 @@
 version=1
+id=3860949185
 title=Total Blindness — Blind Trait & Echolocation [B42]
 description=[h1]Total Blindness[/h1]
 description=A negative trait for Build 42 that takes your sight away completely. The world is black: you see only your own character, as the game shows you (your hair, clothes, hat and bag) in black and white, and the interface. You find your way by sound.
@@ -55,4 +56,4 @@ description=Мод повністю перекладено українсько�
 description=Повний посібник (англійською): [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]посібник гравця[/url]. Про помилки пишіть в обговореннях, з файлом console.txt одразу після проблеми.
 description=[i]Будь ласка, не перезаливайте мод. Для сервера чи модпака додайте цей предмет або колекцію, що його містить.[/i]
 tags=Build 42;Traits;Hardmode;Skills;Multiplayer;Literature;WIP
-visibility=unlisted
+visibility=public

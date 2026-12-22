@@ -188,7 +188,8 @@ class InstallTests(unittest.TestCase):
     def test_keeps_its_copy_once_the_game_wrote_a_workshop_id_into_it(self):
         package.install(self.item, self.target)
         workshop = self.target / "workshop.txt"
-        workshop.write_text(workshop.read_text(encoding="utf-8") + "id=3456789012\n", encoding="utf-8")
+        lines = [line for line in workshop.read_text(encoding="utf-8").splitlines() if not line.startswith("id=")]
+        workshop.write_text("\n".join([*lines, "id=3456789012", ""]), encoding="utf-8")  # an id the repository lacks
         for action in (lambda: package.install(self.item, self.target), lambda: package.relink(self.target)):
             with self.assertRaises(package.PackageError) as caught:
                 action()

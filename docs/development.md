@@ -218,11 +218,12 @@ python3 tools/package.py --zip   # also build/TotalBlindness.zip, for another pl
 - **Uploading to the Workshop** happens in the game (main menu → Workshop), from the item in
   `Zomboid/Workshop/TotalBlindness`. Install the build there first, as above, so the upload takes the clean copy.
   The page comes from `workshop.txt`: the text in English and Ukrainian (Steam BBCode, one `description=` per
-  line), the tags (from the game's `WorkshopTags.txt`) and `visibility=unlisted`, which stays until the release
-  decision; the preview is `preview.png` (`tools/gen_images.py`).
-  The first upload writes the new item's `id=` into that copy's `workshop.txt` (the uploader also saves the title,
-  description, tags and visibility there). From then on the script keeps the copy and names the id: add the `id=`
-  line to the repository's `workshop.txt` and commit it, so every later upload updates the same Workshop item.
+  line), the tags (from the game's `WorkshopTags.txt`) and `visibility=public`. Every upload sets the visibility
+  from this file again, so `unlisted` here would hide the mod with the next update; the preview is `preview.png` (`tools/gen_images.py`).
+  The item is [3860949185](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), first uploaded on
+  2026-12-22. Its `id=` line in `workshop.txt` makes every later upload update that item: never remove it. The
+  uploader rewrites the copy's `workshop.txt` (title, description, tags, visibility), so the script sees a changed
+  copy and keeps it: delete the copy yourself before the next `--install`.
 
 ## Reference sources for the game API
 
