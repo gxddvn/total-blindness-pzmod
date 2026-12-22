@@ -6,7 +6,7 @@
 
 1. Easiest: **Host › Manage Settings › Mods**, add Total Blindness; the game writes the server's `Mods=` and
    `WorkshopItems=` lines for you. By hand, in `Zomboid/Server/<server name>.ini`: the mod ID `TotalBlindness` goes
-   into `Mods=`, and its Workshop ID (the number at the end of its Workshop link) into `WorkshopItems=`.
+   into `Mods=`, and its Workshop ID `3860949185` into `WorkshopItems=`.
 2. The sandbox options of the mod are on the **Total Blindness** page of the server's sandbox settings, or under
    `TotalBlindness = { ... }` in `Zomboid/Server/<server name>_SandboxVars.lua`. See [Settings](settings.md).
 3. Every player gets the mod from the Workshop when they join.

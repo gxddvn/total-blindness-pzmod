@@ -7,6 +7,7 @@
 **The world is black. Click your tongue, and the echo draws it for a moment.**<br/>
 **Світ чорний. Клацніть язиком, і луна на мить його намалює.**
 
+[![Subscribe on Steam](https://img.shields.io/badge/Subscribe_on_Steam-1a9fff?style=for-the-badge&logo=steam&logoColor=white)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185)
 [![Watch the trailer](https://img.shields.io/badge/%E2%96%B6_Watch_the_trailer-d62626?style=for-the-badge)](https://youtu.be/V3sfhQjuX-4)
 ![Build 42.15 and later](https://img.shields.io/badge/Project_Zomboid-Build_42.15+-1b1b1b?style=for-the-badge)
 ![Version 0.9.0, public beta](https://img.shields.io/badge/Beta-0.9.0-1b1b1b?style=for-the-badge)
@@ -33,6 +34,18 @@ Click your tongue, and a wave runs along the floor and draws the place in white 
 **The zombies heard it too.**
 
 Single player, split-screen and servers. English and Ukrainian.
+
+<table>
+<tr>
+<td width="190" align="center"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185"><img src="preview.png" width="170" alt="The mod's page on the Steam Workshop"></a></td>
+<td>
+<h3>Get it on the Steam Workshop</h3>
+Free. Press <b>Subscribe</b>, and Steam downloads the mod and keeps it up to date.<br/><br/>
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185"><img src="https://img.shields.io/badge/Subscribe_on_Steam-1a9fff?style=for-the-badge&amp;logo=steam&amp;logoColor=white" height="40" alt="Subscribe on Steam"></a><br/><br/>
+<sub>Build 42.15 and later · about 200 MB · Workshop ID <code>3860949185</code> · Mod ID <code>TotalBlindness</code></sub>
+</td>
+</tr>
+</table>
 
 ### Gallery
 
@@ -232,8 +245,8 @@ Want every number? Read the **[full player guide](docs/guide/README.md)**.
 
 ### Install
 
-**Steam Workshop:** the link comes with the first release. Subscribe, turn on **Total Blindness** in the main menu's
-**Mods**, start a new game.
+**Steam Workshop:** [subscribe to Total Blindness](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), turn it
+on in the main menu's **Mods**, start a new game.
 
 <details>
 <summary><b>By hand, without Steam Workshop</b></summary>
@@ -306,6 +319,18 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 **Зомбі теж це чули.**
 
 Одиночна гра, спільний екран і сервери. Англійська та українська.
+
+<table>
+<tr>
+<td width="190" align="center"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185"><img src="preview.png" width="170" alt="Сторінка мода в Майстерні Steam"></a></td>
+<td>
+<h3>Мод у Майстерні Steam</h3>
+Безкоштовно. Натисніть <b>«Підписатися»</b>, і Steam сам завантажить мод та оновлюватиме його.<br/><br/>
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185"><img src="https://img.shields.io/badge/%D0%9F%D1%96%D0%B4%D0%BF%D0%B8%D1%81%D0%B0%D1%82%D0%B8%D1%81%D1%8F_%D0%B2_Steam-1a9fff?style=for-the-badge&amp;logo=steam&amp;logoColor=white" height="40" alt="Підписатися в Steam"></a><br/><br/>
+<sub>Build 42.15 і новіші · близько 200 МБ · Workshop ID <code>3860949185</code> · Mod ID <code>TotalBlindness</code></sub>
+</td>
+</tr>
+</table>
 
 ### Галерея
 
@@ -507,8 +532,8 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 
 ### Встановлення
 
-**Майстерня Steam:** посилання з'явиться з першим релізом. Підпишіться, увімкніть **Total Blindness** у розділі
-**«Моди»** головного меню і почніть нову гру.
+**Майстерня Steam:** [підпишіться на Total Blindness](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185),
+увімкніть його в розділі **«Моди»** головного меню і почніть нову гру.
 
 <details>
 <summary><b>Вручну, без Майстерні Steam</b></summary>

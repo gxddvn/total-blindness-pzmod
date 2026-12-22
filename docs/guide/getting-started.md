@@ -14,7 +14,7 @@
 
 ## Installing
 
-**Steam Workshop (recommended).** Subscribe to the mod, then in the main menu open **Mods**, enable
+**Steam Workshop (recommended).** [Subscribe to the mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), then in the main menu open **Mods**, enable
 **Total Blindness** and start a new game. Build 42.15 or later.
 
 **By hand (from a GitHub release).** Unzip the release so that the folder `TotalBlindness` lands in your Zomboid

@@ -16,7 +16,7 @@ black, and you find your way by sound. This guide explains everything the mod do
 
 ## In one minute
 
-1. Subscribe on the Steam Workshop, enable **Total Blindness** in the main menu's **Mods**, start a new game.
+1. Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), enable **Total Blindness** in the main menu's **Mods**, start a new game.
 2. Take the **Total Blindness** trait (it gives you +12 points).
 3. Press **K** to click your tongue: a wave runs along the floor and the room appears in white lines for a few
    seconds, then fades.
