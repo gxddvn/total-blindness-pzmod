@@ -8,6 +8,8 @@ runs along the floor, showing the room for a moment in white lines. Zombies hear
 
 **Public beta 0.9.0** · Build 42.15 and later · English and Ukrainian · single player, split-screen and servers
 
+**▶ [Watch the trailer](https://youtu.be/V3sfhQjuX-4)** (54 seconds, best with sound)
+
 ![One click: the wave lights up the room for a moment, then it fades](docs/media/g1-click.gif)
 
 ## How it plays
@@ -44,7 +46,12 @@ flowchart LR
 |---|---|
 | ![Two clicks a few seconds apart: the zombies' figures jump closer](docs/media/g2-frozen.gif) | ![Zombies walking up, seen only by the sounds they make](docs/media/g3-hearing.gif) |
 
-<!-- media: screenshots S1–S10 go here once recorded, see docs/release-media.md -->
+| | |
+|---|---|
+| ![A furnished room drawn in white lines after one click](docs/media/screenshots/s1-room.png)<br/>A room after one click | ![A street with a car, trees and fences in white lines](docs/media/screenshots/s2-street.png)<br/>A street: a car, trees, fences |
+| ![Zombies with a red outline caught in the wave](docs/media/screenshots/s3-zombies.png)<br/>Zombies caught in the wave | ![A zombie falling, seen in the echo of a blow](docs/media/screenshots/s7-fight.png)<br/>A fight: every blow is an echo |
+| ![Faint outlines of a remembered house](docs/media/screenshots/s6-memory.png)<br/>A house remembered between clicks | ![The inventory with a braille book and its tooltip](docs/media/screenshots/s8-braille-en.png)<br/>A skill book in braille |
+| ![The traits screen with Total Blindness chosen](docs/media/screenshots/s9-trait-en.png)<br/>The trait: +12 points | ![The mod's page in the sandbox options](docs/media/screenshots/s10-options-en.png)<br/>The mod's sandbox options |
 
 ## Install
 
