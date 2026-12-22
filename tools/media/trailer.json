@@ -19,5 +19,9 @@
                [1600, 1004, 320, 76], [479, 110, 250, 17], [356, 71, 240, 19]]}
   ],
   "title": {"duration": 4.5, "icon": "docs/art/icon-512.png", "size": 560,
-            "subtitle": "Project Zomboid  ·  Build 42  ·  Steam Workshop"}
+            "subtitle": "Project Zomboid  ·  Build 42  ·  Steam Workshop",
+            "credit": "Music: Project Zomboid, The Indie Stone"},
+  "music": {"file": "theme2.wav", "from": 0, "at": 0.9,
+            "levels": [[0.9, -40], [2.0, -6], [12.7, -6], [13.0, -12], [26.4, -12], [27.8, -36], [33.9, -36],
+                       [35.0, -6], [44.5, -6], [45.4, -12], [48.6, -12], [49.4, -5], [51.4, -5], [53.6, -50]]}
 }

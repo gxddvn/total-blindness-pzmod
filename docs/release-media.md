@@ -193,12 +193,26 @@ R=~/Downloads/pzTrailerRef/"Project Zomboid 2026-12-21"; O=docs/media/screenshot
 /tmp/tb-still "$R 18-22-57.mp4" $O/s10-options-ua.png 0.5 --black $F --black 1135,1044,56,28
 ```
 
-**Still to take: `s9-trait-en` and `s9-trait-ua`.** The Ukrainian traits screen recorded on 2026-12-21
-(`18-23-31`) showed «Повна сліпота» as `>2=0 A;V?>B0`. Its description in the tooltip and the mod's description in
-the Mods list (`18-33-37`) were broken the same way. The cause was the mod's code: the game's Lua keeps one byte per
-character of a text written in a Lua file (`docs/game-api.md`, "Non-ASCII text in Lua"). Fixed the same day.
-Take S9 again once the fixed mod is installed: the game in Ukrainian for `-ua`, then in English for `-en`, debug
-mode and the FPS counter off.
+**S9.** The Ukrainian traits screen recorded on 2026-12-21 (`18-23-31`) showed «Повна сліпота» as
+`>2=0 A;V?>B0`. Its description in the tooltip and the mod's description in the Mods list (`18-33-37`) were broken
+the same way. The cause was the mod's code: the game's Lua keeps one byte per character of a text written in a Lua
+file (`docs/game-api.md`, "Non-ASCII text in Lua"). Fixed the same day (`185a58b`) and checked in the game that
+evening: the trait, its tooltip and the Mods list read in Ukrainian (`19-56-30`, `19-57-31`). `s9-trait-ua.png` is
+taken from that recording (1920×1080, Total Blindness picked, its +12 and its tooltip):
+
+```sh
+/tmp/tb-still "$R 19-57-31.mp4" $O/s9-trait-ua.png 10.5 --black $F
+```
+
+`s9-trait-en.png` comes from the owner's recording of 2026-12-22 (`09-14-15`, 30.0: the one moment when the
+tooltip is up and the cursor does not cover the trait's name):
+
+```sh
+/tmp/tb-still ~/Downloads/pzTrailerRef/"Project Zomboid 2026-12-22 09-14-15.mp4" $O/s9-trait-en.png 30.0 --black $F
+```
+
+**All of S1–S10 are taken.** The README shows eight of them, the English ones. The Mods list screen was not used: its
+`Path` line shows the Windows user's folder, so mask it if that screen is ever needed.
 
 ## Trailer (about 45 s, for YouTube, embedded on Steam and Nexus)
 
@@ -239,10 +253,13 @@ only (the owner, 2026-12-21: «трейлер робимо на англ»).
 ```sh
 swiftc -O tools/media/trailer.swift -o /tmp/tb-trailer
 R=~/Downloads/pzTrailerRef
-/tmp/tb-trailer tools/media/trailer.json $R/cuts $R/total-blindness-trailer.mp4
+M=~/"Library/Application Support/Steam/steamapps/common/ProjectZomboid/Project Zomboid.app/Contents/Java/media/music"
+afconvert "$M/theme2.ogg" $R/cuts/theme2.wav -f WAVE -d LEI16@48000
+/tmp/tb-trailer tools/media/trailer.json $R/cuts $R/total-blindness-trailer-music.mp4
 ```
 
-The first cut (2026-12-21), 53.6 s, 1920×1080, H.264 with AAC sound, about 48 MB:
+The cut (2026-12-21, liked by the owner on 2026-12-22, then given music), 53.6 s, 1920×1080, H.264 with AAC sound,
+about 49 MB:
 
 | Time | Clip, seconds used | Text |
 |---|---|---|
@@ -260,7 +277,45 @@ covers it (in T7 three narrow ones, around the interface's round button). T7 kee
 boxes cover what debug mode adds: the coordinates and the version in the bottom-right corner, the item ID line in the
 book's tooltip, and an ID card whose name came out in Ukrainian in the English inventory. Turn the FPS counter off
 before any new take. The texts are drawn into pictures first: a `CATextLayer` stays empty when AVFoundation renders
-offline on macOS. The sound is the game's own, quiet (about −30 to −55 dB a second, the fight louder); no music.
+offline on macOS. The sound is the game's own, quiet (about −30 to −55 dB a second, the fight louder).
+
+**Music** (the owner, 2026-12-22: the game's own music somewhere in the background). It is `theme2.ogg`, which the game
+calls "EA: Theme 2": the Early Access music, a plain file in the game's `media/music`. The menu of 42.23 plays
+something else, from an FMOD bank. The track starts at 0:00.9, so its loud entry (12.0 s into it) falls on the cut to
+the street; it fades to almost nothing for "Listen." and comes back with the fight. The levels are in `trailer.json`
+(`music`, dB by the trailer's second). The track itself stays out of this repository. The cut without music is kept
+as `total-blindness-trailer.mp4`.
+
+The game's terms (`terms and conditions.txt` in its folder, 2.2) allow its music in creative work that promotes the
+game, if it is non-commercial and carries their wording. So: no monetisation on the video, the wording below in its
+description, and a credit line on the last card.
+
+**On YouTube** (Steam and Nexus show a trailer by its YouTube link): <https://youtu.be/V3sfhQjuX-4>, uploaded by the
+owner on 2026-12-22 as Unlisted, with this title, description and cover. Make it Public with the release; monetisation
+stays off. Title: `Total Blindness — Project Zomboid mod trailer (Build 42)`. Description:
+
+```text
+You are blind. Click your tongue and the echo draws the room for a moment. Zombies hear the clicks too.
+
+Total Blindness is a free trait mod for Project Zomboid, Build 42.
+GitHub: https://github.com/gxddvn/total-blindness-pzmod
+
+Music: Project Zomboid, The Indie Stone.
+Thanks to The Indie Stone for creating Project Zomboid (https://projectzomboid.com/), which made this possible. This
+is an unofficial fan production for non-commercial purposes made under the Indie Stone Terms:
+https://projectzomboid.com/blog/support/terms-conditions/
+```
+
+Once the Workshop item exists, add the line `Steam Workshop: ` with its link above the GitHub one.
+
+The cover is `docs/art/youtube-cover-1280x720.png`: S3 with the icon's eye and the mod's name, drawn by
+`tools/media/thumbnail.swift` (the owner asked for one, 2026-12-22). Its bottom right corner stays empty, because
+YouTube puts the video's length there.
+
+```sh
+swiftc -O tools/media/thumbnail.swift -o /tmp/tb-thumbnail
+/tmp/tb-thumbnail docs/media/screenshots/s3-zombies.png docs/art/icon-master-2048.png docs/art/youtube-cover-1280x720.png
+```
 
 **GIFs** come from the clips through `tools/media/gif.swift` (AVFoundation frames, ImageIO writes the GIF), 12 frames a
 second, 800 px wide, looping, into `docs/media/` for the README:

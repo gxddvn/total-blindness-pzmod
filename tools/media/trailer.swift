@@ -1,7 +1,7 @@
 // Builds the release trailer with the Mac's own AVFoundation (no ffmpeg; owner's choice, 2026-12-21).
 // The clips (docs/release-media.md, cut from the director's takes) are trimmed and joined with short dips to black,
 // their game sound kept with the same ramps; captions and black masks (over debug text) lie over the picture; the
-// icon and a subtitle end it.
+// icon and a subtitle end it. Music, if the spec names any, plays under the game's sound at the levels given there.
 // What goes where is in trailer.json; paths in it are relative to the clips folder, the icon to the repository.
 //
 // usage: swiftc -O tools/media/trailer.swift -o /tmp/tb-trailer
@@ -25,6 +25,13 @@ struct Title: Decodable {
     let icon: String // the icon already carries the mod's name, so the card adds only the subtitle under it
     let size: Double
     let subtitle: String
+    let credit: String? // small, at the bottom of the card
+}
+struct Music: Decodable {
+    let file: String
+    let from: Double // the second of the track it starts with
+    let at: Double // the second of the trailer it comes in at
+    let levels: [[Double]] // [second of the trailer, dB], in order; the level glides from one to the next
 }
 struct Spec: Decodable {
     let width: Int
@@ -34,6 +41,7 @@ struct Spec: Decodable {
     let captionFont: String
     let clips: [Clip]
     let title: Title
+    let music: Music?
 }
 
 func fail(_ message: String) -> Never {
@@ -98,6 +106,27 @@ video.insertEmptyTimeRange(CMTimeRange(start: time(titleStart), duration: time(s
 audio.insertEmptyTimeRange(CMTimeRange(start: time(titleStart), duration: time(spec.title.duration)))
 layer.setOpacity(0, at: time(titleStart))
 let total = titleStart + spec.title.duration
+
+// Music -----------------------------------------------------------------------------------------------------------
+var sounds = [volume]
+if let music = spec.music {
+    let asset = AVURLAsset(url: clipsDir.appendingPathComponent(music.file))
+    guard let source = asset.tracks(withMediaType: .audio).first,
+          let track = composition.addMutableTrack(withMediaType: .audio,
+                                                  preferredTrackID: kCMPersistentTrackID_Invalid)
+    else { fail("no music in \(music.file)") }
+    let range = CMTimeRange(start: time(music.from), duration: time(total - music.at))
+    guard range.end <= asset.duration else { fail("\(music.file) is too short") }
+    do { try track.insertTimeRange(range, of: source, at: time(music.at)) } catch { fail("\(music.file): \(error)") }
+    let level = AVMutableAudioMixInputParameters(track: track)
+    func gain(_ decibels: Double) -> Float { Float(pow(10, decibels / 20)) }
+    level.setVolume(0, at: .zero)
+    for (a, b) in zip(music.levels, music.levels.dropFirst()) {
+        level.setVolumeRamp(fromStartVolume: gain(a[1]), toEndVolume: gain(b[1]),
+                            timeRange: CMTimeRange(start: time(a[0]), end: time(b[0])))
+    }
+    sounds.append(level)
+}
 
 // Overlays (Core Animation; macOS layers count y from the bottom) ---------------------------------------------------
 let parent = CALayer()
@@ -172,6 +201,9 @@ iconLayer.frame = CGRect(x: (W - iconSide) / 2, y: iconBottom, width: iconSide, 
 show(iconLayer, from: titleStart, to: total, fade: 0.6)
 show(text(card.subtitle, font: spec.captionFont, size: 40, grey: 0.7, bottom: iconBottom - 100), from: titleStart,
      to: total, fade: 0.6)
+if let credit = card.credit {
+    show(text(credit, font: spec.captionFont, size: 26, grey: 0.5, bottom: 70), from: titleStart, to: total, fade: 0.6)
+}
 
 // Export ---------------------------------------------------------------------------------------------------------
 let instruction = AVMutableVideoCompositionInstruction()
@@ -184,7 +216,7 @@ videoComposition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(spec.fp
 videoComposition.instructions = [instruction]
 videoComposition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: picture, in: parent)
 let mix = AVMutableAudioMix()
-mix.inputParameters = [volume]
+mix.inputParameters = sounds
 
 guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality)
 else { fail("no export session") }
