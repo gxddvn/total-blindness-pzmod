@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import gen_looks  # noqa: E402
 import render_figure  # noqa: E402
 
+needs_game = unittest.skipUnless(os.path.isdir(os.path.join(render_figure.MEDIA, "scripts")), "game not installed")
+
 
 class LookTests(unittest.TestCase):
     def test_masks_hide_the_parts_they_cover_whole(self):
@@ -134,6 +136,7 @@ class LookTests(unittest.TestCase):
             finally:
                 g.LOOK_DIR, g.FRAMES_LUA, g.write_data_lua, g.MAX_TEXTURE = saved
 
+    @needs_game
     def test_the_weapon_in_hand_faces_all_eight_ways_with_only_its_own_swing(self):
         specs = gen_looks.layer_specs({}, {})
         bat = specs["m_weapon_bat"]
@@ -142,10 +145,13 @@ class LookTests(unittest.TestCase):
         self.assertIn("atk_spear", bat["skip"])
         self.assertNotIn("atk_heavy", specs["f_weapon_axe"]["skip"], "an axe swings heavy, as a chainsaw does")
         self.assertNotIn("skip", specs["m_trousers"], "clothes have every pose")
+
+    def test_a_swing_faces_all_eight_ways_and_a_stride_is_mirrored(self):
         self.assertEqual(gen_looks.pose_dirs("atk_2handed", gen_looks.RENDERED), tuple(range(1, 9)),
                          "a swing faces all eight ways: mirrored, it would be the other hand")
         self.assertEqual(gen_looks.pose_dirs("walk", gen_looks.RENDERED), gen_looks.RENDERED, "a stride is mirrored")
 
+    @needs_game
     def test_a_weapon_draws_as_its_own_shape(self):
         classes, kinds = gen_looks.read_weapons()
         cases = {"HandAxe": "handaxe", "FireAxe": "axe", "WoodAxe": "axe", "Machete": "machete", "Crowbar": "crowbar",
@@ -157,17 +163,19 @@ class LookTests(unittest.TestCase):
         for model, cls in cases.items():
             self.assertEqual(classes.get(model), cls, model)
         self.assertEqual(set(classes.values()), set(gen_looks.WEAPONS), "every class is used, and only those")
-        self.assertEqual(gen_looks.weapon_class("Thing", "weapons/2handed/Thing"), "plank", "else by its folder")
-        self.assertIsNone(gen_looks.weapon_class("Thing", "WorldItems/Thing"))
-        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Bat", "TwoHandWeapon": "true"}), {"1handed", "2handed"})
-        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Spear", "TwoHandWeapon": "TRUE"}), {"1handed", "spear"})
-        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Handgun", "Ranged": "true"}), {"handgun"})
         self.assertEqual(kinds["handaxe"] & {"1handed"}, {"1handed"})
         swings = gen_looks.weapon_swings("handaxe", kinds)
         self.assertTrue({"atk_1handed", "atk_floor1handed", "atk_shove", "atk_stomp"} <= swings)
         self.assertNotIn("atk_knife", swings)
         self.assertEqual(gen_looks.weapon_swings("pistol", kinds), {"atk_handgun", "atk_shove", "atk_stomp"},
                          "a gun has no strike at the floor")
+
+    def test_an_unknown_weapon_goes_by_its_folder_and_its_script(self):
+        self.assertEqual(gen_looks.weapon_class("Thing", "weapons/2handed/Thing"), "plank", "else by its folder")
+        self.assertIsNone(gen_looks.weapon_class("Thing", "WorldItems/Thing"))
+        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Bat", "TwoHandWeapon": "true"}), {"1handed", "2handed"})
+        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Spear", "TwoHandWeapon": "TRUE"}), {"1handed", "spear"})
+        self.assertEqual(gen_looks.weapon_kinds({"SwingAnim": "Handgun", "Ranged": "true"}), {"handgun"})
         self.assertEqual(gen_looks.canvas_of("atk_floor2handed")[1], 300, "a strike at the floor reaches further down")
         self.assertEqual(gen_looks.canvas_of("atk_stomp"), gen_looks.CANVAS)
 

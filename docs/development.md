@@ -153,10 +153,12 @@ mod draws it (the two should match).
 
 `.github/workflows/checks.yml` runs on every push and pull request (master spec §33; nothing local depends on it):
 it builds the Lua toolchain image, then runs `validate.py`, the Python and Lua tests and `package.py --zip`, and
-keeps `TotalBlindness.zip` as the run's artifact for 14 days (Actions → the run → Artifacts), handy for a tester
-without the repository. Two checks need the installed game and skip there: the shader compile (`check_shaders.py`;
-its `#include`s are the game's own files) and the generated-items comparison. Run those on the Mac after every game
-update.
+on `main` keeps `TotalBlindness.zip` as the run's artifact for 3 days (Actions → the run → Artifacts), handy for a
+tester without the repository. What needs the installed game skips there: the shader compile (`check_shaders.py`; its
+`#include`s are the game's own files) and the tests that read the game's files (`skipUnless … "game not installed"`;
+a new test that reads them needs the same mark, or it fails on GitHub only). Run those on the Mac after every game
+update. To see what GitHub sees, run the tests with an empty home: `HOME=$(mktemp -d) python3 -m unittest discover -s
+tests` (the Lua tests then skip too, unless `DOCKER_CONFIG` points at the real `~/.docker`).
 
 ## Translations
 

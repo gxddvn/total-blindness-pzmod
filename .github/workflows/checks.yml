@@ -1,6 +1,6 @@
 # The mod's static checks on every push and pull request (master spec §33: optional; local development never
 # depends on it). The same commands run on the Mac (docs/development.md). Checks that need the installed game skip
-# here: the shader compile (its includes are the game's own files) and the generated-items comparison.
+# here: the shader compile (its includes are the game's own files) and the tests that read the game's files.
 name: checks
 
 on:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Lua 5.1 toolchain image
         run: docker build -t total-blindness-lua:latest tools/lua
@@ -33,9 +33,14 @@ jobs:
       - name: Package
         run: python3 tools/package.py --no-validate --zip
 
+      # About 200 MB a run: only from main and for three days, so the free storage lasts. A full storage doesn't
+      # fail the checks.
       - name: Keep the build
-        uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
         with:
           name: TotalBlindness
           path: build/TotalBlindness.zip
-          retention-days: 14
+          compression-level: 0
+          retention-days: 3
