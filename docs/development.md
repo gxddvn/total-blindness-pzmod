@@ -27,7 +27,7 @@ ln -s /path/to/total-blindness-pzmod ~/Zomboid/Workshop/TotalBlindness
 
    ```powershell
    cd $env:USERPROFILE\Zomboid\Workshop
-   git clone -b development https://github.com/gxddvn/total-blindness-pzmod.git TotalBlindness
+   git clone -b dev https://github.com/gxddvn/total-blindness-pzmod.git TotalBlindness
    ```
 
    The mod folder is then `...\Zomboid\Workshop\TotalBlindness\Contents\mods\TotalBlindness`.
@@ -236,7 +236,7 @@ In order of trust (details in [game-api.md](game-api.md)):
 
 ## Conventions
 
-- **Branches:** `development` for ongoing work, `master` for tested phase milestones.
+- **Branches:** `dev` for ongoing work, `main` (the default, what players see) for tested milestones.
 - **Commits:** `<type>(<area>): <past-tense description>`, one line.
   Types are `feat`, `fix`, `ref`, `chore`, `docs` and `test`. One commit per phase at least.
 - **Language:** English for code, identifiers, comments and docs.

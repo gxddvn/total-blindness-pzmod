@@ -56,13 +56,12 @@ FAQ; troubleshooting (`docs/troubleshooting.md`, where `console.txt` is); change
 stay in `docs/` (decided 2026-11-04: too many links in the docs, the memory notes and the vault point there). On Steam the same texts go into a Steam Guide in the Project Zomboid hub and a pinned
 "FAQ / Bug reports" discussion, converted to BBCode.
 
-**5. GitHub first.** On 2026-12-22 `master`, the default branch, holds only the initial commit, and the repository is
-private. The README, the Workshop page and the video link to `master`, so before anything goes public `development`
-is merged into `master` and the repository is opened; then the GitHub Release:
+**5. GitHub first.** The README, the Workshop page and the video link to `main`, the default branch, so before anything
+goes public `dev` is merged into `main` and the repository is opened; then the GitHub Release:
 
-1. On the merged `master`: `python3 tools/package.py --zip` makes `build/TotalBlindness.zip` (about 200 MB; GitHub
+1. On the merged `main`: `python3 tools/package.py --zip` makes `build/TotalBlindness.zip` (about 200 MB; GitHub
    takes files up to 2 GB in a release).
-2. GitHub › Releases › Draft a new release: tag `v0.9.0` on `master`, title `Total Blindness 0.9.0, public beta`, the
+2. GitHub › Releases › Draft a new release: tag `v0.9.0` on `main`, title `Total Blindness 0.9.0, public beta`, the
    0.9.0 part of `CHANGELOG.md` as the text, the zip dragged into the files box, Publish.
 3. Check: download the zip from the release page, unzip it into `Zomboid/Workshop/`, start the game.
 

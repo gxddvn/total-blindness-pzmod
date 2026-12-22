@@ -586,7 +586,7 @@ On Windows, clone the repo into the Workshop folder:
 
 ```powershell
 cd $env:USERPROFILE\Zomboid\Workshop
-git clone -b development https://github.com/gxddvn/total-blindness-pzmod.git TotalBlindness
+git clone -b dev https://github.com/gxddvn/total-blindness-pzmod.git TotalBlindness
 ```
 
 Details, including the `-debug` launch option: [docs/development.md](docs/development.md). To hand the mod to

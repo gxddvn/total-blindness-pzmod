@@ -34,7 +34,7 @@ description=[*]The black world comes from the mod's copy of the game's screen sh
 description=[*]In multiplayer, other players' name tags show through the darkness; a server can turn names off.
 description=[/list]
 description=
-description=[b]Public beta 0.9.0.[/b] Everything explained, with every setting and its default: [url=https://github.com/gxddvn/total-blindness-pzmod/blob/master/docs/guide/README.md]the player guide[/url].
+description=[b]Public beta 0.9.0.[/b] Everything explained, with every setting and its default: [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]the player guide[/url].
 description=Found a bug? Post in the Discussions or [url=https://github.com/gxddvn/total-blindness-pzmod/issues/new?template=bug_report.yml]open a bug report[/url], and attach your console.txt from right after the problem (in your Zomboid folder; a restart overwrites it).
 description=
 description=[i]Please don't reupload this mod. For a server or a modpack, add this item, or a collection that includes it, so everyone gets the fixes.[/i]
@@ -52,7 +52,7 @@ description=[*]Карти й друковані книги недоступні;
 description=[*]Рідкісна сироватка та операція (у мультиплеєрі) можуть повернути зір.
 description=[/list]
 description=Мод повністю перекладено українською. Мову мода можна обрати в його налаштуваннях: за замовчуванням — мова гри.
-description=Повний посібник (англійською): [url=https://github.com/gxddvn/total-blindness-pzmod/blob/master/docs/guide/README.md]посібник гравця[/url]. Про помилки пишіть в обговореннях, з файлом console.txt одразу після проблеми.
+description=Повний посібник (англійською): [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]посібник гравця[/url]. Про помилки пишіть в обговореннях, з файлом console.txt одразу після проблеми.
 description=[i]Будь ласка, не перезаливайте мод. Для сервера чи модпака додайте цей предмет або колекцію, що його містить.[/i]
 tags=Build 42;Traits;Hardmode;Skills;Multiplayer;Literature;WIP
 visibility=unlisted
