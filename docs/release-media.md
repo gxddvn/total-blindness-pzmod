@@ -291,13 +291,14 @@ game, if it is non-commercial and carries their wording. So: no monetisation on 
 description, and a credit line on the last card.
 
 **On YouTube** (Steam and Nexus show a trailer by its YouTube link): <https://youtu.be/V3sfhQjuX-4>, uploaded by the
-owner on 2026-12-22 as Unlisted, with this title, description and cover. Make it Public with the release; monetisation
-stays off. Title: `Total Blindness — Project Zomboid mod trailer (Build 42)`. Description:
+owner on 2026-12-22 as Unlisted, with this title, description and cover. It stays Unlisted (the owner's decision, 2026-12-22): it plays
+from the links and on the Steam page. Monetisation stays off. Title: `Total Blindness — Project Zomboid mod trailer (Build 42)`. Description:
 
 ```text
 You are blind. Click your tongue and the echo draws the room for a moment. Zombies hear the clicks too.
 
 Total Blindness is a free trait mod for Project Zomboid, Build 42.
+Steam Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185
 GitHub: https://github.com/gxddvn/total-blindness-pzmod
 
 Music: Project Zomboid, The Indie Stone.
@@ -306,7 +307,7 @@ is an unofficial fan production for non-commercial purposes made under the Indie
 https://projectzomboid.com/blog/support/terms-conditions/
 ```
 
-Once the Workshop item exists, add the line `Steam Workshop: ` with its link above the GitHub one.
+The `Steam Workshop:` line was added here on 2026-12-22, after the upload; the owner adds it on YouTube.
 
 The cover is `docs/art/youtube-cover-1280x720.png`: S3 with the icon's eye and the mod's name, drawn by
 `tools/media/thumbnail.swift` (the owner asked for one, 2026-12-22). Its bottom right corner stays empty, because

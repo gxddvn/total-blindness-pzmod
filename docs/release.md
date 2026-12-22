@@ -27,7 +27,7 @@ author can change any time.
 | 2 | Icon: master image, exports (`preview.png` 512, `poster.png`, small `icon=` without text, GitHub social preview 1280×640, banner) | Claude, owner picks | done: `docs/art/`, `preview.png` 512, `poster.png` 512, `icon.png` 32; the GitHub social preview is uploaded by hand (repo Settings → Social preview) |
 | 3 | Media: 8–10 screenshots 1920×1080, a 30–60 s trailer on YouTube, 2–3 GIFs for the README | owner records in game, Claude gives the shot list | shot list ready: [release-media.md](release-media.md); the test kit takes the stills (photo mode, 2026-11-06) and plays the trailer clips (director, 2026-12-21); all seven clips recorded and the trailer's first cut made with the Mac's own tools (2026-12-21, `tools/media/`); the three GIFs are in `docs/media/` and the README; S1–S8 taken from the recordings, S8 in Ukrainian and S10 in both languages from the owner's menu recordings (`docs/media/screenshots/`); S9 in both languages after the fix for Ukrainian letters (2026-12-21, checked in the game); all of S1–S10 are done and in the README (2026-12-22); the owner likes the trailer, the game's own music added (2026-12-22). Trailer on YouTube, Unlisted: <https://youtu.be/V3sfhQjuX-4> (2026-12-22). **Done** |
 | 4 | Texts: README for players, player guide in `docs/guide/`, `workshop.txt`, `CHANGELOG.md`, issue template | Claude | done, with the screenshots and GIFs in the README (2026-12-22); the Steam Guide and pinned discussion come in stage 5, once the item exists |
-| 5 | Publish: GitHub Release, Workshop hidden → check → public, Nexus (optional), announcements | owner uploads, Claude prepares | — |
+| 5 | Publish: GitHub Release, Workshop hidden → check → public, Nexus (optional), announcements | owner uploads, Claude prepares | GitHub Release `v0.9.0` is out and the repository is open; the mod is on the [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), unlisted at first; the owner checked it from the subscription, the download is the same as the repository (2026-12-22) |
 | 6 | First week after release: comments, issues, hotfixes | both | — |
 | 7 | After the release: a full code review and optimisation (the owner, 2026-12-22) | Claude reviews and measures, the owner tests | after stage 5, see the note below |
 
@@ -69,7 +69,7 @@ goes public `dev` is merged into `main` and the repository is opened; then the G
 never from the repo symlink. First upload hidden; subscribe to the item, remove the local Workshop folder
 for the check, start the game from the subscription; then public (Steam asks to accept the Workshop
 agreement). Screenshots and the YouTube trailer (<https://youtu.be/V3sfhQjuX-4>) are added on the Steam
-page. On the release day the video goes from Unlisted to Public, and its description gets the Workshop link. Put the
+page. The video stays Unlisted (the owner's decision, 2026-12-22), and its description gets the Workshop link. Put the
 symlink back with `--relink` afterwards. Every update gets Change Notes on Steam and an entry in `CHANGELOG.md`.
 
 **7. Code review and optimisation.** Deferred until after the release by the owner (2026-12-22). What is known: the
