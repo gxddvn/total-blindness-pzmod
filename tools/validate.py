@@ -305,6 +305,10 @@ def check_mod_info(version_dir):
             report("FAIL" if key != "versionMin" else "WARN", f"{rel(path)}: no '{key}='")
     if info.get("id", [None])[0] != MOD_ID:
         report("FAIL", f"{rel(path)}: id must stay '{MOD_ID}' (changing it breaks saves and dependencies)")
+    config = version_dir / "media" / "lua" / "shared" / MOD_ID / "Config.lua"
+    logged = re.search(r'VERSION = "([^"]*)"', config.read_text(encoding="utf-8")) if config.is_file() else None
+    if logged and [logged.group(1)] != info.get("modversion"):
+        report("FAIL", f"{rel(config)}: VERSION {logged.group(1)} (the line in console.txt) is not mod.info's modversion")
     for poster in info.get("poster", []):
         check_png(version_dir / poster, SQUARE_IMAGE, level="FAIL" if not (version_dir / poster).is_file() else "WARN")
 
