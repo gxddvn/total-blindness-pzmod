@@ -28,7 +28,7 @@ author can change any time.
 | 3 | Media: 8–10 screenshots 1920×1080, a 30–60 s trailer on YouTube, 2–3 GIFs for the README | owner records in game, Claude gives the shot list | shot list ready: [release-media.md](release-media.md); the test kit takes the stills (photo mode, 2026-11-06) and plays the trailer clips (director, 2026-12-21); all seven clips recorded and the trailer's first cut made with the Mac's own tools (2026-12-21, `tools/media/`); the three GIFs are in `docs/media/` and the README; S1–S8 taken from the recordings, S8 in Ukrainian and S10 in both languages from the owner's menu recordings (`docs/media/screenshots/`); S9 in both languages after the fix for Ukrainian letters (2026-12-21, checked in the game); all of S1–S10 are done and in the README (2026-12-22); the owner likes the trailer, the game's own music added (2026-12-22). Trailer on YouTube, Unlisted: <https://youtu.be/V3sfhQjuX-4> (2026-12-22). **Done** |
 | 4 | Texts: README for players, player guide in `docs/guide/`, `workshop.txt`, `CHANGELOG.md`, issue template | Claude | done, with the screenshots and GIFs in the README (2026-12-22); the Steam Guide and pinned discussion come in stage 5, once the item exists |
 | 5 | Publish: GitHub Release, Workshop hidden → check → public, Nexus (optional), announcements | owner uploads, Claude prepares | GitHub Release `v0.9.0` is out and the repository is open; the mod is on the [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), unlisted at first; the owner checked it from the subscription, the download is the same as the repository (2026-12-22) |
-| 6 | First week after release: comments, issues, hotfixes | both | — |
+| 6 | First week after release: comments, issues, hotfixes | both | **0.9.1** (the click on Z instead of K, 2026-12-23): checked in the game by the owner (2026-12-23); next the commit, the push and the upload ("6. An update" below) |
 | 7 | After the release: a full code review and optimisation (the owner, 2026-12-22) | Claude reviews and measures, the owner tests | after stage 5, see the note below |
 
 ## Stage notes
@@ -71,6 +71,19 @@ for the check, start the game from the subscription; then public (Steam asks to 
 agreement). Screenshots and the YouTube trailer (<https://youtu.be/V3sfhQjuX-4>) are added on the Steam
 page. The video stays Unlisted (the owner's decision, 2026-12-22), and its description gets the Workshop link. Put the
 symlink back with `--relink` afterwards. Every update gets Change Notes on Steam and an entry in `CHANGELOG.md`.
+
+**6. An update.** The same item, never a new one: the uploader goes by the `id=` in `workshop.txt`.
+
+1. The owner checks a local copy. While it is in `~/Zomboid/Workshop/`, the Workshop subscription is off (Unsubscribe
+   on the item's page), or the game sees the mod twice. The copy: `python3 tools/package.py --install
+   ~/Zomboid/Workshop/TotalBlindness`.
+2. The date goes into the version's heading in `CHANGELOG.md`; commit; `main` is brought to `dev`; push.
+3. In the game: main menu › Workshop › Create and update items › Total Blindness. The page must show the item's id, not
+   offer a new one. Next, the change notes, upload. The game sends `workshop.txt`'s title, description, tags and
+   visibility too, so a text changed only on the Steam page is overwritten.
+4. GitHub › Releases › Draft a new release, as for 0.9.0, with the new tag on `main` and the new zip (`--zip`).
+5. Move the local copy out of `~/Zomboid/Workshop/`, subscribe again, start the game, look at the version in
+   `console.txt`.
 
 **7. Code review and optimisation.** Deferred until after the release by the owner (2026-12-22). What is known: the
 game's FPS counter in the trailer takes on the owner's old Windows laptop showed about 10 in the street and with

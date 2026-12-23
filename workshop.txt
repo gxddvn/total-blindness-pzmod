@@ -6,7 +6,7 @@ description=A negative trait for Build 42 that takes your sight away completely.
 description=
 description=[h2]Echolocation[/h2]
 description=[list]
-description=[*]Click your tongue: K (rebindable), or "Echolocation click" on the D-pad right wheel with a gamepad. A wave spreads from you along the floor, stopped by walls, and what it reaches appears for a moment as simple solids drawn in level white lines: walls, door and window frames, fences, furniture by kind, stairs, trees, cars, and the floor in dimmer lines. Never the game's own picture.
+description=[*]Click your tongue: Z (rebindable; in a car it stays the game's seat key), or "Echolocation click" on the D-pad right wheel with a gamepad. A wave spreads from you along the floor, stopped by walls, and what it reaches appears for a moment as simple solids drawn in level white lines: walls, door and window frames, fences, furniture by kind, stairs, trees, cars, and the floor in dimmer lines. Never the game's own picture.
 description=[*]Your own loud sounds echo too: a door or a window you open, close or smash, hammering, a shot or a blow send a smaller wave from where they were made. Steps and your voice do not.
 description=[*]Each click is a frozen snapshot: zombies, black and white with a red outline, stay where and as they were when you clicked, while the real world keeps moving.
 description=[*]Zombies can hear the clicks. Seeing costs noise.
@@ -35,7 +35,7 @@ description=[*]The black world comes from the mod's copy of the game's screen sh
 description=[*]In multiplayer, other players' name tags show through the darkness; a server can turn names off.
 description=[/list]
 description=
-description=[b]Public beta 0.9.0.[/b] Everything explained, with every setting and its default: [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]the player guide[/url].
+description=[b]Public beta 0.9.1.[/b] Everything explained, with every setting and its default: [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]the player guide[/url].
 description=Found a bug? Post in the Discussions or [url=https://github.com/gxddvn/total-blindness-pzmod/issues/new?template=bug_report.yml]open a bug report[/url], and attach your console.txt from right after the problem (in your Zomboid folder; a restart overwrites it).
 description=
 description=[i]Please don't reupload this mod. For a server or a modpack, add this item, or a collection that includes it, so everyone gets the fixes.[/i]
@@ -44,7 +44,7 @@ description=[hr][/hr]
 description=[h1]Українською[/h1]
 description=Негативна риса для Build 42, що повністю забирає зір. Світ чорний: видно лише власного персонажа, такого, яким його показує гра (зачіска, одяг, шапка, сумка), чорно-білого, й інтерфейс. Орієнтуватися доводиться на слух.
 description=[list]
-description=[*]Клацайте язиком (K або праве колесо хрестовини на геймпаді): хвиля біжить підлогою, стіни її зупиняють, а те, чого вона сягає, на мить з'являється простими формами з білих горизонтальних ліній — стіни, рами дверей і вікон, меблі, дерева, машини, підлога тьмянішими лініями, зомбі — чорно-білими з червоним контуром. Зомбі чують клацання.
+description=[*]Клацайте язиком (Z, клавішу можна змінити, або праве колесо хрестовини на геймпаді): хвиля біжить підлогою, стіни її зупиняють, а те, чого вона сягає, на мить з'являється простими формами з білих горизонтальних ліній — стіни, рами дверей і вікон, меблі, дерева, машини, підлога тьмянішими лініями, зомбі — чорно-білими з червоним контуром. Зомбі чують клацання.
 description=[*]Ваші гучні звуки теж дають ехо: двері чи вікно, які ви відчинили, зачинили або розбили, стукіт молотка, постріл, удар посилають меншу хвилю звідти, де пролунали. Кроки й голос — ні.
 description=[*]Нова навичка «Ехолокація» збільшує дальність хвилі.
 description=[*]Почуті звуки видно: знайоме джерело — тими ж лініями (силует зомбі, машина, двері), незнайоме — лише кільцями. Зомбі, якого ви постійно чуєте, лишається там, де його почули востаннє, доки не затихне.

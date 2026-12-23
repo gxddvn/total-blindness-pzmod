@@ -18,7 +18,7 @@ black, and you find your way by sound. This guide explains everything the mod do
 
 1. Subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185), enable **Total Blindness** in the main menu's **Mods**, start a new game.
 2. Take the **Total Blindness** trait (it gives you +12 points).
-3. Press **K** to click your tongue: a wave runs along the floor and the room appears in white lines for a few
+3. Press **Z** to click your tongue: a wave runs along the floor and the room appears in white lines for a few
    seconds, then fades.
 4. Zombies hear your clicks. Seeing costs noise.
 5. Read braille books, listen to audiobooks on CDs, or have a friend read to you. A very rare serum may give
@@ -26,10 +26,10 @@ black, and you find your way by sound. This guide explains everything the mod do
 
 ```mermaid
 flowchart LR
-    K[Click: K] --> W[Wave along the floor<br/>stopped by walls]
+    Z[Click: Z] --> W[Wave along the floor<br/>stopped by walls]
     W --> P[The room in white lines<br/>a frozen snapshot]
     P --> F[Holds 1.5 s, fades 1.5 s]
-    K --> N[Noise: zombies within<br/>4 to 8 tiles hear it]
+    Z --> N[Noise: zombies within<br/>4 to 8 tiles hear it]
     A[Your loud actions:<br/>doors, windows, blows, shots] --> W2[A smaller wave<br/>from where they happen]
     H[Sounds around you] --> S[A silhouette if you know it<br/>rings if you don't]
     R[Places you come back to] --> M[Faint remembered outlines]

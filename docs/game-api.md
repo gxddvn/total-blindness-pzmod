@@ -266,7 +266,7 @@ chosen slice calls `command(arg…)`. So a mod can wrap `onDisplayRight` and add
   is paused; vanilla handlers check `isGamePaused()` themselves (`Foraging/ISSearchManager.lua:1462`).
   `[bytecode]` (`GameKeyboard.update`)
 - 42.21.0 adds a `KeybindId` registry and `isKeyPressed` variants that take it. `[wiki]` Relevant only if we target 42.21.
-- Controller: not researched yet.
+- Which keys are free, the mouse's side buttons and the seat key: section 7, "Input and options".
 
 ## 4. Lifecycle events
 
@@ -724,9 +724,35 @@ unless tagged otherwise.
 **Input and options**
 - `PZAPI.ModOptions:create(id, name)` (`client/PZAPI/ModOptions.lua:247`).
 - `options:addKeyBind(id, name, key, tooltip)` (`:182`) returns an option with `getValue()`. Values are saved
-  to `Zomboid/ModOptions.ini`.
-- Vanilla default bindings (`shared/keyBinding.lua`) use every letter except **K**, plus digits 1–8, `]`,
-  `-`, `=` and `` ` ``. The mod uses K for the click, and 9 / 0 / ; / ' / , / . for debug calibration.
+  to `~/Zomboid/Lua/ModOptions.ini`, a line per option: `keybind|TotalBlindness|echoKey|44`. Saving writes **every**
+  option, changed or not. `load()` puts lines whose mod or option it does not know into `ModOptions.OtherOptions`, and
+  `save()` writes them back, but without line ends: they come out as one line, which the next `load()` cannot read.
+  So a renamed option's old line is there to read after `load()`, and the mod takes it out (`PlayerOptions.lua`:
+  `echoClick` up to 0.9.0 → `echoKey`). `[install]`, checked by running the game's own file (2026-12-23)
+- Vanilla default bindings (`shared/keyBinding.lua`) use **every** letter, plus digits 1–8, `]`, `-`, `=` and `` ` ``.
+  The mod uses Z for the click, and 9 / 0 / ; / ' / , / . for debug calibration.
+- **K is "Display FPS"** `[install]` 42.23 (an earlier note here called K free: the binding is written as a number,
+  `bind.key = 37`, not `Keyboard.KEY_K`). `IngameState` shows and hides `FPSGraph` with it, in debug mode or not
+  `[bytecode]`, and `client/ISUI/FPS.lua` listens too. The mod's click was K up to 0.9.0, so each click switched the
+  counter.
+- **Z is "Switch Seat"** (`VehicleSwitchSeat`) `[install]`. `ISVehicleMenu.onKeyStartPressed` calls
+  `ISVehicleMenu.onShowSeatUI` (looked up in the table) for a player in a vehicle **or on foot near one**:
+  `getUseableVehicle()`, else `getNearVehicle()`, within 4 tiles of its middle and facing it `[bytecode]`. The menu on
+  V opens the same window, on foot as "Enter Vehicle". No other use of Z in the game's Lua outside debug
+  tools and the map's symbols.
+- **An open window can take a key** `[bytecode]` (`GameKeyboard.update`, `UIManager.onKeyPress` / `onKeyRelease`): a
+  visible element with `setWantKeyEvents(true)` gets the press and the release first, and what it consumes sends no
+  `OnKeyStartPressed` / `OnKeyPressed`. The seat window consumes everything but the horn and closes itself on the press
+  of its key, so the release of that same press does reach `OnKeyPressed`. The mod therefore clicks on a release only
+  after its own `OnKeyStartPressed` (`EcholocationController`), and `SeatKey` settles who gets Z: the game in a vehicle,
+  the click on foot.
+- **Mouse buttons from 2 up** (middle, side) reach a mod as keys `[bytecode]` (`UIManager.updateMouseButtons`): on the
+  press, `OnKeyStartPressed` and `OnKeyPressed` with code 10000 + the button. The key dialog takes them too
+  (`ISSetKeybindDialog:onMouseButtonDown`, `Mouse.BTN_OFFSET`) `[install]`, and `isKeyDown(10000 + n)` works. So the
+  click can be bound to one in the mod's options. **Not tried in the game yet** (2026-12-23).
+- **Pressing the gamepad's sticks**: the right one is sprint, the left one crouch (held, a wheel with crouch, sit and
+  auto-walk: `client/ISUI/ISJoystickButtonRadialMenu.lua` `[install]`), so neither is free for the click. From the
+  code only, **not tried in the game yet** (2026-12-23).
 
 **Sound**
 - Script format (`scripts/generated/sounds/zombies/sounds_zombie_voice_tutorial.txt`):

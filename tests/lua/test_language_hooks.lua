@@ -138,7 +138,7 @@ end
 function tests.the_language_option_comes_first_and_is_taken_from_the_saved_options()
     local boot, created
     local savedPZAPI, savedKeyboard, savedBoot = PZAPI, Keyboard, Events.OnGameBoot
-    Keyboard = { KEY_K = 37 }
+    Keyboard = { KEY_K = 37, KEY_Z = 44 }
     Events.OnGameBoot = { Add = function(fn) boot = fn end, Remove = function() end }
     local function add(options, option)
         options.data[#options.data + 1] = option
@@ -189,7 +189,7 @@ function tests.the_language_option_comes_first_and_is_taken_from_the_saved_optio
             LanguageHooks.apply = realApply
             T.eq(created.data[3].name, Strings.UA.UI_TotalBlindness_EchoKey)
             T.eq(created.data[2].text, Strings.UA.UI_TotalBlindness_LanguageNote)
-            T.eq(PlayerOptions.echoKey(), 37, "the other options still work")
+            T.eq(PlayerOptions.echoKey(), 44, "the other options still work")
         end)
     end)
     package.loaded["TotalBlindness/PlayerOptions"], package.preload["PZAPI/ModOptions"] = nil, nil

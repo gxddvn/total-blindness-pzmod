@@ -10,7 +10,7 @@ the backup, not the main act.
 - **A clean screen**: no debug windows, no test-kit menus, no Steam overlay, no cheat badges (god mode, ghost) in the
   frame. Stage a scene with the test kit (`tools/testkit`: zombies, a car, items), close its menus, then record.
 - **Keep the picture lit** while recording: in the mod's options set Automatic echolocation on with the interval at
-  0.5–1 s, so the scene redraws all the time. Turn it off for the shots that show a single manual click (K).
+  0.5–1 s, so the scene redraws all the time. Turn it off for the shots that show a single manual click (Z).
 - **Capture**: stills and GIF frames come from the test kit's photo mode (below). Trailer clips: the test kit's
   director plays each one by itself (below) while macOS `Cmd+Shift+5` records the screen or a part of it to `.mov`.
 - **Where**: one folder, e.g. `~/Desktop/tb-media/`, with the file names below. Send the folder path; Claude does
@@ -129,7 +129,7 @@ map." over the head. The figure reads standing, with no book in its hands; a rea
 
 | # | File | Scene | What must be visible |
 |---|---|---|---|
-| S1 | `s1-room.png` | Inside a furnished house, one manual click (K) | walls, door and window frames, furniture by kind, the floor in dimmer lines; the own character in the middle |
+| S1 | `s1-room.png` | Inside a furnished house, one manual click (Z) | walls, door and window frames, furniture by kind, the floor in dimmer lines; the own character in the middle |
 | S2 | `s2-street.png` | A street with a car, trees, a fence, a pole | the wave over open ground: the car's solid, trees, fences, poles, bushes |
 | S3 | `s3-zombies.png` | 3–5 zombies in front of the character, one click | the frozen figures in black and white with the red outline |
 | S4 | `s4-self.png` | Zoomed in on the own character with a weapon in hand | the character in their own look: hair, clothes, bag, the weapon, all in black and white |
@@ -211,6 +211,9 @@ tooltip is up and the cursor does not cover the trait's name):
 /tmp/tb-still ~/Downloads/pzTrailerRef/"Project Zomboid 2026-12-22 09-14-15.mp4" $O/s9-trait-en.png 30.0 --black $F
 ```
 
+**S9 shows the old key** (2026-12-23): the trait's tooltip says "(K)" in both languages, and since 0.9.1 it is Z. Take
+`s9-trait-en.png` and `s9-trait-ua.png` again. The other stills and the trailer do not name the key.
+
 **All of S1–S10 are taken.** The README shows eight of them, the English ones. The Mods list screen was not used: its
 `Path` line shows the Windows user's folder, so mask it if that screen is ever needed.
 
@@ -222,7 +225,7 @@ Sound matters: keep the game's sound on, the clicks are part of the mod.
 
 | Time | Clip file | What happens | On-screen text |
 |---|---|---|---|
-| 0:00–0:05 | `t1-first-click.mov` | Black screen. One click (K): the wave reveals a room, then it fades | "You are blind." |
+| 0:00–0:05 | `t1-first-click.mov` | Black screen. One click (Z): the wave reveals a room, then it fades | "You are blind." |
 | 0:05–0:12 | `t2-house.mov` | Walking through the house, clicking now and then: rooms appear and fade | — |
 | 0:12–0:18 | `t3-street.mov` | Out of the door into the street: car, trees, fences in the wave | — |
 | 0:18–0:26 | `t4-zombies.mov` | A click shows frozen zombies; they move in the dark; the next click shows them closer | "Seeing costs noise." |

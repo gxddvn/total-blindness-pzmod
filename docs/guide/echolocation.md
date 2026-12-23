@@ -4,7 +4,7 @@
 
 ## A click
 
-Press **K** and your character clicks their tongue. A wave spreads from you along the floor (18 tiles a second by
+Press **Z** and your character clicks their tongue. A wave spreads from you along the floor (18 tiles a second by
 default) and stops at walls. What it reaches is drawn for a moment in the echo's own look: black solids with level
 white lines, never the game's own picture. Then the picture holds for 1.5 seconds and fades for 1.5 seconds.
 
@@ -75,5 +75,8 @@ Your steps and your voice make no echo.
 
 **In a car** the engine keeps the road around you lit. Every pulse of yours, clicks included, reaches only as far as
 the engine's echo while the engine runs. Engine pulses make no noise and give no XP.
+
+**Z in a car** stays the game's key: it opens and closes the seat window and doesn't click. To click in a car too, for
+example with the engine off, give the click another key ([Controls](getting-started.md#controls)).
 
 Next: [Hearing and memory](hearing-and-memory.md)

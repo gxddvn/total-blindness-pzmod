@@ -2,6 +2,15 @@
 
 What changes for players in each version. The same notes go into the Steam Workshop's Change Notes.
 
+## 0.9.1: the click is on Z (2026-12-23)
+
+- **The click key is now Z**, next to WASD. It was K, which is also the game's own key for the FPS counter, so every
+  click switched the counter on or off. If you had picked another key yourself, it stays.
+- **Z and cars**: in a car Z still changes seats and doesn't click. On foot it only clicks, next to a car too; get in
+  with E, or open the seat window from the car's menu (V).
+- You can choose any key in Options → Mods → Total Blindness, a side button of the mouse too.
+- The game's log (`console.txt`) shows the mod's right version; 0.9.0 wrote 0.1.0 there.
+
 ## 0.9.0: first public beta (2026-12-22)
 
 The first public version, for Build 42.15 and later.

@@ -53,7 +53,7 @@ Each phase adds its test here.
 **Expected** in `console.txt`:
 
 ```
-[TotalBlindness] v0.9.0 loaded (game 42.x.x)
+[TotalBlindness] v0.9.1 loaded (game 42.x.x)
 [TotalBlindness] player 0 entered the game; Total Blindness inactive
 ```
 
@@ -117,7 +117,7 @@ One session covers everything built so far. It supersedes the v1 plan and the S0
 afterwards before Claude has read `console.txt`.
 
 **A. Options and character**
-1. Main menu → Options → **Mods** tab → **Total Blindness**. It lists the echolocation key (K), Automatic
+1. Main menu → Options → **Mods** tab → **Total Blindness**. It lists the echolocation key (Z), Automatic
    echolocation and Automatic interval (no picture choice any more). *Screenshot.*
 2. New Game → Solo → Custom sandbox, if you want to see the **Total Blindness** settings page. Otherwise use
    any preset.
@@ -191,7 +191,7 @@ afterwards before Claude has read `console.txt`.
    covers your legs, the chair's back behind you does not cover you. Sit on a couch: its back, when it is between you
    and the camera, covers you; its seat does not. Walk past a low (cut) wall south of you: it covers your feet. In a
    car you stay drawn over the car. *Screenshot sitting at the table.*
-6. Press **K** indoors and outdoors near trees, a car and a fence (press it twice quickly: a second press within
+6. Press **Z** indoors and outdoors near trees, a car and a fence (press it twice quickly: a second press within
    0.8 s does nothing, the sandbox's `Echolocation click: pause between clicks`; set to 2 it takes two seconds). You
    hear a double click, and a soft white ring
    runs out from you along the floor, only where the wave can go: walls stop it, so indoors it takes the room's
@@ -219,9 +219,9 @@ afterwards before Claude has read `console.txt`.
      note it and send `console.txt`. There is no fallback picture any more.
    - **Only thin outlines, no black faces or rows** means the game refused the quad call or the rows texture
      ([troubleshooting.md](troubleshooting.md#the-echolocation-picture-looks-wrong)). Note it; the rest still works.
-7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again. Press K again
+7. Walls block the pulse: rooms behind a closed door stay black. Open the door and pulse again. Press Z again
    while a picture is still up: the new wave sweeps through it instead of blanking the screen.
-7a. **Your own sounds** (design D9, the [concept](concept/concept-g2-sound-echo.png)), without pressing K:
+7a. **Your own sounds** (design D9, the [concept](concept/concept-g2-sound-echo.png)), without pressing Z:
    - Open a door next to you: a small wave (about 3 tiles) runs out from the door, through it into the next room.
      Close it: a wave from the door on your side only. A window opened or closed: a wave from the window on your
      side (windows stop the wave, open or not). If a click's picture is still up, it stays: only the door's small
@@ -256,7 +256,7 @@ afterwards before Claude has read `console.txt`.
     pings, and silhouettes change only where the new wave has passed. XP barely moves. Set the interval to
     4 s: slower pings. In a world whose sandbox "Automatic echolocation: shortest interval" is 3, a 0.5 s choice
     gives pings every 3 s and the message "Automatic clicks: every 3.0 s (server minimum)". Type a sentence with
-    "k" in the chat: no pulse. Pause the game (Esc) and press K: no pulse. Switch automatic mode off again.
+    "z" in the chat: no pulse. Pause the game (Esc) and press Z: no pulse. Switch automatic mode off again.
 11. In a furnished house, pulse in a kitchen, a living room and a bedroom. Check the shapes against what is
     really there (switch the trait off in debug, or look at a sighted save):
     - tables stand on four legs;
@@ -270,7 +270,7 @@ afterwards before Claude has read `console.txt`.
 
 **E. Sounds**
 
-12. Sounds (stand still, don't press K):
+12. Sounds (stand still, don't press Z):
     - A zombie growling **close** to you: its figure (the game's zombie, red outline) appears where you heard it, with
       a faint ring. While
       you keep hearing it, it **stays** and moves to each place it is heard (a short flash each time), turned the
@@ -289,7 +289,7 @@ afterwards before Claude has read `console.txt`.
 
 **F. Memory (spec v2 §28–38)**
 
-13. In a small house, pulse (K) 5–10 times from the same rooms. Then stop pulsing: dim **blue-grey** shapes stay,
+13. In a small house, pulse (Z) 5–10 times from the same rooms. Then stop pulsing: dim **blue-grey** shapes stay,
     the same solids as a pulse but plain: faint outlines and sparser rows, doorways without their doors, windows with
     their cross, furniture of its kind, stairs as steps. They are much dimmer than a pulse, and zombies are never
     remembered. After a single pulse in a new place nothing stays. Text above your character (an XP note, something
@@ -329,9 +329,9 @@ afterwards before Claude has read `console.txt`.
 
 23. Press **M** or the map button: no map. The minimap does not appear. Right-click a paper map in the
     inventory → Check map: the character says "I can't see a map."
-24. Save and quit, then load: black again, the character and K still work, Echolocation XP is kept, and the
+24. Save and quit, then load: black again, the character and Z still work, Echolocation XP is kept, and the
     remembered lines are back where they were.
-25. New game **without** the trait: normal visuals, working maps, and K does nothing. Zombies are visible
+25. New game **without** the trait: normal visuals, working maps, and Z only opens the seat window by a car. Zombies are visible
     normally (none stays invisible from the previous character).
 
 **J. Two players (split-screen, or a friend on a server; optional, can be a later session)**
@@ -380,15 +380,22 @@ machine ([development.md → Packaging](development.md#packaging)):
 
 30. As a blind character with a gamepad, hold D-pad right: next to vanilla's entries the wheel shows "Echolocation
     click" and "Automatic echolocation: turn on", each with a sonar icon. Point at the click and release: one pulse,
-    as with K (again only after about a second). Turn automatic echolocation on: pulses start for that player only;
+    as with Z (again only after about a second). Turn automatic echolocation on: pulses start for that player only;
     the wheel now says "turn off". In split-screen, a blind player 2 can do all of this while player 1 keeps the
-    keyboard's K. A sighted character's wheel stays vanilla.
+    keyboard's Z. A sighted character's wheel stays vanilla.
 
 - **In a car** (design D10): get in **as the driver** (the left front door). The game's dashboard shows at the bottom
   of the screen as in a normal game: fuel, engine, speed, the ignition and the lights. As a passenger there is none,
   in vanilla too. `console.txt` says `player 0 in a vehicle: seat N, driver true/false, dashboard shown/hidden`, and
   `dashboard … shown again` if the mod had to show it. Also look at the hotbar, the clock, the moodles and the
   action bar over your head while you do something: all must show over the black.
+- **The click key and cars** (0.9.1): next to a car, on foot, Z clicks and no seat window opens; V by the car ›
+  **Enter Vehicle** still opens it, and Z then only closes it. Inside, Z opens and closes the seat window and never clicks,
+  with the engine on or off. With the click on another key (or a side mouse button) both work everywhere. The FPS
+  counter does not come on with a click.
+- **A key saved by 0.9.0**: with `keybind|TotalBlindness|echoClick|37` in `~/Zomboid/Lua/ModOptions.ini` the options
+  show Z; with another number there, that key. After the options are saved once the line is `echoKey`, and K picked
+  then stays K after a restart.
 
 **Send:**
 - the screenshots from steps 1, 5, 5a, 6, 7a, 8, 11, 12 and 13, and one from the driver's seat;

@@ -33,7 +33,9 @@ languageOption.values = { PlayerOptions.LANGUAGE_VALUES[1], PlayerOptions.LANGUA
 languageOption.selected = 1
 options:addDescription("UI_TotalBlindness_LanguageNote")
 local languageNote = options.data[#options.data] -- addDescription returns nothing
-local keyOption = options:addKeyBind("echoClick", "", Keyboard.KEY_K, "")
+-- Up to 0.9.0 the key was saved as "echoClick" with K by default, which is the game's "Display FPS" too (takeOldKey).
+local OLD_KEY_ID, OLD_KEY_DEFAULT = "echoClick", Keyboard.KEY_K
+local keyOption = options:addKeyBind("echoKey", "", Keyboard.KEY_Z, "")
 local autoOption = options:addTickBox("echoAuto", "", false, "")
 local intervalOption = options:addSlider("echoAutoInterval", "", 0.5, 15, 0.5, 4, "")
 
@@ -76,6 +78,26 @@ languageOption.onChangeApply = function(_, selected)
     PlayerOptions.takeLanguage(Lang.CHOICES[selected] or Lang.AUTO)
 end
 
+---Takes the key a player of 0.9.0 or older chose. K, the default then, is dropped for the new default: the game saves
+---every option at once, so K in the file mostly means "never changed". The old line is one the game does not know any
+---more; taken out of what it keeps (OtherOptions), it is gone with the next save. So the file never holds both, and a K
+---chosen from now on, saved under the new name, stays.
+local function takeOldKey()
+    local kept = PZAPI.ModOptions.OtherOptions or {}
+    for i = #kept, 1, -1 do
+        local fields = luautils.split(kept[i], "|") -- type|mod|option|value, as the game reads it
+        if fields[1] == "keybind" and fields[2] == Config.MOD_ID and fields[3] == OLD_KEY_ID then
+            local key = tonumber(fields[4])
+            if key ~= nil then -- else a line the game glued to the next one while the mod was off: left as it is
+                if key ~= OLD_KEY_DEFAULT then
+                    keyOption.key = key
+                end
+                table.remove(kept, i)
+            end
+        end
+    end
+end
+
 -- The game loads the saved values whenever it builds its options screen; the language is taken right after.
 -- A Lua reload runs this file again: it wraps the game's function, not its own previous wrapper.
 local loaded = false
@@ -83,6 +105,7 @@ local vanillaLoad = PZAPI.ModOptions.TotalBlindness_vanillaLoad or PZAPI.ModOpti
 PZAPI.ModOptions.TotalBlindness_vanillaLoad = vanillaLoad
 function PZAPI.ModOptions.load(self, ...)
     local result = vanillaLoad(self, ...)
+    takeOldKey()
     loaded = true
     PlayerOptions.takeLanguage(PlayerOptions.language())
     return result

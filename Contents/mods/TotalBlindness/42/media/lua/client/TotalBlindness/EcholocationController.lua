@@ -1,8 +1,9 @@
 ---Echolocation pulses (spec v2 §6, §14–17, §20–21). A pulse is the character clicking their tongue: it
 ---plays a click, makes a real world noise zombies may hear, sends a wave from the player (EchoPulse: what it reaches
 ---is shown and remembered), and awards Echolocation XP. Sounds the player makes send waves of their own (OwnSounds).
----  * manual: the echolocation key (mod options, default K; the keyboard belongs to player 0) or, with a gamepad,
----    the D-pad wheel (JoypadEcho), after a pause the server sets (EchoClickCooldown, 0.8 s) from any click; full XP.
+---  * manual: the echolocation key (mod options, default Z, the game's seat key too: SeatKey; the keyboard belongs to
+---    player 0) or, with a gamepad, the D-pad wheel (JoypadEcho), after a pause the server sets (EchoClickCooldown,
+---    0.8 s) from any click; full XP.
 ---  * automatic: optional, every N seconds as the player sets it in the mod options (0.5-15 s); a server may set
 ---    a longer minimum (EchoAutoMinInterval) against near-live tracking, and the player is told when it does.
 ---    The mod option is every local player's default; the D-pad wheel switches it for one player until their
@@ -18,6 +19,7 @@ local EngineEcho = require("TotalBlindness/EngineEcho")
 local OwnSounds = require("TotalBlindness/OwnSounds")
 local PlayerOptions = require("TotalBlindness/PlayerOptions")
 local Pulse = require("TotalBlindness/Pulse")
+local SeatKey = require("TotalBlindness/SeatKey")
 local Lang = require("TotalBlindness/Lang")
 
 local EcholocationController = {}
@@ -79,11 +81,23 @@ function EcholocationController.manualPulse(player)
     return true
 end
 
----OnKeyPressed: the keyboard belongs to player 0. The engine sends no key events while a text field is being
----typed in (GameKeyboard.update); a paused game gets no pulses, as in vanilla key handlers.
+local armed = false -- the click key went down and the press is a click's; its release clicks
+
+---OnKeyStartPressed: the click key goes down. The press is not a click when the game takes it (SeatKey) or when an open
+---window does: this event does not come then, only the release may (closing the seat window with the same key).
+---@param key integer
+function EcholocationController.onKeyStartPressed(key)
+    if key == PlayerOptions.echoKey() then
+        armed = not SeatKey.takesPress(getSpecificPlayer(0), key)
+    end
+end
+
+---OnKeyPressed: the key is let go. The keyboard belongs to player 0. The engine sends no key events while a text field
+---is being typed in (GameKeyboard.update); a paused game gets no pulses, as in vanilla key handlers.
 ---@param key integer
 function EcholocationController.onKeyPressed(key)
-    if key == PlayerOptions.echoKey() then
+    if key == PlayerOptions.echoKey() and armed then
+        armed = false
         EcholocationController.manualPulse(getSpecificPlayer(0))
     end
 end

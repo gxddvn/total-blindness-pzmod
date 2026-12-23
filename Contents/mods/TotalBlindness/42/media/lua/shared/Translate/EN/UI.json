@@ -1,6 +1,6 @@
 {
     "UI_trait_totalblindness": "Total Blindness",
-    "UI_trait_totalblindnessDesc": "Completely blind: the world is dark. Click your tongue (K) to see your surroundings as echoes, and listen for what moves around you. Zombies can hear the clicks.",
+    "UI_trait_totalblindnessDesc": "Completely blind: the world is dark. Click your tongue (Z) to see your surroundings as echoes, and listen for what moves around you. Zombies can hear the clicks.",
     "UI_TotalBlindness_Options": "Total Blindness",
     "UI_TotalBlindness_LanguageNote": "Book and disc names change the next time a save loads. Audiobooks are read in the game's language.",
     "UI_TotalBlindness_EchoKey": "Echolocation click",

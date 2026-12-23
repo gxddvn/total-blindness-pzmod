@@ -9,7 +9,7 @@ Main menu or pause menu › **Options** › **Mods** › **Total Blindness**. Th
 | Option | Default | Range |
 |---|---|---|
 | Language / Мова | the game's language (English if it is neither) | game language / English / Українська |
-| Echolocation click (key) | K | any key |
+| Echolocation click (key) | Z | any key, or a middle or side mouse button |
 | Automatic echolocation | off | on / off |
 | Automatic interval | 4 s | 0.5 – 15 s |
 

@@ -34,7 +34,7 @@ keep a Workshop subscription and a hand-installed copy at the same time: they cl
 ## Your first minutes
 
 1. The game starts black. You see your character, in black and white, wearing what they wear, and the interface.
-2. Press **K**. A click, and a wave runs out from you along the floor. Walls, door and window frames, furniture,
+2. Press **Z**. A click, and a wave runs out from you along the floor. Walls, door and window frames, furniture,
    stairs and the floor appear in white lines, stay for a moment, and fade.
 3. Walk, and click again. Each click is a new snapshot. Between clicks the world is dark, and it keeps moving.
 4. Zombies hear the click. A click close to them can bring them to you: click with care.
@@ -47,9 +47,17 @@ keep a Workshop subscription and a hand-installed copy at the same time: they cl
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Echolocation click | **K** (change it in Options › Mods › Total Blindness) | hold **D-pad right**, pick "Echolocation click" on the wheel |
+| Echolocation click | **Z** (change it in Options › Mods › Total Blindness) | hold **D-pad right**, pick "Echolocation click" on the wheel |
 | Automatic clicks on/off | in Options › Mods › Total Blindness | hold **D-pad right**, pick "Automatic echolocation" |
 
 The keyboard belongs to the first player. In split-screen, the other players use their gamepads.
+
+**Z and cars.** Z is also the game's key for changing seats. In a car it does only that and doesn't click. On foot it
+only clicks, next to a car too: to get in, use E as always, or hold V by the car for its menu, which has the seat
+window.
+
+**Another key.** Pick any in Options › Mods › Total Blindness. If the game says the key is taken, choose **Keep Both**.
+A side button of the mouse works too, and it clicks in a car as well. Up to version 0.9.0 the key was K, which also
+turned the game's FPS counter on and off.
 
 Next: [Echolocation](echolocation.md)

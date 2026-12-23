@@ -10,6 +10,7 @@ local EchoStore = require("TotalBlindness/EchoStore")
 local SoundRenderer = require("TotalBlindness/SoundRenderer")
 local EcholocationController = require("TotalBlindness/EcholocationController")
 local JoypadEcho = require("TotalBlindness/JoypadEcho")
+local SeatKey = require("TotalBlindness/SeatKey")
 local EcholocationRenderer = require("TotalBlindness/EcholocationRenderer")
 local Hearing = require("TotalBlindness/Hearing")
 local OwnSounds = require("TotalBlindness/OwnSounds")
@@ -26,9 +27,9 @@ local DebugOverlay = require("TotalBlindness/DebugOverlay")
 local WorldLayer = require("TotalBlindness/WorldLayer")
 
 local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
-    EcholocationController, JoypadEcho, EcholocationRenderer, Hearing, OwnSounds, ZombieReactions, EngineEcho,
-    DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu, DebugOverlay,
-    WorldLayer }
+    EcholocationController, JoypadEcho, SeatKey, EcholocationRenderer, Hearing, OwnSounds, ZombieReactions,
+    EngineEcho, DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu,
+    DebugOverlay, WorldLayer }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -46,6 +47,7 @@ local function onGameBoot()
     MapBlock.install()
     ReadingMenu.install()
     JoypadEcho.install()
+    SeatKey.install()
 end
 
 ---@param player IsoPlayer|nil
@@ -115,6 +117,7 @@ Events.OnFillInventoryObjectContextMenu.Add(SerumMenu.onFillInventoryContextMenu
 Events.OnFillWorldObjectContextMenu.Add(SurgeryMenu.onFillWorldObjectContextMenu)
 Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
 Events.EveryDays.Add(SpatialMemory.everyDay)
+Events.OnKeyStartPressed.Add(EcholocationController.onKeyStartPressed)
 Events.OnKeyPressed.Add(EcholocationController.onKeyPressed)
 Events.OnClothingUpdated.Add(PlayerLook.onClothingUpdated)
 Events.OnEquipPrimary.Add(PlayerLook.onEquip)

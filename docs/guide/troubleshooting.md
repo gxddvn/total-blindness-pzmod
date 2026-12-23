@@ -35,6 +35,10 @@ send a bug report.
 **My Echolocation skill doesn't grow.**
 Only manual clicks teach; automatic ones give a thousandth of the XP. A server can also change the XP per click.
 
+**The click does nothing in a car.**
+In a car Z is the game's own key for changing seats. Give the click another key: see
+[Controls](getting-started.md#controls).
+
 **Zombies keep finding me.**
 Clicks are noise. Click less often near them, let your own actions (opening a door, a blow) light the place, and
 listen: heard zombies show up without a click.

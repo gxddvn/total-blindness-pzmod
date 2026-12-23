@@ -139,6 +139,7 @@ With `-debug`, Lua errors also show an on-screen error counter.
 | `ERROR: drawing the player's silhouette failed and is switched off: …` | Drawing your own character threw: it is not shown any more | Send the line. |
 | `WARN: figure frames not found (…); figures are drawn by line` | `media/ui/TotalBlindness_Figures.png` did not load: people and zombies are the echo's line silhouettes | Check the file is in the mod; send the line. |
 | `ERROR: drawing pulses again in front of the player failed and is switched off: …` (also `drawing memory again …`) | Drawing what stands in front of you over your figure threw: you are drawn over everything again | Send the line. |
+| `WARN: ISVehicleMenu.onShowSeatUI not found; …` or `ERROR: the seat window's key check failed: …` | The game's seat window changed: next to a car the click key opens it as well as clicking | Send the line; another click key avoids it. |
 | `player N in a vehicle: seat S, driver true/false, dashboard shown/hidden/missing` | A second after a blind player takes a seat: where they sit and whether the dashboard shows | Informational; send it if the dashboard is missing. |
 | `dashboard for player N shown again: true/false` | The driver's dashboard was hidden, and the mod asked vanilla to show it | Send the line (false means it still did not show). |
 | `WARN: checking the vehicle dashboard failed and is switched off: …` | The seat or dashboard check threw | Send the line. |

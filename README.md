@@ -10,7 +10,7 @@
 [![Subscribe on Steam](https://img.shields.io/badge/Subscribe_on_Steam-1a9fff?style=for-the-badge&logo=steam&logoColor=white)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185)
 [![Watch the trailer](https://img.shields.io/badge/%E2%96%B6_Watch_the_trailer-d62626?style=for-the-badge)](https://youtu.be/V3sfhQjuX-4)
 ![Build 42.15 and later](https://img.shields.io/badge/Project_Zomboid-Build_42.15+-1b1b1b?style=for-the-badge)
-![Version 0.9.0, public beta](https://img.shields.io/badge/Beta-0.9.0-1b1b1b?style=for-the-badge)
+![Version 0.9.1, public beta](https://img.shields.io/badge/Beta-0.9.1-1b1b1b?style=for-the-badge)
 
 <a href="#english"><kbd>&nbsp;&nbsp;🇬🇧&nbsp; English&nbsp;&nbsp;</kbd></a>
 &nbsp;
@@ -63,7 +63,7 @@ Free. Press <b>Subscribe</b>, and Steam downloads the mod and keeps it up to dat
 ### Your first minutes
 
 1. Start a new game. On the traits screen take **Total Blindness**: it gives **+12 points** and can't go with Deaf.
-2. The screen is black. That's how it should be. Press **K**.
+2. The screen is black. That's how it should be. Press **Z**.
 3. Walk a little and click again. Every click is a new picture, and between them the world keeps moving.
 4. Zombies near? Stop clicking and **listen**: the ones you hear show up by themselves.
 5. Come back to the same places. Your character remembers them, and you'll need fewer clicks at home.
@@ -217,9 +217,11 @@ Blindness is meant to be for good. There are two rare ways out:
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Click | **K** | hold **D-pad right**, pick "Echolocation click" |
+| Click | **Z** | hold **D-pad right**, pick "Echolocation click" |
 | Automatic clicks on and off | in the mod's options | hold **D-pad right**, pick "Automatic echolocation" |
 
+- **In a car** Z is the game's own key: it opens the seat window and doesn't click. The running engine lights the road
+  by itself.
 - **Your options:** Options › Mods › Total Blindness. The mod's language, the key, automatic clicks.
 - **The world's options:** the **Total Blindness** page in the sandbox settings, 28 options: how far the wave reaches,
   how loud a click is, how rare the serum is. All of them are explained in [Settings](docs/guide/settings.md).
@@ -349,7 +351,7 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 
 1. Почніть нову гру. На екрані характеристик візьміть **«Повна сліпота»**: вона дає **+12 очок** і не поєднується з
    рисою «Глухий».
-2. Екран чорний. Так і має бути. Натисніть **K**.
+2. Екран чорний. Так і має бути. Натисніть **Z**.
 3. Пройдіться трохи й клацніть знову. Кожне клацання дає нову картинку, а світ між ними не стоїть на місці.
 4. Поруч зомбі? Не клацайте, а **слухайте**: ті, кого чути, з'являються самі.
 5. Повертайтеся в ті самі місця. Персонаж їх запам'ятовує, і вдома клацати доведеться менше.
@@ -503,9 +505,10 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 
 | Дія | Клавіатура | Геймпад |
 |---|---|---|
-| Клацнути | **K** | утримуйте **хрестовину праворуч**, оберіть «Клацання ехолокації» |
+| Клацнути | **Z** | утримуйте **хрестовину праворуч**, оберіть «Клацання ехолокації» |
 | Увімкнути чи вимкнути автоматичні клацання | у налаштуваннях мода | утримуйте **хрестовину праворуч**, оберіть «Автоматична ехолокація» |
 
+- **У машині** Z лишається клавішею гри: відкриває вікно сидінь і не клацає. Дорогу освітлює луна заведеного двигуна.
 - **Ваші налаштування:** Налаштування › Моди › Total Blindness. Мова мода, клавіша, автоматичні клацання.
 - **Налаштування світу:** сторінка **Total Blindness** у налаштуваннях пісочниці, 28 параметрів: як далеко сягає хвиля,
   наскільки гучне клацання, як рідко трапляється сироватка. Усі описано на сторінці
