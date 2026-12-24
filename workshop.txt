@@ -43,7 +43,7 @@ description=[*]In multiplayer, other players' name tags show through the darknes
 description=[*]Don't switch the mod off in a world whose character has its trait or a hurt eye: the game would load them only in part.
 description=[/list]
 description=
-description=[b]Public beta 0.9.1.[/b] Everything explained, with every setting and its default: [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]the player guide[/url].
+description=[b]Public beta 0.10.0.[/b] Everything explained, with every setting and its default: [url=https://github.com/gxddvn/total-blindness-pzmod/blob/main/docs/guide/README.md]the player guide[/url].
 description=Found a bug? Post in the Discussions or [url=https://github.com/gxddvn/total-blindness-pzmod/issues/new?template=bug_report.yml]open a bug report[/url], and attach your console.txt from right after the problem (in your Zomboid folder; a restart overwrites it).
 description=
 description=[i]Please don't reupload this mod. For a server or a modpack, add this item, or a collection that includes it, so everyone gets the fixes.[/i]

@@ -10,7 +10,7 @@
 [![Subscribe on Steam](https://img.shields.io/badge/Subscribe_on_Steam-1a9fff?style=for-the-badge&logo=steam&logoColor=white)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860949185)
 [![Watch the trailer](https://img.shields.io/badge/%E2%96%B6_Watch_the_trailer-d62626?style=for-the-badge)](https://youtu.be/V3sfhQjuX-4)
 ![Build 42.15 and later](https://img.shields.io/badge/Project_Zomboid-Build_42.15+-1b1b1b?style=for-the-badge)
-![Version 0.9.1, public beta](https://img.shields.io/badge/Beta-0.9.1-1b1b1b?style=for-the-badge)
+![Version 0.10.0, public beta](https://img.shields.io/badge/Beta-0.10.0-1b1b1b?style=for-the-badge)
 
 <a href="#english"><kbd>&nbsp;&nbsp;🇬🇧&nbsp; English&nbsp;&nbsp;</kbd></a>
 &nbsp;

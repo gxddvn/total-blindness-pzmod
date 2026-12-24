@@ -2,7 +2,7 @@
 
 What changes for players in each version. The same notes go into the Steam Workshop's Change Notes.
 
-## Next version: losing sight (not released yet)
+## 0.10.0: losing sight (2026-12-24)
 
 - **Any character can lose an eye**, or both, during the game: a head wound from a zombie or a blade, tripping on the run
   onto glass or stones, a car, a deadly poison. It is rare. Both eyes out is Total Blindness, with the click.

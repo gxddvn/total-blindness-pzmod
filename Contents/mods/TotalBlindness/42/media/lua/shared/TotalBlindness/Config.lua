@@ -3,7 +3,7 @@
 ---reads it from the script.
 local Config = {
     MOD_ID = "TotalBlindness",
-    VERSION = "0.9.1",
+    VERSION = "0.10.0",
 
     ---Debug log output. nil follows the game's -debug flag; true or false forces it.
     ---@type boolean|nil

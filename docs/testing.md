@@ -55,7 +55,7 @@ Each phase adds its test here.
 **Expected** in `console.txt`:
 
 ```
-[TotalBlindness] v0.9.1 loaded (game 42.x.x)
+[TotalBlindness] v0.10.0 loaded (game 42.x.x)
 [TotalBlindness] player 0 entered the game; Total Blindness inactive
 ```
 
