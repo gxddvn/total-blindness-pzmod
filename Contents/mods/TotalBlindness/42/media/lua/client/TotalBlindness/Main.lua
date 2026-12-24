@@ -4,6 +4,7 @@ local Log = require("TotalBlindness/Log")
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
 local TraitSetup = require("TotalBlindness/TraitSetup")
 local Darkness = require("TotalBlindness/Darkness")
+local OneEyedSight = require("TotalBlindness/OneEyedSight")
 local PlayerAvatar = require("TotalBlindness/PlayerAvatar")
 local PlayerLook = require("TotalBlindness/PlayerLook")
 local EchoStore = require("TotalBlindness/EchoStore")
@@ -21,15 +22,18 @@ local SpatialMemory = require("TotalBlindness/SpatialMemory")
 local MemoryRenderer = require("TotalBlindness/MemoryRenderer")
 local MapBlock = require("TotalBlindness/MapBlock")
 local ReadingMenu = require("TotalBlindness/ReadingMenu")
+local HealthPanelEyes = require("TotalBlindness/HealthPanelEyes")
 local SerumMenu = require("TotalBlindness/SerumMenu")
+local EyeDropsMenu = require("TotalBlindness/EyeDropsMenu")
 local SurgeryMenu = require("TotalBlindness/SurgeryMenu")
+local ServerNews = require("TotalBlindness/ServerNews")
 local DebugOverlay = require("TotalBlindness/DebugOverlay")
 local WorldLayer = require("TotalBlindness/WorldLayer")
 
-local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, PlayerAvatar, EchoStore, SoundRenderer,
-    EcholocationController, JoypadEcho, SeatKey, EcholocationRenderer, Hearing, OwnSounds, ZombieReactions,
-    EngineEcho, DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu, SurgeryMenu,
-    DebugOverlay, WorldLayer }
+local modules = { Config, Log, BlindnessManager, TraitSetup, Darkness, OneEyedSight, PlayerAvatar, EchoStore,
+    SoundRenderer, EcholocationController, JoypadEcho, SeatKey, EcholocationRenderer, Hearing, OwnSounds,
+    ZombieReactions, EngineEcho, DashboardCheck, SpatialMemory, MemoryRenderer, MapBlock, ReadingMenu, SerumMenu,
+    EyeDropsMenu, SurgeryMenu, ServerNews, DebugOverlay, WorldLayer }
 for i = 1, #modules do
     if type(modules[i]) ~= "table" then
         print("[TotalBlindness] ERROR: require() did not return module tables; see docs/troubleshooting.md")
@@ -46,6 +50,7 @@ local function onGameBoot()
     TraitSetup.makeExclusionsMutual()
     MapBlock.install()
     ReadingMenu.install()
+    HealthPanelEyes.install()
     JoypadEcho.install()
     SeatKey.install()
 end
@@ -62,6 +67,7 @@ end
 local function onCreatePlayer(playerIndex, player)
     player = player or getSpecificPlayer(playerIndex)
     Darkness.onPlayerCreated(playerIndex)
+    OneEyedSight.reset(playerIndex)
     PlayerAvatar.onPlayerCreated(playerIndex)
     EcholocationRenderer.reset(playerIndex)
     EcholocationController.reset(playerIndex)
@@ -72,6 +78,7 @@ local function onCreatePlayer(playerIndex, player)
     EngineEcho.reset(playerIndex)
     DashboardCheck.reset(playerIndex)
     SpatialMemory.reset(playerIndex)
+    ServerNews.onPlayerCreated(playerIndex)
     Log.info("player " .. tostring(playerIndex) .. " entered the game; Total Blindness " .. blindnessState(player))
 end
 
@@ -84,7 +91,11 @@ end
 
 ---@param player IsoPlayer
 local function onPlayerUpdate(player)
+    if not player:isLocalPlayer() then
+        return -- a character nobody plays (another mod's) shares player 0's number: it must not touch their picture
+    end
     Darkness.update(player)
+    OneEyedSight.update(player)
     EcholocationController.update(player)
     Hearing.update(player)
     OwnSounds.update(player)
@@ -93,12 +104,14 @@ local function onPlayerUpdate(player)
     DashboardCheck.update(player)
     SpatialMemory.update(player)
     MapBlock.update(player)
+    ServerNews.update(player:getPlayerNum(), player)
 end
 
 ---@param player IsoPlayer
 local function onPlayerDeath(player)
     local playerIndex = player:getPlayerNum()
     PlayerAvatar.onPlayerDeath(player)
+    OneEyedSight.reset(playerIndex)
     EcholocationRenderer.reset(playerIndex)
     EchoStore.clear(playerIndex)
     Hearing.reset(playerIndex)
@@ -113,8 +126,11 @@ Events.OnCreatePlayer.Add(onCreatePlayer)
 Events.OnNewGame.Add(onNewGame)
 Events.OnPlayerUpdate.Add(onPlayerUpdate)
 Events.OnPlayerDeath.Add(onPlayerDeath)
+Events.OnTick.Add(OneEyedSight.onTick)
 Events.OnFillInventoryObjectContextMenu.Add(SerumMenu.onFillInventoryContextMenu)
+Events.OnFillInventoryObjectContextMenu.Add(EyeDropsMenu.onFillInventoryContextMenu)
 Events.OnFillWorldObjectContextMenu.Add(SurgeryMenu.onFillWorldObjectContextMenu)
+Events.OnServerCommand.Add(ServerNews.onServerCommand)
 Events.EveryTenMinutes.Add(SpatialMemory.everyTenMinutes)
 Events.EveryDays.Add(SpatialMemory.everyDay)
 Events.OnKeyStartPressed.Add(EcholocationController.onKeyStartPressed)
@@ -135,6 +151,7 @@ end
 -- the player's own body, debug numbers. WorldLayer draws them under the game's text above heads and its progress bar,
 -- or before the UI when it cannot.
 WorldLayer.add(Darkness.render)
+WorldLayer.add(OneEyedSight.render) -- one eye out: none of the rest draws anything then
 WorldLayer.add(MemoryRenderer.render)
 WorldLayer.add(EcholocationRenderer.render)
 WorldLayer.add(SoundRenderer.render)

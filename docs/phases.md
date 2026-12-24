@@ -67,6 +67,7 @@ world, and adds new systems. Assessment: [v2-assessment.md](v2-assessment.md).
 | V29 | Design D16 from a concept: poles, bushes, stones and graves shown as themselves, trash on the ground as a low heap | IN PROGRESS |
 | V30 | Design D17 from a concept: what you hold as its own model's shape (31 classes), the stomp and strikes down at a zombie lying at your feet; spatial memory no longer switched off by `next()` | IN PROGRESS |
 | V31 | Design D18: the serum works 25 % of the time and always from a character's second injection; a test-save kit | IN PROGRESS |
+| V32 | Design D19, losing sight during the game, in six stages. Built and played through the bridge: 1 the eyes' states, 2 one-eyed sight, 3 the causes, 4 infection, 5 the transplant, 6 multiplayer and the public docs. Not released yet | IN PROGRESS |
 
 **Testing mode since 2026-09-29 (owner's decision):** the stages are implemented back to back and tested
 in-game together, in one final round ([testing.md → TF](testing.md#tf-full-test-spec-v2)). Until then,
@@ -1011,3 +1012,74 @@ around the player and also darkens the character. See design D4.
   switch, changed at once (the debug menu's sandbox editor reaches `SandboxVars` only after a reload [bytecode:
   `SandboxOptions.set`]). On in the owner's Sandbox save since 2026-11-02.
 - Lua tests: 249 (new: the guaranteed injection; injections counted per character, never for someone who can see).
+
+
+**V32 stage 1, the state of each eye (2026-12-24, design D19), awaiting the owner's check in the game:**
+- `Eyes` (shared) reads and changes each eye: healthy, blind or lost, kept as one of four hidden traits, so the game
+  saves and syncs them with the character. `BlindnessManager.isActive` is now the trait **or** both eyes out, so every
+  module goes blind, and sees again, without knowing why. The serum and the surgery act on blind eyes only.
+- Shown as trait icons in the character panel and as lines under Head in the health panel (`HealthPanelEyes`), in the
+  mod's language. Nothing in the game takes an eye yet, and one eye out changes nothing in the picture until stage 2.
+- The test kit's **Eyes** menu sets any state ([testing.md](testing.md#t5-the-eyes-v32-stage-1)).
+
+**V32 stages 3 and 5, the causes and the transplant (2026-12-24, design D19), awaiting the owner's check in the game:**
+- `EyeHazards` decides what costs an eye and `EyeHazardEvents` feeds it the game's events. A zombie's or a blade's wound
+  counts only on the head; the chances, both eyes at once and the protection are world settings.
+- `Transplant`, `HarvestEyeAction`, `SurgeryLoot`: the enucleation spoon, the eye container, two eye items, the operation
+  (the eye surgery's timed action with a side). `LootLists` is the walk through the loot lists, taken out of `BrailleLoot`.
+- `EyeSurgeryAction`: `new()`'s first parameter is now `character`. A multiplayer server gets a timed action's fields by
+  the parameters' names, and there was no field `surgeon`, so the operation could not have been rebuilt there.
+- The test kit's **Total Blindness scenarios** play all of it ([testing.md](testing.md#t6-losing-sight-and-getting-it-back-v32-stages-3-and-5)).
+- Not in this stage: wounds and falls on a dedicated server. `EyeHazardEvents` watches only a player of this computer, and
+  a dedicated server has none: stage 6.
+
+**V32 stage 2, one-eyed sight (2026-12-24, design D19, look B "dark side"), awaiting the owner's check in the game:**
+- `BlindSide` (shared, pure geometry) says which side is out and how dark each direction is. It knows nothing of the
+  screen, so another way of showing the world (a first-person view) can use it.
+- `OneEyedSight` draws the dark as a fan of about 140 black quads over the world (`WorldLayer`), and in `OnTick` takes the
+  zombies on that side out of the picture (`setAlphaAndTarget`). If drawing fails, it logs once and hides nobody.
+- `LinePainter.fade` is new: a quad fading along its length, by the texture `TotalBlindness_Fade.png`.
+- Checked outside the game: the module's own quads drawn over the concept scene for both eyes and three look directions.
+- Checked in the running game through `tools/pzbridge` (2026-12-24): the dark is on the right side for both eyes, follows
+  the look, and zombies on it vanish without a flicker.
+
+**V32 stage 4, the infected eye (2026-12-24, design D19), played through the bridge:**
+- `EyeInfection` (shared): an infected head wound may reach an eye, the infection grows by `Events.EveryTenMinutes`, drops
+  hold it, antibiotics (`getReduceInfectionPower`) take it back. That an eye is infected is a hidden trait per side
+  (`Eyes.setInfected`); how far it is and when the drops end are in world ModData under the character, as the serum's count.
+- `EyeDrops` item, `EyeDropsAction`, `EyeDropsMenu` (greyed out when they would be wasted), `EyeDropsLoot`. The health
+  panel says which way it goes: getting worse, held back by the drops, healing.
+- World settings `EyeInfectionChance` (0.5 a day) and `EyeInfectionDays` (3). 42 sandbox options.
+- Two scenes in the test kit, and "infected" in its Eyes menu. Lua tests: `test_eye_infection` (10).
+- Runs on a server too: stage 6.
+
+**V32 stage 6, multiplayer and the public docs (2026-12-24, design D19), played through the bridge by two players on a
+local dedicated server:**
+- The server decides everything about the eyes. `EyeHazardEvents` watches every player's wounds there on its own tick; a
+  fall, which only the player's client sees, comes as a command, at most one in 3 seconds, and the server looks at the
+  ground itself.
+- `EyesServer` tells every client each player's eyes, how an infection goes and until when the drops work; `ServerNews` takes it. The game itself
+  gives a client no traits of other players, so in 0.9.1 the option "Eye surgery on..." never appeared on a server for
+  someone blind since creation.
+- `Notice` sends a message as a key, so each player reads it in their own language and not the server's.
+- Two faults that only two real players showed: what a newcomer asks on entering is lost, so they did not know the eyes of
+  those already there (now they ask until answered); and any nudge by a car rolled the whole chance, over a lying body
+  every tick (now the impact has to do 1 of the game's 10 damage, about 20 km/h).
+- A review of the code found two more: a client did not know that its drops still work, so the menu let a player waste
+  the next dose; and nothing limited how often a client may ask for everybody's eyes (now one answer a second).
+- Lua tests: `test_eyes_multiplayer` (8).
+- Public docs: the README and the Steam description in both languages, a guide page
+  [Losing sight](guide/losing-sight.md), 42 options in [Settings](guide/settings.md), the changelog, and a warning not to
+  switch the mod off in a world whose character has its traits.
+
+**`tools/pzbridge` (2026-12-24):** Claude run the game by itself, off the screen, in a folder of its own, and drives it
+from the terminal or as an MCP server ([README](../tools/pzbridge/README.md)). All 13 scenes of the test kit were played
+that way. It found one fault, in the test kit and not in the mod: the people of the scenes were invisible in single
+player and could hide the player's own figure. The kit now draws and dresses them.
+
+**Played by Claude instead of the owner (2026-12-24, the owner's wish):** T5, T6 and T7 whole, with old saves, protection,
+chances, buildings, stairs, a car and zooms ([testing.md](testing.md)). Three faults in the mod, all in `EyeHazards`, found
+and fixed: boxing headgear counted as a closed helmet, a gas mask without its filter as nothing, and a fall took the eye in
+the air (0.7 s; the face is on the ground after 1.1 s). The bridge can film now, and the screenshots S9, S11-S13 and the
+trailer of this update were made with it ([release-media.md](release-media.md)). Seen in the films and left as it is: the
+own figure of a blind character who falls stands or strides, for its frames have no fall.

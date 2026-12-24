@@ -46,8 +46,10 @@ function tests.from_the_guaranteed_injection_on_it_always_works()
     T.eq(Serum.chanceFor(0.25, 9, 0), 0.25, "0: never guaranteed")
 end
 
+local BORN = "totalblindness:totalblindness"
+
 local function character(username, forename, blind)
-    local traits = { blind = blind }
+    local traits = { [BORN] = blind }
     local player = {}
     function player:getUsername() return username end
     function player:getDescriptor()
@@ -62,14 +64,12 @@ local function character(username, forename, blind)
 end
 
 function tests.injections_count_per_character_in_world_mod_data()
-    local Registries = require("TotalBlindness/Registries")
-    local saved = { trait = Registries.getTotalBlindnessTrait, roll = ZombRandFloat, ModData = ModData,
+    local saved = { roll = ZombRandFloat, ModData = ModData,
         CharacterTrait = CharacterTrait, isServer = isServer, sendSyncPlayerFields = sendSyncPlayerFields,
         HaloTextHelper = HaloTextHelper, getText = getText, SandboxVars = SandboxVars }
     local store = {}
     ModData = { getOrCreate = function(name) store[name] = store[name] or {}; return store[name] end }
-    Registries.getTotalBlindnessTrait = function() return "blind" end
-    CharacterTrait = { SHORT_SIGHTED = "short" }
+    CharacterTrait = { SHORT_SIGHTED = "short", get = function(id) return id end }
     isServer = function() return false end
     sendSyncPlayerFields = function() end
     HaloTextHelper = { addGoodText = function() end, addBadText = function() end }
@@ -80,7 +80,7 @@ function tests.injections_count_per_character_in_world_mod_data()
     local first, traits = character("dom", "Dominga", true)
     T.eq(Serum.treat(first, {}), false, "the first injection with an unlucky roll: no effect")
     T.eq(Serum.treat(first, {}), true, "the second: cured whatever the roll")
-    T.truthy(traits.short and not traits.blind, "Short Sighted instead of Total Blindness")
+    T.truthy(traits.short and not traits[BORN], "Short Sighted instead of Total Blindness")
     T.eq(Serum.tries(first), 2, "two injections counted")
     local another = character("dom", "Maria", true)
     T.eq(Serum.treat(another, {}), false, "the same player's next character starts afresh")
@@ -88,8 +88,17 @@ function tests.injections_count_per_character_in_world_mod_data()
     T.eq(Serum.treat(sighted, {}), false, "nothing to treat")
     T.eq(Serum.tries(sighted), 0, "a dose is never counted for someone who can see")
     T.eq(store[Serum.MOD_DATA].serumTries["dom|Dominga Ochoa"], 2, "kept in world ModData by account and name")
+    local mixed, mixedTraits = character("ann", "Ann", nil)
+    mixedTraits["totalblindness:lefteyelost"], mixedTraits["totalblindness:righteyeblind"] = true, true
+    Serum.setTries(mixed, 1)
+    T.eq(Serum.treat(mixed, {}), true, "one eye lost, the other blind: the blind one is treated")
+    T.truthy(mixedTraits["totalblindness:lefteyelost"] and not mixedTraits["totalblindness:righteyeblind"],
+        "the lost eye stays lost")
+    local lost, lostTraits = character("bob", "Bob", nil)
+    lostTraits["totalblindness:lefteyelost"], lostTraits["totalblindness:righteyelost"] = true, true
+    T.eq(Serum.treat(lost, {}), false, "both eyes gone: nothing the serum can do")
+    T.eq(Serum.tries(lost), 0, "and the dose is not counted")
 
-    Registries.getTotalBlindnessTrait = saved.trait
     ZombRandFloat, ModData, CharacterTrait, isServer = saved.roll, saved.ModData, saved.CharacterTrait, saved.isServer
     sendSyncPlayerFields, HaloTextHelper, getText = saved.sendSyncPlayerFields, saved.HaloTextHelper, saved.getText
     SandboxVars = saved.SandboxVars

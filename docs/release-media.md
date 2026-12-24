@@ -144,7 +144,16 @@ map." over the head. The figure reads standing, with no book in its hands; a rea
 Ukrainian (the language in the game's Options, then a restart), as `s8-braille-en.png` and `s8-braille-ua.png` and so
 on. The other shots have no text in them and serve both languages.
 
-Optional: `s11-car.png`, the echo of a running engine from inside a car; `s12-serum.png`, the Optic Nerve Serum
+For the losing-sight update (taken 2026-12-24 through the bridge, below):
+
+| # | File | Scene | What must be visible |
+|---|---|---|---|
+| S11 | `s11-one-eye.png` | A street, the left eye lost | the dark side with its soft edge; zombies only on the seeing side |
+| S12 | `s12-health-en.png`, `-ua.png` | The health panel | "Left eye: lost" under Head, the dark side behind |
+| S13 | `s13-transplant.png` | Another player operates | the patient on the ground, half of the street still dark |
+| S14 | `s14-options-eyes-en.png`, `-ua.png` | The sandbox options, scrolled to the eyes | "Eyes can be hurt" and the chances with their defaults |
+
+Optional: `s15-car.png`, the echo of a running engine from inside a car; `s16-serum.png`, the Optic Nerve Serum
 with its tooltip.
 
 **S1–S8 taken from the trailer recordings (2026-12-21).** The clips are 1920×1080, so the photo mode was not needed
@@ -211,8 +220,8 @@ tooltip is up and the cursor does not cover the trait's name):
 /tmp/tb-still ~/Downloads/pzTrailerRef/"Project Zomboid 2026-12-22 09-14-15.mp4" $O/s9-trait-en.png 30.0 --black $F
 ```
 
-**S9 shows the old key** (2026-12-23): the trait's tooltip says "(K)" in both languages, and since 0.9.1 it is Z. Take
-`s9-trait-en.png` and `s9-trait-ua.png` again. The other stills and the trailer do not name the key.
+**S9 was taken again on 2026-12-24** through the bridge, in both languages: the tooltip now says "(Z)". The other stills and
+the first trailer do not name the key.
 
 **All of S1–S10 are taken.** The README shows eight of them, the English ones. The Mods list screen was not used: its
 `Path` line shows the Windows user's folder, so mask it if that screen is ever needed.
@@ -334,6 +343,34 @@ C=~/Downloads/pzTrailerRef/cuts
 
 G1 is 1.5 MB, G2 1.1 MB, G3 0.1 MB. The last four numbers crop the frame (x, y, width, height) before scaling; every
 crop leaves the FPS counter out.
+
+## The trailer of the losing-sight update
+
+Played, filmed and cut by Claude through `tools/pzbridge` (2026-12-24; the owner: «ти міг сам вже зробити і знімки, і
+трейлер»). Nothing is staged with pictures: the zombie walks up, the fall is the game's own, the eye comes out of a body by
+the mod's action. For the film only, the chances are certain, the character is a surgeon, the fog is off, and the wound
+lands on the head when the zombie arrives. The surgeon is the test kit's person, for the bridge has no second player.
+
+```sh
+python3 tools/pzbridge/pz.py up --film --language EN && python3 tools/pzbridge/pz.py world --at 11930 6890 0
+python3 tools/media/film_losing_sight.py                       # six clips to ~/Zomboid-bridge/Films, about 2 minutes
+swiftc -O tools/media/trailer.swift -o /tmp/tb-trailer         # theme2.wav next to the clips, as above
+/tmp/tb-trailer "$PWD/tools/media/trailer-losing-sight.json" <clips folder> build/media/trailer-losing-sight.mp4
+```
+
+| Time | Clip | Text |
+|---|---|---|
+| 0:00-0:08 | `claw`: a walk, a zombie, half of the world goes dark | "You can still see." |
+| 0:08-0:15.5 | `one-eye`: turning; zombies come out of the dark side | "Lose an eye, lose half the world." |
+| 0:15.5-0:18.3 | `fall`: running, broken glass, black | - |
+| 0:18.3-0:26.2 | `echo`: clicks, a zombie coming closer; no music | "Lose both, and listen." |
+| 0:26.2-0:30.2 | `harvest`: an eye out of a zombie's body | "There is a way back." |
+| 0:30.2-0:36.3 | `surgery`: the dark half is gone | "It takes a zombie's eye and a friend's hands." |
+| 0:36.3-0:40.8 | the icon and the subtitle | - |
+
+40.8 s, 1920×1080, 60 fps, stereo, about 74 MB; `build/media/`, not in git. The music is the same track from its second 36,
+under the same terms. `gain` in the JSON changes a clip's own sound: the echo's clicks are 7 dB louder, the strike and the
+fall quieter, so that nothing clips.
 
 ## Open questions
 

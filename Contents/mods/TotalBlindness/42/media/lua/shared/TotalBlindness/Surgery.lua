@@ -7,8 +7,8 @@
 ---multiplayer, which syncs the patient's traits.
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
-local Registries = require("TotalBlindness/Registries")
-local Lang = require("TotalBlindness/Lang")
+local Eyes = require("TotalBlindness/Eyes")
+local Notice = require("TotalBlindness/Notice")
 
 local Surgery = {}
 
@@ -30,7 +30,8 @@ Surgery.TOOLS = {
 Surgery.MAX_DISTANCE = 2 -- tiles between surgeon and patient
 
 ---Pure: what is missing, as translation keys (empty when the surgery can start).
----facts: { surgeonLevel, minLevel, patientBlind, samePerson, roomOk, patientSettled, distance, tools = { [key] = true } }
+---facts: { surgeonLevel, minLevel, patientBlind, samePerson, roomOk, patientSettled, distance, tools = { [key] = true },
+---  eyeMissing (a transplant without an eye, Transplant.facts) }
 ---@return table keys
 function Surgery.missing(facts)
     local missing = {}
@@ -55,6 +56,9 @@ function Surgery.missing(facts)
         if not facts.tools[tool.key] then
             missing[#missing + 1] = tool.key
         end
+    end
+    if facts.eyeMissing then
+        missing[#missing + 1] = "UI_TotalBlindness_Surgery_Eye"
     end
     return missing
 end
@@ -105,10 +109,8 @@ function Surgery.facts(surgeon, patient, isBlind, withPosture)
     }
 end
 
----Uses the supplies and applies the result. Runs where the game applies action results (single player, or
----the server in multiplayer).
----@return boolean cured
-function Surgery.operate(surgeon, patient)
+---Uses what an operation takes: the needle, and one wipe when there are wipes.
+function Surgery.useSupplies(surgeon)
     local inventory = surgeon:getInventory()
     for i = 1, #Surgery.TOOLS do
         local tool = Surgery.TOOLS[i]
@@ -121,19 +123,22 @@ function Surgery.operate(surgeon, patient)
             end
         end
     end
+end
+
+---Uses the supplies and applies the result. Runs where the game applies action results (single player, or
+---the server in multiplayer).
+---@return boolean cured
+function Surgery.operate(surgeon, patient)
+    Surgery.useSupplies(surgeon)
     local chance = Settings.get("SurgerySuccessChance")
     local cured = Surgery.succeeds(chance, ZombRandFloat(0, 1))
     if cured then
-        local blindness = Registries.getTotalBlindnessTrait()
-        if blindness ~= nil then
-            patient:getCharacterTraits():remove(blindness)
-        end
-        sendSyncPlayerFields(patient, 0x00000002) -- PF_Traits (vanilla ISReadABook.lua:372)
-        HaloTextHelper.addGoodText(patient, Lang.text("IGUI_TotalBlindness_SurgeryWorked"))
-        HaloTextHelper.addGoodText(surgeon, Lang.text("IGUI_TotalBlindness_SurgeryWorkedSurgeon"))
+        Eyes.restoreSight(patient)
+        Notice.good(patient, "IGUI_TotalBlindness_SurgeryWorked")
+        Notice.good(surgeon, "IGUI_TotalBlindness_SurgeryWorkedSurgeon")
     else
-        HaloTextHelper.addBadText(patient, Lang.text("IGUI_TotalBlindness_SurgeryFailed"))
-        HaloTextHelper.addBadText(surgeon, Lang.text("IGUI_TotalBlindness_SurgeryFailed"))
+        Notice.bad(patient, "IGUI_TotalBlindness_SurgeryFailed")
+        Notice.bad(surgeon, "IGUI_TotalBlindness_SurgeryFailed")
     end
     Log.info("eye surgery by " .. tostring(surgeon:getUsername()) .. " on " .. tostring(patient:getUsername()) .. ": "
         .. (cured and "sight restored" or "no effect") .. " (chance " .. tostring(chance) .. ")")

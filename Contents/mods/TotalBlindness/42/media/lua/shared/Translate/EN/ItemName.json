@@ -119,5 +119,10 @@
     "TotalBlindness.BrailleBookMaintenance3": "Maintenance III: \"Home Guide to Tool Repairs\" (Braille)",
     "TotalBlindness.BrailleBookMaintenance4": "Maintenance IV: \"Maintaining High Grade Tools\" (Braille)",
     "TotalBlindness.BrailleBookMaintenance5": "Maintenance V: \"Understanding Biomechanics of Tool Use\" (Braille)",
-    "TotalBlindness.OpticNerveSerum": "Optic Nerve Serum (experimental)"
+    "TotalBlindness.OpticNerveSerum": "Optic Nerve Serum (experimental)",
+    "TotalBlindness.EyeSpoon": "Enucleation Spoon",
+    "TotalBlindness.EyeContainer": "Eye Container",
+    "TotalBlindness.ZombieEye": "Zombie's Eye",
+    "TotalBlindness.ZombieEyeInContainer": "Zombie's Eye in a Container",
+    "TotalBlindness.EyeDrops": "Eye Drops"
 }

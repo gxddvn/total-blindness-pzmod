@@ -22,12 +22,18 @@ local Registries = require("TotalBlindness/Registries")
 local LanguageHooks = {}
 
 LanguageHooks.TRAIT_NAME = "UI_trait_totalblindness"
-LanguageHooks.TRAIT_DESCRIPTION = "UI_trait_totalblindnessDesc"
 LanguageHooks.PERK_ID = "Echolocation"
 LanguageHooks.PERK_NAME = "IGUI_perks_Echolocation"
 LanguageHooks.MOD_DESCRIPTION = "ModDescription"
 LanguageHooks.ITEM_PREFIX = Config.MOD_ID .. "."
-LanguageHooks.TOOLTIPS = { ["TotalBlindness.OpticNerveSerum"] = "Tooltip_TotalBlindness_OpticNerveSerum" }
+LanguageHooks.TOOLTIPS = {
+    ["TotalBlindness.OpticNerveSerum"] = "Tooltip_TotalBlindness_OpticNerveSerum",
+    ["TotalBlindness.EyeDrops"] = "Tooltip_TotalBlindness_EyeDrops",
+    ["TotalBlindness.EyeSpoon"] = "Tooltip_TotalBlindness_EyeSpoon",
+    ["TotalBlindness.EyeContainer"] = "Tooltip_TotalBlindness_EyeContainer",
+    ["TotalBlindness.ZombieEye"] = "Tooltip_TotalBlindness_ZombieEye",
+    ["TotalBlindness.ZombieEyeInContainer"] = "Tooltip_TotalBlindness_ZombieEyeInContainer",
+}
 LanguageHooks.AUDIOBOOK_PREFIX = "TotalBlindness.Audiobook."
 LanguageHooks.AUDIOBOOK_NAME = "RM_TotalBlindness_Audiobook_"
 
@@ -153,9 +159,23 @@ function LanguageHooks.replaceMethod(className, method, replace)
     return true
 end
 
-local function isOurTrait(definition)
-    local trait = Registries.getTotalBlindnessTrait()
-    return trait ~= nil and definition:getType() == trait
+---@return string|nil the key of our trait's name; its description's is that and "Desc"
+local function ourTraitKey(definition)
+    local trait = definition:getType()
+    if trait == nil then
+        return nil
+    end
+    if trait == Registries.getTotalBlindnessTrait() then
+        return LanguageHooks.TRAIT_NAME
+    end
+    for _, eye in pairs(Registries.EYE_TRAIT_IDS) do
+        for _, id in pairs(eye) do
+            if trait == Registries.getTrait(id) then
+                return "UI_trait_" .. string.gsub(id, ":", "_")
+            end
+        end
+    end
+    return nil
 end
 
 local function isOurPerk(perk)
@@ -165,11 +185,13 @@ end
 ---Replaces the methods; call once when the mod loads.
 function LanguageHooks.install()
     LanguageHooks.replaceMethod("zombie.characters.traits.CharacterTraitDefinition", "getLabel", function(definition)
-        return isOurTrait(definition) and Lang.raw(LanguageHooks.TRAIT_NAME) or nil
+        local key = ourTraitKey(definition)
+        return key and Lang.raw(key)
     end)
     LanguageHooks.replaceMethod("zombie.characters.traits.CharacterTraitDefinition", "getDescription",
         function(definition)
-            return isOurTrait(definition) and Lang.raw(LanguageHooks.TRAIT_DESCRIPTION) or nil
+            local key = ourTraitKey(definition)
+            return key and Lang.raw(key .. "Desc")
         end)
     LanguageHooks.replaceMethod("zombie.characters.skills.PerkFactory$Perk", "getName", function(perk)
         return isOurPerk(perk) and Lang.raw(LanguageHooks.PERK_NAME) or nil

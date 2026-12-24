@@ -19,7 +19,7 @@ sandbox options.
 
 ## Sandbox options
 
-When you start a world (**Custom sandbox**) or set up a server, the **Total Blindness** page holds 28 options. The
+When you start a world (**Custom sandbox**) or set up a server, the **Total Blindness** page holds 42 options. The
 defaults are the intended experience. In a server's `_SandboxVars.lua` they sit under `TotalBlindness = { ... }`
 with the names in the second column.
 
@@ -59,6 +59,27 @@ with the names in the second column.
 | Reading aloud: listeners | `ReadAloudMaxListeners` | 4 | 1 – 16 | How many of the nearest players can follow one reader |
 | Reading aloud: share for listeners | `ReadAloudPageShare` | 1 | 0 – 1 | The share of the pages read aloud that counts for a listener |
 
+### Losing sight
+
+What each of these does in the game: [Losing sight](losing-sight.md).
+
+![The eye options on the Total Blindness page](../media/screenshots/s14-options-eyes-en.png)
+
+| Option | Name in files | Default | Range | What it does |
+|---|---|---|---|---|
+| Eyes can be hurt | `EyeInjuries` | on | on / off | Off: only the trait blinds, and eye drops don't spawn |
+| Eyes: other players can hurt them | `EyeInjuryPvP` | on | on / off | Off: another player's weapon or car never costs an eye |
+| Eyes: chance from a zombie's head wound | `EyeChanceZombie` | 0.1 | 0 – 1 | A scratch blinds the eye, a laceration or a bite destroys it |
+| Eyes: chance from a blade's head wound | `EyeChanceBlade` | 0.25 | 0 – 1 | A knife, a sword, an axe or a spear; the eye is lost |
+| Eyes: chance from a fall on glass or stones | `EyeChanceFall` | 0.1 | 0 – 1 | When you trip while running; glass destroys the eye, stones blind it |
+| Eyes: chance from being hit by a car | `EyeChanceCar` | 0.1 | 0 – 1 | The eye goes blind; a nudge below about 20 km/h doesn't count |
+| Eyes: chance from a deadly poison | `EyeChancePoison` | 0.2 | 0 – 1 | Per drink; always both eyes, blind |
+| Eyes: chance of both at once | `EyeChanceBoth` | 0.1 | 0 – 1 | When one eye is hurt, the chance that the other goes too |
+| Eyes: chance of infection from a head wound | `EyeInfectionChance` | 0.5 | 0 – 1 | Per day that a head wound stays infected; 0: never |
+| Eyes: days until an infection blinds | `EyeInfectionDays` | 3 | 0.5 – 60 | How long an infected eye lasts without treatment |
+| Eyes: protection of closed helmets and masks | `EyeProtectionClosed` | 0.8 | 0 – 1 | The share of the chance they take away; 1: the eyes are safe |
+| Eyes: protection of ordinary glasses | `EyeProtectionGlasses` | 0.25 | 0 – 1 | The same for glasses; goggles are halfway between the two |
+
 ### Getting sight back
 
 | Option | Name in files | Default | Range | What it does |
@@ -69,6 +90,8 @@ with the names in the second column.
 | Serum chance: labs and military storage | `SerumChanceSecure` | 0.3 | 0 – 1 | Per container, when it is first looted |
 | Serum chance: pharmacy storerooms | `SerumChancePharmacy` | 0.02 | 0 – 1 | The same for medical and pharmacy storerooms |
 | Eye surgery success chance | `SurgerySuccessChance` | 0.25 | 0 – 1 | Chance that surgery restores sight fully |
-| Eye surgery: First Aid level | `SurgeryMinLevel` | 10 | 0 – 10 | The surgeon's First Aid level needed |
+| Eye surgery: First Aid level | `SurgeryMinLevel` | 10 | 0 – 10 | The surgeon's First Aid level needed, for a transplant too |
+| Eye transplants | `EyeTransplants` | on | on / off | Off: a lost eye is gone for good, and the tools for it don't spawn |
+| Eye transplant: chance to see | `TransplantSuccessChance` | 0.25 | 0 – 1 | Otherwise the new eye stays in but is blind |
 
 Next: [Problems and questions](troubleshooting.md)

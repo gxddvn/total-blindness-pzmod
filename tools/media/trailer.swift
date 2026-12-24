@@ -18,6 +18,7 @@ struct Clip: Decodable {
     let fadeIn: Double?
     let fadeOut: Double?
     let caption: Caption?
+    let gain: Double? // dB, for the clip's own sound
     let masks: [[Double]]? // x, y, width, height in pixels from the top left, black over the whole clip
 }
 struct Title: Decodable {
@@ -88,15 +89,17 @@ for clip in spec.clips {
     layer.setTransform(source.preferredTransform.concatenating(CGAffineTransform(scaleX: scale, y: scale)), at: at)
     let length = clip.end - clip.start
     let fadeIn = clip.fadeIn ?? spec.fade, fadeOut = clip.fadeOut ?? spec.fade
+    let loud = Float(pow(10, (clip.gain ?? 0) / 20))
+    volume.setVolume(loud, at: at)
     if fadeIn > 0 {
         let ramp = CMTimeRange(start: at, duration: time(fadeIn))
         layer.setOpacityRamp(fromStartOpacity: 0, toEndOpacity: 1, timeRange: ramp)
-        volume.setVolumeRamp(fromStartVolume: 0, toEndVolume: 1, timeRange: ramp)
+        volume.setVolumeRamp(fromStartVolume: 0, toEndVolume: loud, timeRange: ramp)
     }
     if fadeOut > 0 {
         let ramp = CMTimeRange(start: time(cursor + length - fadeOut), duration: time(fadeOut))
         layer.setOpacityRamp(fromStartOpacity: 1, toEndOpacity: 0, timeRange: ramp)
-        volume.setVolumeRamp(fromStartVolume: 1, toEndVolume: 0, timeRange: ramp)
+        volume.setVolumeRamp(fromStartVolume: loud, toEndVolume: 0, timeRange: ramp)
     }
     starts.append(cursor)
     cursor += length

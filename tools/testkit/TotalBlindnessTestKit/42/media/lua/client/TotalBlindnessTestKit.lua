@@ -4,8 +4,8 @@
 ---(design D17), a garment of each of its 22 classes (D11), what the mod adds to read, hear and inject, and tools for
 ---the own-sound echoes (D9). The loot window lists each bag by its name. Right-clicking the world opens
 ---"Total Blindness test": Echolocation's level, zombies at the clicked square (standing, knocked down, crawling), a car
----there with its key and a full tank, god mode, a serum and the injections counted for the character (design D18), and
----the sandbox options the test plan switches. Those change at once:
+---there with its key and a full tank, god mode, a serum and the injections counted for the character (design D18), the
+---state of each eye (D19), and the sandbox options the test plan switches. Those change at once:
 ---the debug menu's sandbox editor sets only the Java option (SandboxOptions.set [bytecode]), and the mod reads
 ---SandboxVars, which follow it only after a reload.
 ---"Photos for the release" (docs/release-media.md) stages a shot at the clicked square, sends a click and saves clean
@@ -216,6 +216,55 @@ end
 function TestKit.giveSerum(player)
     player:getInventory():AddItem("TotalBlindness.OpticNerveSerum")
     say(player, "a serum in your inventory")
+end
+
+-- The state of each eye (design D19), changed as the game's events change it: through the mod's own module.
+local EYE_SETS = {
+    { label = "Left eye: blind", left = "blind" },
+    { label = "Left eye: lost", left = "lost" },
+    { label = "Right eye: blind", right = "blind" },
+    { label = "Right eye: lost", right = "lost" },
+    { label = "Both blind", left = "blind", right = "blind" },
+    { label = "Both lost", left = "lost", right = "lost" },
+    { label = "Left lost, right blind", left = "lost", right = "blind" },
+    { label = "Left eye: infected", infect = "left" },
+    { label = "Right eye: infected", infect = "right" },
+    { label = "Left eye: healthy", left = "healthy" },
+    { label = "Right eye: healthy", right = "healthy" },
+    { label = "Both healthy", left = "healthy", right = "healthy" },
+}
+
+local function eyesModule()
+    local ok, Eyes = pcall(require, "TotalBlindness/Eyes")
+    return ok and type(Eyes) == "table" and Eyes.set ~= nil and Eyes or nil
+end
+
+local function eyesNow(Eyes, player)
+    local function one(side)
+        return side .. " " .. (Eyes.infected ~= nil and Eyes.infected(player, side) and "infected" or Eyes.state(player, side))
+    end
+    return one(Eyes.LEFT) .. ", " .. one(Eyes.RIGHT)
+end
+
+function TestKit.setEyes(player, spec)
+    local Eyes = eyesModule()
+    if Eyes == nil then
+        say(player, "the mod's eyes module is missing")
+        return
+    end
+    for _, side in ipairs(Eyes.SIDES) do
+        if spec[side] ~= nil then
+            Eyes.set(player, side, spec[side])
+            if spec[side] == "healthy" and Eyes.setInfected ~= nil then
+                Eyes.setInfected(player, side, false)
+            end
+        end
+    end
+    if spec.infect ~= nil then
+        Eyes.set(player, spec.infect, "healthy")
+        TestKit.modModule("EyeInfection").infect(player, spec.infect)
+    end
+    say(player, "eyes: " .. eyesNow(Eyes, player))
 end
 
 -- addZombiesInOutfit's arguments as vanilla's horde spawner passes them (ISSpawnHordeUI:onSpawn). Returns the
@@ -530,6 +579,14 @@ local function onFillWorldObjectContextMenu(playerNum, context, worldobjects, te
     local serum = subMenu(menu, "Serum (21)" .. (Serum and (": " .. Serum.tries(player) .. " injections so far") or ""))
     serum:addOption("One in my inventory", player, TestKit.giveSerum)
     serum:addOption("Forget my injections", player, TestKit.forgetInjections)
+
+    local Eyes = eyesModule()
+    if Eyes ~= nil then
+        local eyes = subMenu(menu, "Eyes: " .. eyesNow(Eyes, player))
+        for _, spec in ipairs(EYE_SETS) do
+            eyes:addOption(spec.label, player, TestKit.setEyes, spec)
+        end
+    end
 
     local options = subMenu(menu, "Sandbox, at once")
     for _, spec in ipairs(TestKit.OPTIONS) do

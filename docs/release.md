@@ -51,7 +51,7 @@ writes `preview.png`, `poster.png` and `icon.png` in place.
 **4. Texts.** One source, several shop windows. The player guide lives in `docs/guide/`, one page per topic:
 what it is and is not; install (single player, server `Mods=` and `WorkshopItems=`); first steps and
 controls; echolocation; hearing; memory; living blind (maps, braille, audiobooks, reading aloud); getting
-sight back (serum, surgery); multiplayer; all 28 sandbox options with defaults; compatibility and limits;
+sight back (serum, surgery); multiplayer; all 42 sandbox options with defaults; compatibility and limits;
 FAQ; troubleshooting (`docs/troubleshooting.md`, where `console.txt` is); changelog. Developer documents
 stay in `docs/` (decided 2026-11-04: too many links in the docs, the memory notes and the vault point there). On Steam the same texts go into a Steam Guide in the Project Zomboid hub and a pinned
 "FAQ / Bug reports" discussion, converted to BBCode.

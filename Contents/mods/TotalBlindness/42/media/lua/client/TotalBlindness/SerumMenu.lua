@@ -1,6 +1,7 @@
----"Inject the serum" in the inventory context menu (Serum). Only a blind character can use it; a
----sighted one sees the option greyed out with the reason.
+---"Inject the serum" in the inventory context menu (Serum). Only a character with an eye that is there but blind can
+---use it; anyone else sees the option greyed out with the reason.
 local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local Eyes = require("TotalBlindness/Eyes")
 local Serum = require("TotalBlindness/Serum")
 local Lang = require("TotalBlindness/Lang")
 require("TotalBlindness/InjectSerumAction")
@@ -27,10 +28,11 @@ function SerumMenu.onFillInventoryContextMenu(playerIndex, context, items)
         local item = actualItems[i]
         if item:getFullType() == Serum.TYPE then
             local option = context:addOption(Lang.text("UI_TotalBlindness_InjectSerum"), item, inject, playerIndex)
-            if not BlindnessManager.isActive(playerObj) then
+            if not Eyes.anyBlind(playerObj) then
                 option.notAvailable = true
                 local tooltip = ISInventoryPaneContextMenu.addToolTip()
-                tooltip.description = Lang.text("UI_TotalBlindness_SerumOnlyBlind")
+                tooltip.description = Lang.text(BlindnessManager.isActive(playerObj)
+                    and "UI_TotalBlindness_SerumEyesLost" or "UI_TotalBlindness_SerumOnlyBlind")
                 option.toolTip = tooltip
             end
             return

@@ -1,0 +1,59 @@
+module TotalBlindness
+{
+    imports
+    {
+        Base
+    }
+
+    /* Eye transplants (shared/TotalBlindness/Transplant.lua). The spoon and the container are found where scalpels
+       are (server/TotalBlindness/SurgeryLoot.lua); the eyes are cut out of zombies' bodies. The eyes are food only
+       so that the game ages them, slower in a fridge: nobody can eat them. Icons: tools/gen_images.py. */
+    item EyeSpoon
+    {
+        DisplayCategory = FirstAid,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = TotalBlindness_EyeSpoon,
+        Medical = true,
+        Tooltip = Tooltip_TotalBlindness_EyeSpoon,
+        WorldStaticModel = Tweezers,
+    }
+
+    item EyeContainer
+    {
+        DisplayCategory = FirstAid,
+        ItemType = base:normal,
+        Weight = 0.3,
+        Icon = TotalBlindness_EyeContainer,
+        Medical = true,
+        Tooltip = Tooltip_TotalBlindness_EyeContainer,
+        WorldStaticModel = JarGlass_Ground,
+    }
+
+    item ZombieEye
+    {
+        DisplayCategory = FirstAid,
+        ItemType = base:food,
+        Weight = 0.1,
+        Icon = TotalBlindness_ZombieEye,
+        CantEat = true,
+        CantBeFrozen = true,
+        DaysFresh = 1,
+        DaysTotallyRotten = 2,
+        Tooltip = Tooltip_TotalBlindness_ZombieEye,
+    }
+
+    item ZombieEyeInContainer
+    {
+        DisplayCategory = FirstAid,
+        ItemType = base:food,
+        Weight = 0.3,
+        Icon = TotalBlindness_ZombieEyeInContainer,
+        CantEat = true,
+        CantBeFrozen = true,
+        DaysFresh = 1,
+        DaysTotallyRotten = 2,
+        Tooltip = Tooltip_TotalBlindness_ZombieEyeInContainer,
+        WorldStaticModel = JarGlass_Ground,
+    }
+}

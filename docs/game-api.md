@@ -246,6 +246,115 @@ translated texts can be reached:
   which then names each option with `getText(option.name)`; a combobox shows no tooltip; `onChangeApply(option,
   index)` comes before `option.selected` changes. Saved in `GameFile.MOD_OPTIONS` (`~/Zomboid/Lua/`).
 
+### Traits as saved state, and vanilla's panels (V32, 42.23)
+
+- `CharacterTraits.save/load/write/read` use the ids as strings; an id nobody registers loads as null
+  `[bytecode]`. **With the mod switched off, a character who has one of its traits does not load whole:**
+  `CharacterTraits.load` adds that null and throws, and `PlayerDB.loadPlayer` goes on with what it has read so far: no
+  clothes, no skills, Strength 0. A short session like that did not overwrite the saved character: with the mod back on
+  they were whole again `[game run]`. So a player must not go on in such a world without the mod (true of Total Blindness
+  since the first release).
+- `CharacterTraitDefinition.isFree()` returns `isProfessionTrait` `[bytecode]`: with `IsProfessionTrait = true` and
+  `Cost = 0` a trait is in no list of character creation, as vanilla's `base:axeman`.
+- `sendSyncPlayerFields(player, 0x00000002)` acts only on the server (elsewhere it does nothing) and
+  `GameServer.sendSyncPlayerFields` sends the packet to that player's own client only `[bytecode]`. **Other clients do
+  not get it**: on a surgeon's client every remote player has no traits at all `[game run]`. So whatever another client
+  must know about a player's traits, the mod sends itself (`EyesServer`).
+- The character panel (`ISCharacterScreen.setDisplayedTraits`) shows every known trait that has a texture and reloads
+  when the traits change `[vanilla]`.
+- The health panel (`ISHealthPanel.lua`) `[vanilla]`: `getDamagedParts` returns a Lua table of the injured parts in
+  `BodyPartType` order (from `getBodyDamageRemote()` for a remote patient); `doDrawItem(y, item, alt)` draws a part's
+  lines 15 px in and returns where the next part starts, 5 px under its last line.
+
+### Wound infection and medicine (V32, 42.23)
+
+- `BodyPart:isInfectedWound()`, `getWoundInfectionLevel()` (0..10); `setWoundInfectionLevel(x)` also sets the flag, by
+  `x > 0` `[bytecode]`. Left alone the level grows by about 0.1 an hour, ten times that with glass in the wound.
+- Antibiotics are `Food` with `ReduceInfectionPower = 50`; eating adds it to `getReduceInfectionPower()` of the character
+  (`BodyDamage.JustAteFood`), and it wears off with or without an infected wound: about 4 hours of the game a dose, 13 an
+  hour with an infected wound, 11 without `[game run]`.
+- `DrainableComboItem`: `UseDelta = 0.1` is ten uses; `UseAndSync()` takes one, on a server too; `getCurrentUses()`.
+- `Events.EveryTenMinutes` misses no step at 25 times the speed with a 6-minute day `[game run]`. For tests:
+  `getGameTime():setMinutesPerDay(m)` and `setMultiplier(x)`.
+
+### The field of view (V32, 42.23)
+
+`[bytecode]`; the alpha and the look direction also `[game run]`.
+
+- `LightingJNI.updatePlayer` hands the native lighting one look vector (`IsoPlayer.getLookVector`) and one cone width
+  (`calculateVisionCone`: tiredness, drink, panic, darkness, Eagle Eyed). The cone is symmetric, and there is no value for
+  one side, so Lua cannot bend what the game counts as seen.
+- `getLookVector` follows the animation's angle plus the upper body's twist, so it is where the character aims. Lua reads
+  it without a `Vector2` as `getLookDirectionX()` and `getLookDirectionY()` (no vanilla Lua caller).
+- `setAlphaAndTarget(playerIndex, a)` sets both alphas of a character for one player; `getAlpha(playerIndex)` reads the
+  current one. No vanilla Lua caller. When it may be set: "Character alpha per player" in §8. Set in `OnTick`, it holds
+  until the frame is drawn: in 266 frames of turning around, no zombie in full darkness was above 0.01 `[game run]`.
+- `IngameState.updateInternal` runs `IsoWorld.update` and then `onTick` (`Events.OnTick`), before the frame is drawn.
+
+### Wounds, falls and bodies (V32, 42.23)
+
+`[bytecode]` unless marked. The wound timers, the falls and the drinking also work in a running game (the test kit's
+scenes, 2026-12-24).
+
+- `getAttackedBy()` is set by a zombie's attack (`Bite.process`, `AttackState`), by `Hit` (the weapon's holder) and by a
+  car. `IsoGameCharacter.Hit` fires `OnWeaponHitCharacter(attacker, target, weapon, damage)`, then
+  `OnPlayerGetDamage(target, "WEAPONHIT", damage)`, both **before** the wound; a car fires `OnPlayerGetDamage(player,
+  "CARHITDAMAGE", damage)` and nothing in god mode or without PvP.
+- A wound is seen by its timer growing: `getScratchTime/getCutTime/getDeepWoundTime/getBiteTime` of the `BodyPart`.
+- A trip on the run: `setBumpFall(true)` + `setBumpType(...)`; `pushedFront` falls on the back, the others on the face.
+  `fallenOnKnees()` never hurts the head.
+- Under the feet: `square:getBrokenGlass()`, `getWorldObjects()`, the floor sprite's property `FootstepMaterial`.
+- `FluidContainer:getPoisonEffect()` ends in `Deadly`; `ISDrinkFluidAction:updateEat` drinks, in single player and on the
+  server `[Lua]`.
+- What covers the eyes: `getWornItem(ItemBodyLocation.X)` with `EYES`, `MASK_EYES`, `MASK_FULL`, `FULL_HAT`,
+  `FULL_SUIT_HEAD`, `SCBA`; `getScratchDefense()` is 50-100 for full helmets and hard masks, 5-10 for cloth, 0 for glasses.
+- A body: `square:getDeadBodys()`, `isZombie()`, `isSkeleton()`, `getDeathTime()` (world age in hours); its modData is
+  saved with it.
+- `Food` ages by `age` in days: `setAge(days)`, `isFresh()` is `age < DaysFresh`; a working fridge multiplies the time by
+  0.2 with the default sandbox. `DaysFresh` is a whole number. `CantEat = true` takes "Eat" out of the menu `[Lua]`.
+- A timed action in multiplayer: `NetTimedAction.set` reads the parameter names of the action's `new` and sends the
+  **fields of the same names**, so the two must match.
+- `IsoPlayer.new(getCell(), desc, x, y, z)` + `setNpc(true)` makes a player nobody plays. `OnPlayerUpdate` fires for them,
+  with player index 0: handlers must ask `isLocalPlayer()`.
+- In single player such a person is not drawn: `FBORenderCell.renderMovingObject` skips the class `IsoPlayer`, and only
+  the players on the screen are drawn apart. `person:render(x, y, z, square:getLightInfo(0), true, false, nil)` in
+  `RenderOpaqueObjectsInWorld` (once a frame) draws them; in the text pass, `OnRenderTick` or later it does not
+  `[bytecode, game run]`.
+- `IsoPlayer.updateLOS` of such a person hides from player 0 what the person does not see, the player's own figure too.
+  `getPlayer():setAlphaAndTarget(0, 1)` every tick puts it back. `dressInRandomOutfit()` does nothing for them;
+  `setWornItem` works `[bytecode, game run]`.
+- With `Zombies = 6` (none) `addZombiesInOutfit` returns an empty list; `ZombieConfig.PopulationMultiplier = 0` keeps the
+  map empty and still lets it work `[game run]`.
+
+### A dedicated server (V32 stage 6, 42.23)
+
+`[game run]` with a local dedicated server and two players, unless marked.
+
+- It starts from the game's own files: `zombie.network.GameServer` with `-nosteam -servername -ip -port -udpport
+  -adminpassword -cachedir`. Its log is `server-console.txt`.
+- **Events there.** `OnTick` and `OnTickEvenPaused` fire about ten times a second (an earlier note here said they do not),
+  and so do `OnPlayerMove`, `EveryOneMinute`, `EveryTenMinutes`, `OnClientCommand`, `OnWeaponHitCharacter` and
+  `OnPlayerGetDamage`. **`OnPlayerUpdate` does not**, and neither does `OnPlayerDeath` for the players
+  (`IsoPlayer.OnDeath` returns at once on a server `[bytecode]`): ask `isDead()`.
+- **What it knows of a player.** Wounds: the `BodyDamage` timers grow in the tick of the attack, and `getAttackedBy()` is
+  the zombie, half a tile away. The traits, what they wear and hold, `isRunning()`. **Not a fall**: the bump type and
+  `isBumpFall()` stay on the player's client, so the client has to tell.
+- `sendServerCommand(player, module, command, args)` reaches one client, without `player` all of them; there it is
+  `Events.OnServerCommand(module, command, args)`. `sendClientCommand` fires `OnClientCommand(module, command, player,
+  args)`.
+- `HaloTextHelper` called on the server sends a ready text, in the server's language. To let each player read their own,
+  send the text's key (`Notice`).
+- **What a client sends at `OnCreatePlayer` is lost** when it has just joined: the server does not know the player yet. Two
+  seconds later it arrives. Ask again until there is an answer (`ServerNews`).
+- A car's impact on a player: damage 0 at 2 m/s up to 10 at 20 m/s, one event an impact. Over a body lying under the
+  wheels the same event comes every tick with less than 0.1 `[bytecode]`; 13 km/h by
+  `getCurrentSpeedKmHour()` gave 0.10, 22 km/h 1.22.
+- A blow between players needs the server's `PVP` and lands from about 0.65 of a tile. `OnWeaponHitCharacter` fires on
+  both sides.
+- A new character after death keeps the online id, and the traits picked for them are on the server at once.
+- **A mod that is a symlink** breaks the file check on joining (`NetChecksum`, a null path); a copy passes.
+- `setGodMod(true)` from Lua does not stay on on the server.
+
 ## 3. Input and key bindings
 
 **Gamepad** `[install]`. Lua gets no event for a gamepad button in play (only connect/activate events). Extra
@@ -965,6 +1074,13 @@ unless tagged otherwise.
     the gate turned false cannot be closed by the key.
   - The minimap is `getPlayerMiniMap(playerNum)` (`ISUI/PlayerData/ISPlayerData.lua:133`). It is hidden with
     `removeFromUIManager()` when `isReallyVisible()` (`ISMiniMap.ToggleMiniMap`, `ISMiniMap.lua:748`).
+
+- **A fall on the run** `[game run, filmed]`: from `setBumpFall(true)` it is 1.1 s to the face on the ground when running and
+  1.0 s when sprinting; `isOnFloor()` turns true only about a second later, when the character begins to get up.
+- **Saves of an older world version** `[game run]`: loading one (249 in 42.23, which writes 253) first asks in
+  `MainScreen.instance.checkSavefileModal`.
+- **Sound to a file** `[game run]`: FMOD changes its output while the game runs (`System_SetOutput`: 2 none, 3 a WAV file);
+  the mix has six channels at 32 kHz.
 
 ## 9. Prior art (all Build 41, implementation not inspected)
 

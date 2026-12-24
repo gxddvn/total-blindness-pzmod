@@ -119,5 +119,10 @@
     "TotalBlindness.BrailleBookMaintenance3": "Орудування III: «Домашній посібник з лагодження знарядь» (шрифт Брайля)",
     "TotalBlindness.BrailleBookMaintenance4": "Орудування IV: «Догляд за високоякісним знаряддям» (шрифт Брайля)",
     "TotalBlindness.BrailleBookMaintenance5": "Орудування V: «Розуміння біомеханіки користування знаряддям» (шрифт Брайля)",
-    "TotalBlindness.OpticNerveSerum": "Сироватка для зорового нерва (експериментальна)"
+    "TotalBlindness.OpticNerveSerum": "Сироватка для зорового нерва (експериментальна)",
+    "TotalBlindness.EyeSpoon": "Ложка для видалення ока",
+    "TotalBlindness.EyeContainer": "Контейнер для ока",
+    "TotalBlindness.ZombieEye": "Око зомбі",
+    "TotalBlindness.ZombieEyeInContainer": "Око зомбі в контейнері",
+    "TotalBlindness.EyeDrops": "Очні краплі"
 }

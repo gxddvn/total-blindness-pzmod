@@ -29,7 +29,8 @@ keep a Workshop subscription and a hand-installed copy at the same time: they cl
 - **Total Blindness** is a negative trait on the traits screen when you create a character. It gives you **+12**
   points.
 - It can't be combined with **Deaf** (you'd have no way to perceive anything).
-- It is chosen at character creation; it can't be added to a character mid-game.
+- It is chosen at character creation. A character without it can still go blind during the game: see
+  [Losing sight](losing-sight.md).
 
 ## Your first minutes
 

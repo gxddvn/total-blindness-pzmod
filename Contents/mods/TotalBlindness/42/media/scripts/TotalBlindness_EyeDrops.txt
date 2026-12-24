@@ -1,0 +1,23 @@
+module TotalBlindness
+{
+    imports
+    {
+        Base
+    }
+
+    /* Ten doses against an infected eye (shared/TotalBlindness/EyeInfection.lua), found where vitamins are
+       (server/TotalBlindness/EyeDropsLoot.lua). Icon: tools/gen_images.py. */
+    item EyeDrops
+    {
+        DisplayCategory = FirstAid,
+        ItemType = base:drainable,
+        Weight = 0.1,
+        Icon = TotalBlindness_EyeDrops,
+        Medical = true,
+        Tooltip = Tooltip_TotalBlindness_EyeDrops,
+        UseDelta = 0.1,
+        UseWhileEquipped = false,
+        StaticModel = PillBottle,
+        WorldStaticModel = PillBottleGround,
+    }
+}

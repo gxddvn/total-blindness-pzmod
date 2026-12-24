@@ -18,4 +18,61 @@ module TotalBlindness
         /* Echolocation needs hearing. */
         MutuallyExclusiveTraits = base:deaf,
     }
+
+    /* An eye hurt during the game (Lua: TotalBlindness/Eyes), one trait per eye and injury. IsProfessionTrait keeps
+       them out of character creation (vanilla skips "free" traits in its lists); the character panel shows them. */
+    character_trait_definition totalblindness:lefteyeblind
+    {
+        CharacterTrait = totalblindness:lefteyeblind,
+        UIName = UI_trait_totalblindness_lefteyeblind,
+        UIDescription = UI_trait_totalblindness_lefteyeblindDesc,
+        Cost = 0,
+        IsProfessionTrait = true,
+        DisabledInMultiplayer = false,
+    }
+    character_trait_definition totalblindness:lefteyelost
+    {
+        CharacterTrait = totalblindness:lefteyelost,
+        UIName = UI_trait_totalblindness_lefteyelost,
+        UIDescription = UI_trait_totalblindness_lefteyelostDesc,
+        Cost = 0,
+        IsProfessionTrait = true,
+        DisabledInMultiplayer = false,
+    }
+    character_trait_definition totalblindness:righteyeblind
+    {
+        CharacterTrait = totalblindness:righteyeblind,
+        UIName = UI_trait_totalblindness_righteyeblind,
+        UIDescription = UI_trait_totalblindness_righteyeblindDesc,
+        Cost = 0,
+        IsProfessionTrait = true,
+        DisabledInMultiplayer = false,
+    }
+    character_trait_definition totalblindness:righteyelost
+    {
+        CharacterTrait = totalblindness:righteyelost,
+        UIName = UI_trait_totalblindness_righteyelost,
+        UIDescription = UI_trait_totalblindness_righteyelostDesc,
+        Cost = 0,
+        IsProfessionTrait = true,
+        DisabledInMultiplayer = false,
+    }
+    character_trait_definition totalblindness:lefteyeinfected
+    {
+        CharacterTrait = totalblindness:lefteyeinfected,
+        UIName = UI_trait_totalblindness_lefteyeinfected,
+        UIDescription = UI_trait_totalblindness_lefteyeinfectedDesc,
+        Cost = 0,
+        IsProfessionTrait = true,
+        DisabledInMultiplayer = false,
+    }
+    character_trait_definition totalblindness:righteyeinfected
+    {
+        CharacterTrait = totalblindness:righteyeinfected,
+        UIName = UI_trait_totalblindness_righteyeinfected,
+        UIDescription = UI_trait_totalblindness_righteyeinfectedDesc,
+        Cost = 0,
+        IsProfessionTrait = true,
+        DisabledInMultiplayer = false,
+    }
 }

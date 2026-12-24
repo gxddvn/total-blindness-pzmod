@@ -33,6 +33,20 @@ Settings.DEFAULTS = {
     SerumChancePharmacy = 0.02,
     SurgerySuccessChance = 0.25,
     SurgeryMinLevel = 10,
+    EyeInjuries = true,
+    EyeInjuryPvP = true,
+    EyeChanceZombie = 0.1,
+    EyeChanceBlade = 0.25,
+    EyeChanceFall = 0.1,
+    EyeChanceCar = 0.1,
+    EyeChancePoison = 0.2,
+    EyeChanceBoth = 0.1,
+    EyeInfectionChance = 0.5,
+    EyeInfectionDays = 3,
+    EyeProtectionClosed = 0.8,
+    EyeProtectionGlasses = 0.25,
+    EyeTransplants = true,
+    TransplantSuccessChance = 0.25,
 }
 
 ---@param name string option name as in media/sandbox-options.txt

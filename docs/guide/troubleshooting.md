@@ -15,7 +15,11 @@
 
 - In multiplayer, other players' name tags and chat bubbles show through the darkness.
 - In split-screen, one blind player closes the maps for everyone on that screen.
-- The trait can only be taken when a character is created.
+- The trait can only be taken when a character is created. A character without it can still [lose their
+  sight](losing-sight.md) in the game.
+- With one eye out, the game itself still counts your character as seeing both sides.
+- Don't switch the mod off in a world whose character has its trait or a hurt eye: see
+  [below](#before-you-switch-the-mod-off).
 - Your character's echoes, hearing and memory show only the floor you stand on.
 
 ## Questions
@@ -43,11 +47,28 @@ In a car Z is the game's own key for changing seats. Give the click another key:
 Clicks are noise. Click less often near them, let your own actions (opening a door, a blow) light the place, and
 listen: heard zombies show up without a click.
 
+**One side of the screen went black.**
+Your character lost the sight of one eye: the health panel (the heart icon) says which. See
+[Losing sight](losing-sight.md).
+
+**I don't want to lose eyes at all.**
+Turn off "Eyes can be hurt" in the world's sandbox options: see [Settings](settings.md#losing-sight).
+
 **Can I get my sight back?**
 Yes, rarely: see [Getting sight back](getting-sight-back.md).
 
 **Can I play it with friends?**
 Yes: see [Multiplayer](multiplayer.md).
+
+## Before you switch the mod off
+
+While a character has the Total Blindness trait or a hurt eye, don't load their world with the mod switched off or
+unsubscribed. The game doesn't know the trait then and loads the character only in part: some of their things may be
+missing. This is true of every version of the mod.
+
+- **Make a copy of the save first**: the world's folder in `Zomboid/Saves/`.
+- **Already loaded it without the mod?** Leave at once, switch the mod back on and load again. After a short time without
+  the mod the character came back whole in our tests; the longer you play that way, the less sure it is.
 
 ## Reporting a bug
 

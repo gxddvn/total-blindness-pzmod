@@ -4,9 +4,12 @@ the mod icon come from tools/gen_icon.py.
 
 Outputs (paths relative to the repo root):
   Contents/mods/TotalBlindness/42/media/ui/Traits/trait_totalblindness.png  18x18  trait icon
+  Contents/mods/TotalBlindness/42/media/ui/Traits/trait_<left|right>eye<blind|lost|infected>.png  18x18  an eye hurt in game
   Contents/mods/TotalBlindness/42/media/textures/Item_TotalBlindness_OpticNerveSerum.png  32x32  serum icon
+  Contents/mods/TotalBlindness/42/media/textures/Item_TotalBlindness_{EyeSpoon,EyeContainer,ZombieEye,ZombieEyeInContainer,EyeDrops}.png  32x32
   Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_EchoClick.png, _EchoAuto.png      64x64  D-pad wheel icons
   Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_Rows5.png, _Rows10.png        8x4096 echo rows (look G)
+  Contents/mods/TotalBlindness/42/media/ui/TotalBlindness_Fade.png                      64x8  edge of the dark side (D19)
 
 Usage: python3 tools/gen_images.py
 """
@@ -21,6 +24,8 @@ MOD_VERSION_DIR = ROOT / "Contents" / "mods" / "TotalBlindness" / "42"
 ECHO = (120, 230, 220)   # sonar rings
 BODY = (235, 235, 235)   # the player
 SLASH = (215, 45, 45)
+DULL = (150, 150, 155)   # an eye that sees nothing
+PUS = (225, 190, 70)     # an infected one
 
 
 class Canvas:
@@ -157,6 +162,49 @@ def rounded_box_distance(px, py, cx, cy, half_w, half_h, radius):
     return outside + min(max(qx, qy), 0.0) - radius
 
 
+def eye_trait_icon(side, injury):
+    """18x18: the character's two eyes side by side as they see them (left on the left), the hurt one blind (grey, no
+    pupil, a red slash), lost (a red cross in its place) or infected (red lids, a yellow pupil). Drawn per pixel like trait_icon."""
+    c = Canvas(18, 18)
+    half_w, half_h, cy = 3.6, 2.9, 9.0
+
+    def cover(distance, half_width):
+        return max(0.0, min(1.0, half_width + 0.5 - distance))
+
+    shapes = []
+    for name, cx in (("left", 4.6), ("right", 13.4)):
+        lids = []
+        for s in range(81):
+            x = cx - half_w + 2 * half_w * s / 80
+            k = 1 - ((x - cx) / half_w) ** 2
+            lids += [(x, cy - half_h * k), (x, cy + half_h * k)]
+        shapes.append((name == side, cx, lids))
+    for y in range(18):
+        for x in range(18):
+            px, py = x + 0.5, y + 0.5
+            for hurt, cx, lids in shapes:
+                eye = min(math.hypot(px - ex, py - ey) for ex, ey in lids)
+                pupil = math.hypot(px - cx, py - cy)
+                rising = distance_to_segment(px, py, cx - 2.6, cy + 3.6, cx + 2.6, cy - 3.6)
+                falling = distance_to_segment(px, py, cx - 2.6, cy - 3.6, cx + 2.6, cy + 3.6)
+                if not hurt:
+                    layers = (((0, 0, 0), max(cover(eye, 1.2), cover(pupil, 2.0))),
+                              (BODY, max(cover(eye, 0.4), cover(pupil, 1.1))))
+                elif injury == "blind":
+                    layers = (((0, 0, 0), max(cover(eye, 1.2), cover(rising, 1.5))), (DULL, cover(eye, 0.4)),
+                              (SLASH, cover(rising, 0.6)))
+                elif injury == "infected":
+                    layers = (((0, 0, 0), max(cover(eye, 1.4), cover(pupil, 2.2))), (SLASH, cover(eye, 0.7)),
+                              (PUS, cover(pupil, 1.3)))
+                else:
+                    cross = min(rising, falling)
+                    layers = (((0, 0, 0), cover(cross, 1.6)), (SLASH, cover(cross, 0.7)))
+                for colour, coverage in layers:
+                    if coverage > 0:
+                        c.plot(x, y, colour, int(255 * coverage))
+    return c
+
+
 def serum_icon():
     """32x32 inventory icon of the Optic Nerve Serum: a stoppered vial of echo-teal liquid with an eye on it.
 
@@ -202,6 +250,124 @@ def serum_icon():
                 if coverage > 0:
                     c.plot(x, y, colour, int(255 * coverage))
     return c
+
+
+def drawn(layers_at):
+    """A 32x32 icon from a function giving a pixel's layers: (colour, coverage) from the bottom up."""
+    c = Canvas(32, 32)
+    for y in range(32):
+        for x in range(32):
+            for colour, coverage in layers_at(x + 0.5, y + 0.5):
+                if coverage > 0:
+                    c.plot(x, y, colour, int(255 * coverage))
+    return c
+
+
+def eyeball_layers(px, py, cx, cy, r):
+    """A zombie's eye: a yellowed ball with a clouded iris, a few vessels and the stump of its nerve."""
+    def cover(distance):
+        return max(0.0, min(1.0, 0.5 - distance))
+
+    ball = math.hypot(px - cx, py - cy) - r
+    nerve = distance_to_segment(px, py, cx + r * 0.6, cy + r * 0.6, cx + r * 1.35, cy + r * 1.2) - r * 0.2
+    iris_x, iris_y = cx - r * 0.22, cy - r * 0.12
+    iris = math.hypot(px - iris_x, py - iris_y)
+    vessels = min(distance_to_segment(px, py, cx + r * ax, cy + r * ay, cx + r * bx, cy + r * by)
+                  for ax, ay, bx, by in ((0.9, 0.1, 0.45, 0.0), (0.55, 0.75, 0.3, 0.45), (-0.3, 0.92, -0.25, 0.6)))
+    return [
+        ((26, 20, 20), cover(min(ball, nerve) - 1.0)),
+        ((150, 48, 44), cover(nerve)),
+        ((226, 220, 190), cover(ball)),
+        ((178, 170, 134), cover(ball) * max(0.0, min(1.0, (px - cx + py - cy) / (2.2 * r)))),
+        ((176, 60, 52), 0.8 * cover(vessels - 0.1) * cover(ball)),
+        ((92, 108, 84), cover(iris - r * 0.5)),
+        ((150, 164, 128), cover(iris - r * 0.36)),
+        ((34, 34, 30), cover(iris - r * 0.2)),
+        ((255, 255, 255), 0.9 * cover(math.hypot(px - iris_x + r * 0.22, py - iris_y + r * 0.25) - r * 0.09)),
+    ]
+
+
+def eye_icon():
+    """32x32 icon of a zombie's eye."""
+    return drawn(lambda px, py: eyeball_layers(px, py, 14.5, 14.5, 9.0))
+
+
+def eye_container_icon(with_eye):
+    """32x32 icon of the eye container: a squat jar of pale solution with a white screw lid, with an eye or without."""
+    def cover(distance):
+        return max(0.0, min(1.0, 0.5 - distance))
+
+    def layers(px, py):
+        body = rounded_box_distance(px, py, 16.0, 18.5, 9.0, 9.5, 3.0)
+        lid = rounded_box_distance(px, py, 16.0, 6.5, 9.5, 3.0, 1.0)
+        inside = cover(body + 1.2)
+        out = [
+            ((18, 24, 30), cover(min(body, lid) - 1.0)),
+            ((205, 228, 238), 0.6 * cover(body)),
+            ((150, 196, 206), 0.85 * inside * max(0.0, min(1.0, py - 12.0))),
+            ((214, 238, 242), 0.9 * inside * max(0.0, 1.0 - abs(py - 12.5))),
+        ]
+        if with_eye:
+            out += eyeball_layers(px, py, 15.0, 19.5, 5.2)
+        return out + [
+            ((255, 255, 255), 0.5 * cover(abs(px - 9.8) - 0.5) * (1.0 if 13.0 <= py <= 25.0 else 0.0)),
+            ((222, 226, 230), cover(lid)),
+            ((150, 156, 164), 0.7 * cover(lid) * (1.0 if int(px) % 3 == 0 else 0.0)),
+        ]
+    return drawn(layers)
+
+
+def eye_spoon_icon():
+    """32x32 icon of the enucleation spoon: a thin steel handle with a small notched cup at its end."""
+    def cover(distance):
+        return max(0.0, min(1.0, 0.5 - distance))
+
+    def layers(px, py):
+        handle = distance_to_segment(px, py, 5.5, 27.0, 20.0, 12.0) - 1.1
+        grip = distance_to_segment(px, py, 6.5, 26.0, 12.5, 19.8) - 1.9
+        cup = math.hypot(px - 23.0, py - 9.0) - 5.4
+        hollow = math.hypot(px - 23.4, py - 8.6) - 3.7
+        notch = distance_to_segment(px, py, 25.0, 7.0, 29.5, 2.5) - 0.9
+        steel = max(min(handle, grip, cup), -notch)
+        return [
+            ((18, 24, 30), cover(steel - 1.0)),
+            ((176, 186, 196), cover(steel)),
+            ((108, 118, 130), cover(max(hollow, -notch))),
+            ((236, 242, 246), 0.8 * cover(distance_to_segment(px, py, 6.0, 25.6, 19.0, 12.2) - 0.1)),
+        ]
+    return drawn(layers)
+
+
+def eye_drops_icon():
+    """32x32 icon of the eye drops: a small white squeeze bottle held at a slant, nozzle down, with a blue label and a
+    drop falling from it."""
+    def cover(distance):
+        return max(0.0, min(1.0, 0.5 - distance))
+
+    def layers(px, py):
+        # Turned by 40 degrees about the bottle's middle: along = towards the nozzle (down and to the left).
+        dx, dy = px - 18.5, py - 12.0
+        cos, sin = math.cos(math.radians(40)), math.sin(math.radians(40))
+        across, along = dx * cos + dy * sin, dy * cos - dx * sin
+        body = rounded_box_distance(across, along, 0.0, -2.5, 5.2, 6.8, 1.8)
+        neck = rounded_box_distance(across, along, 0.0, 6.2, 2.6, 2.2, 0.5)
+        nozzle = distance_to_segment(across, along, 0.0, 8.0, 0.0, 10.6) - 1.2
+        label = max(body + 0.2, abs(along + 2.8) - 3.4)
+        drop = min(math.hypot(px - 9.6, py - 27.0) - 2.2,
+                   distance_to_segment(px, py, 9.6, 26.4, 9.6, 23.6) - max(0.1, (py - 23.2) * 0.5))
+        return [
+            ((18, 24, 30), cover(min(body, neck, nozzle, drop) - 1.0)),
+            ((236, 240, 244), cover(body)),
+            ((186, 194, 204), 0.8 * cover(body) * max(0.0, min(1.0, (across - 1.5) / 3.5))),
+            ((44, 118, 190), cover(label)),
+            ((235, 245, 250), cover(math.hypot(across, along + 2.8) - 2.1)),
+            ((22, 60, 100), cover(math.hypot(across, along + 2.8) - 0.9)),
+            ((150, 160, 172), cover(neck)),
+            ((214, 220, 226), cover(nozzle)),
+            ((96, 190, 225), cover(drop)),
+            ((235, 250, 255), 0.9 * cover(math.hypot(px - 9.0, py - 26.6) - 0.6)),
+        ]
+    return drawn(layers)
 
 
 def arc_distance(px, py, cx, cy, radius, start, end):
@@ -281,11 +447,30 @@ def rows_texture(step):
     return c
 
 
+def fade_texture():
+    """White whose opacity rises smoothly from left to right: the edge of the dark side of one-eyed sight (design D19).
+    A power of two keeps the texture's UVs exactly 0..1."""
+    c = Canvas(64, 8)
+    for y in range(c.height):
+        for x in range(c.width):
+            t = x / (c.width - 1)
+            c.pixels[y * c.width + x] = [255, 255, 255, int(255 * t * t * (3 - 2 * t) + 0.5)]
+    return c
+
+
 def main():
     trait_icon().save(MOD_VERSION_DIR / "media" / "ui" / "Traits" / "trait_totalblindness.png")
+    for side in ("left", "right"):
+        for injury in ("blind", "lost", "infected"):
+            eye_trait_icon(side, injury).save(
+                MOD_VERSION_DIR / "media" / "ui" / "Traits" / f"trait_{side}eye{injury}.png")
     serum_icon().save(MOD_VERSION_DIR / "media" / "textures" / "Item_TotalBlindness_OpticNerveSerum.png")
+    for name, icon in (("EyeSpoon", eye_spoon_icon()), ("ZombieEye", eye_icon()), ("EyeDrops", eye_drops_icon()),
+                       ("EyeContainer", eye_container_icon(False)), ("ZombieEyeInContainer", eye_container_icon(True))):
+        icon.save(MOD_VERSION_DIR / "media" / "textures" / f"Item_TotalBlindness_{name}.png")
     echo_icon().save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoClick.png")
     echo_icon(automatic=True).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_EchoAuto.png")
+    fade_texture().save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_Fade.png")
     rows_texture(5).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_Rows5.png")
     rows_texture(10).save(MOD_VERSION_DIR / "media" / "ui" / "TotalBlindness_Rows10.png")
 

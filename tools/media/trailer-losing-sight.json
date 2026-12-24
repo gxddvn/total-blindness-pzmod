@@ -1,0 +1,27 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "fade": 0.3,
+  "captionFont": "AvenirNext-DemiBold",
+  "clips": [
+    {"file": "claw.mp4", "start": 0.5, "end": 8.5, "fadeIn": 0.8, "gain": -6,
+     "caption": {"text": "You can still see.", "from": 0.7, "to": 4.0}},
+    {"file": "one-eye.mp4", "start": 0.1, "end": 7.6,
+     "caption": {"text": "Lose an eye, lose half the world.", "from": 0.5, "to": 4.2}},
+    {"file": "fall.mp4", "start": 0.2, "end": 3.0, "fadeOut": 0.15, "gain": -5},
+    {"file": "echo.mp4", "start": 0.0, "end": 7.9, "fadeIn": 0.15, "gain": 7,
+     "caption": {"text": "Lose both, and listen.", "from": 0.6, "to": 4.2}},
+    {"file": "harvest.mp4", "start": 5.4, "end": 9.4,
+     "caption": {"text": "There is a way back.", "from": 0.4, "to": 3.6}},
+    {"file": "surgery.mp4", "start": 1.8, "end": 7.9, "fadeOut": 0.6,
+     "caption": {"text": "It takes a zombie's eye and a friend's hands.", "from": 0.2, "to": 2.6}}
+  ],
+  "title": {"duration": 4.5, "icon": "docs/art/icon-512.png", "size": 560,
+            "subtitle": "Project Zomboid  ·  Build 42  ·  Steam Workshop",
+            "credit": "Music: Project Zomboid, The Indie Stone"},
+  "music": {"file": "theme2.wav", "from": 36, "at": 0.4,
+            "levels": [[0.4, -40], [1.8, 0], [4.8, 0], [5.4, -34], [8.0, -34], [9.4, -3], [15.4, -3],
+                       [17.6, -10], [17.9, -50], [25.6, -50], [27.2, -8], [31.6, -8], [32.6, -3], [38.5, -3],
+                       [40.6, -50]]}
+}

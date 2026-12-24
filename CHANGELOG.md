@@ -2,6 +2,25 @@
 
 What changes for players in each version. The same notes go into the Steam Workshop's Change Notes.
 
+## Next version: losing sight (not released yet)
+
+- **Any character can lose an eye**, or both, during the game: a head wound from a zombie or a blade, tripping on the run
+  onto glass or stones, a car, a deadly poison. It is rare. Both eyes out is Total Blindness, with the click.
+- **One eye out is a dark side**: the world on that side is almost black, and zombies there are not drawn.
+- **Protection**: closed helmets, hard masks and hazmat suits take away most of the chance, goggles half of it, ordinary
+  glasses a little; but what breaks the glasses destroys the eye.
+- **An infected eye**: an infected head wound can pass on to it. It goes blind in 3 days; antibiotics cure it, and the new
+  **eye drops** hold it back.
+- **The health panel and the character panel** show the state of each eye, another player's too.
+- **Eye transplant**: another player with First Aid 10 can put a fresh zombie's eye in place of a lost one. New items: an
+  enucleation spoon and an eye container.
+- The serum and the eye surgery now also help a character who lost sight during the game.
+- **14 new sandbox options**, 42 in all. "Eyes can be hurt" turns all of it off. Worlds you already play get them with their
+  defaults, so eyes can be hurt there too.
+- **Fixed on servers**: the option "Eye surgery on..." never appeared for a character blind since creation, because the
+  other players' games did not know about their trait.
+- **Fixed on servers**: the mod's messages came in the server's language; now each player reads them in their own.
+
 ## 0.9.1: the click is on Z (2026-12-23)
 
 - **The click key is now Z**, next to WASD. It was K, which is also the game's own key for the FPS counter, so every

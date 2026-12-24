@@ -44,4 +44,4 @@ A listener has to be:
 Up to 4 nearest listeners follow one reader. Each gets the pages read while they were there, with the book's XP
 bonus. This works in split-screen and on servers.
 
-Next: [Getting sight back](getting-sight-back.md)
+Next: [Losing sight](losing-sight.md)

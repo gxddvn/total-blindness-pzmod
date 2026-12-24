@@ -2,7 +2,8 @@
 
 In-game tests are run by the owner, normally on the Mac (see
 [development.md](development.md#testing-on-the-mac-main-setup)). Static checks (`tools/validate.py`) are no
-substitute for them.
+substitute for them. Claude can play the same steps in a game of its own, off the screen
+([tools/pzbridge](../tools/pzbridge/README.md)); how it feels, how hard it is, sound and multiplayer stay with people.
 
 ## Before every test
 
@@ -23,7 +24,8 @@ from before is in `~/Zomboid/SaveBackups/Sandbox/`).
   It also turns god mode on (it stays as last set, across reloads).
 - **Right-click anywhere → Total Blindness test:** Echolocation level 0–10 (5 reaches 10 tiles, for 5f); zombies at
   the clicked square: one, two, one knocked down (it gets up), a crawler; a car there with its key, a full tank and a
-  charged battery; god mode; a serum in the inventory and forgetting the injections counted (21); **Sandbox, at
+  charged battery; god mode; a serum in the inventory and forgetting the injections counted (21); **Eyes**, the state
+  of each eye (T5); **Sandbox, at
   once** for the options the steps switch (click pause, automatic shortest interval, running-car tiles, the serum's
   chance and guaranteed injection, the surgery chance), changed at once and saved with the world. The debug
   menu's own sandbox editor reaches the mod only after a reload. "Lay the test bags again" gives a fresh set.
@@ -109,6 +111,132 @@ Use **Solo**, not Host: multiplayer is not supported yet (troubleshooting.md).
 
 **Expected** in `console.txt`: `darkness for player 0: on` in blind games, and none in the game without the
 trait.
+
+### T5: the eyes (V32, stage 1)
+
+A character **without** Total Blindness, in a save with the test kit. The kit's link in `~/Zomboid/mods` must point to
+the checkout under test. Right-click the world → **Total Blindness test → Eyes** sets the states.
+
+1. **Left eye: blind.** The Info tab of the character panel (J) has a new icon, two eyes with the left one grey and
+   struck through, with its name and text on hover. The health panel (H) lists Head with "Left eye: blind", though
+   nothing else is wrong there. The left side goes dark (T7).
+2. **Left eye: lost.** The icon and the line change to the lost eye.
+3. **Right eye: blind.** The world goes black at once, as with the trait, and a click (Z) shows the echo.
+4. **Both healthy.** The world is back at once; the icons and the lines are gone.
+5. **Left lost, right blind**, then a serum (sandbox: chance 1): the right eye sees again, the left stays lost.
+6. **Both lost:** the serum's option is greyed out: "both eyes are gone".
+7. Any state, save, quit to the menu, load: the same state.
+8. An **old save** with the Total Blindness trait: everything as before, no eye lines in the health panel.
+9. Character creation: the four eye traits are in no list.
+
+**Expected log lines:** `eyes of <player>: left …, right …` at each change; no `the eyes in the health panel failed`.
+
+**Played through the bridge (2026-12-24):** all nine steps; 7 with a full restart of the game, 8 on copies of two old saves.
+
+### T6: losing sight and getting it back (V32, stages 3 and 5)
+
+A character who **sees**, in a save with the test kit enabled, on foot and with free ground around. Right-click the world
+→ **Total Blindness scenarios** and pick a scene. While it plays, that cause is certain (the world's chance is 100 %),
+god mode is off, and clothes don't protect; after it the settings and god mode are back, the wounds are healed and **the
+eyes stay as the scene left them**. With both eyes out, the next injury scene first gives both back.
+"Both eyes healthy, wounds healed" starts afresh. A scene that ends with "IT DID NOT WORK" is a fault to report.
+
+1. **Zombie scratches an eye** / **tears an eye out** / **scratches both eyes.** A zombie walks up and wounds the head:
+   one eye blind; one eye gone; both blind and the world goes black, a click (Z) shows the echo.
+2. **Run and fall on stones** / **on broken glass.** Hold Shift and run: after a moment you trip and fall on your face.
+   Stones blind an eye, glass destroys it.
+3. **Another player with a knife**, one eye or both. Somebody walks up with a hunting knife and stabs you in the head.
+4. **A car hits you** (the hit only, without a car) and **Drink bleach** (both eyes blind).
+5. **Serum, sure to work:** the blind eyes see again, a lost one stays lost.
+6. **Cut an eye out of a zombie yourself.** You get the spoon and two eye containers, and a zombie drops dead next to
+   you. Right-click it → **Cut out an eye**; the tooltip gives the chance to ruin it. The eye is in your inventory in a
+   container; the body has a second one. For the scene you have First Aid 10; without it, half of the eyes are ruined.
+7. **A doctor operates on you.** Someone comes, waits and operates, with the eye you cut out if you have one. **In the kit
+   only** the first try works 1 in 2, the second 3 in 4, the third always. A new eye that stays blind is treated by the
+   next try. With both eyes healthy, the scene first takes both.
+8. **Be the doctor.** A patient lies down next to you, and you get the tools and an eye. Right-click the patient →
+   **New left eye for Patient Test** and wait for the operation (about a minute). If the eye stays blind, the menu now
+   offers **Eye surgery**, which works for sure here.
+
+With one eye out, its side is dark (T7).
+
+**Expected log lines:** `[TotalBlindnessScenarios] started: …`, then `[TotalBlindness] eyes of <player>: …`, `eye cut out
+by …`, `eye transplant by …`; no line with `failed`.
+
+**Played through the bridge (2026-12-24):** all 13 scenes once, each with the eyes it should leave. The protection of
+every garment of the game, and the chances by 2000 blows of each kind: a zombie 10 %, a blade 24 %, a fall 9-10 %, a car
+10 %, a deadly poison 20 % (always both eyes); both at once about 1 in 10. A closed helmet leaves 2 % of a zombie's blows,
+goggles 4 %, glasses 8 %. Three faults were found and fixed: boxing headgear protected the eyes, a gas mask without its
+filter did not, and a fall took the eye 0.4 s before the face reached the ground.
+
+**T6 grew by two scenes** (stage 4, below): 15 in all.
+
+### T7: one-eyed sight (V32, stage 2)
+
+A character who **sees**, in daylight, with the test kit: **Total Blindness test → Eyes → Left eye: blind**.
+
+1. **The dark side.** Ahead and to the right everything is as before; to the left and behind the left shoulder it is
+   almost black, with a soft edge. The character's body is never covered.
+2. **Turning.** Aim (right mouse button) and move the mouse around: the dark follows the look at once, without lagging or
+   flickering, at every zoom.
+3. **Zombies.** Put some around you (god mode on). One on the dark side is not to be seen, not even its shadow; it
+   appears when you turn to it and is gone when you turn away. At arm's length it is always seen.
+4. **Both healthy**, then **Right eye: blind**: the same on the other side.
+5. **In a building, on the stairs, in a car:** the dark starts at the character there too.
+6. **Both healthy:** nothing dark is left and every zombie is back. **Both blind:** black with the echo, as with the trait.
+7. Text above heads and the bar of a timed action stay readable over the dark.
+
+**Expected log lines:** `one-eyed sight for player 0: dark on the left`, `… off`; no `one-eyed sight is switched off`.
+
+**Played through the bridge (2026-12-24):** all seven steps, at the zooms 0.5, 0.75, 1 and 1.25. The death
+screen shows the whole picture again.
+
+### T8: the infected eye (V32, stage 4)
+
+A character who **sees**, with the test kit.
+
+1. **Scenarios → Infected head wound, left alone.** An eye gets infected: a line above the head, a new trait icon (a red
+   eye), and under Head "Left eye: infected, getting worse". The scene then runs 73 hours through at once: the eye is blind,
+   not lost, and the serum helps it.
+2. **Scenarios → Infected eye: antibiotics and drops cure it.** The character takes a pill, puts in drops, and two hours
+   later the eye is clean.
+3. **By hand:** Eyes → Left eye: infected, eye drops in the inventory → right-click → **Put in eye drops**. The panel says
+   "held back by the drops"; right-click again: greyed out, "The last drops still work". With healthy eyes and no infected
+   head wound: greyed out, "No infection for them to fight".
+4. Save, quit, load: the eye is infected as far as it was, and the drops still last.
+
+**Expected log lines:** `eyes of <player>: left healthy (infected), …`, `eye drops used by …`; no `eye injuries (infection)
+failed`.
+
+**Played through the bridge (2026-12-24):** all four, and the real thing at the game's own pace with time sped up: a wound
+infected at a 50 % daily chance reached an eye within a day, went from 0.1 to blind in 72 hours without missing a step, and
+one antibiotic with drops cured a fresh infection in about an hour. It showed that one wound infected both eyes within a
+day, too often for "both 1 in 10": the second eye's chance is now multiplied by that setting.
+
+### T9: the eyes on a server (V32, stage 6)
+
+Two players on a dedicated server; through the bridge: [Multiplayer](../tools/pzbridge/README.md#multiplayer), one player
+in English, one in Ukrainian.
+
+1. **Each cause:** a zombie's scratch on the head, another player's knife, a car driven by the other player, a fall on the
+   run over glass, bleach. With the chances at 1 every one takes an eye, and both players' health panels say the same.
+2. **`EyeInjuryPvP` off:** the knife wounds the head, the eyes stay whole.
+3. **Infection:** drops, then antibiotics. The doctor's panel shows the patient's course, each in their own language. While
+   the drops work, "Put in eye drops" is greyed out with the hours left, also after leaving and coming back.
+4. **Cures:** the serum; "Eye surgery on..." for someone blind since creation, in a medical room, the patient on the floor;
+   an eye cut out of a zombie into the container; a transplant. The tools are used up on both sides.
+5. **Death and a new character** with the trait: the other player sees them as blind.
+6. **Leave and come back:** the eyes are as they were, and whoever comes in learns everybody else's.
+
+**Expected log lines:** on the server `eyes of <player>: …`, `eye surgery by … on …`, `eye transplant by … on …`,
+`eye cut out by …`; no `eye injuries (…) failed` anywhere.
+
+**Played through the bridge (2026-12-24):** all six. The knife (off: two blows and a deep head wound, the eyes whole), a car at
+22 km/h, glass, bleach, a zombie's scratch; drops, antibiotics, both injections, the surgery through the menu, the eye cut out
+and the transplant; a death with a new blind character; leaving and coming back, a restart of the server. No error of the mod
+in the three logs. Two faults were found and fixed on the way: a newcomer did not learn the others' eyes, and any nudge by a
+car counted. Two more came from a review of the code, and their fixes were played too: the drops greyed out on a client for
+the hours the server knows, also after coming back, and 60 requests at once answered once ([phases.md](phases.md)).
 
 ### TF: full test (spec v2)
 

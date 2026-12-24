@@ -47,6 +47,9 @@ local imageTexture, imgX, imgY, imgU0, imgV0, imgUScale, imgVScale = nil, 0, 0, 
 local ax, ay, bx, by, sx, sy = {}, {}, {}, {}, {}, {}
 local FAR = 1e9
 
+-- The fade texture's ends, half a texel in (it is 64 wide), so that its two edges never blend into each other.
+local FADE_FROM, FADE_TO = 0.5 / 64, 63.5 / 64
+
 ---Starts drawing with at most maxDraws lines and quads, unclipped; each dash counts as one line.
 function LinePainter.begin(maxDraws)
     renderer = getRenderer()
@@ -354,6 +357,20 @@ function LinePainter.image(texture, x, y, w, h, u0, v0, u1, v1)
     imgU0, imgV0, imgUScale, imgVScale = u0, v0, (u1 - u0) / w, (v1 - v0) / h
     quad(IMAGE, x, y, x + w, y, x + w, y + h, x, y + h)
     imageTexture = nil
+end
+
+---A quad that fades in the current colour from nothing along its side 1-4 to the full opacity along its side 2-3.
+---`texture` is a power of two in size and its opacity rises from left to right (media/ui/TotalBlindness_Fade.png).
+---Not clipped to the view: for small quads around a character on the screen.
+function LinePainter.fade(texture, x1, y1, x2, y2, x3, y3, x4, y4)
+    if texture == nil or budget <= 0 or not quadsOn then
+        return
+    end
+    inDraw = "quad"
+    renderer:renderPoly(texture, x1, y1, x2, y2, x3, y3, x4, y4, red, green, blue, alpha, FADE_FROM, 0.5, FADE_TO, 0.5,
+        FADE_TO, 0.5, FADE_FROM, 0.5)
+    inDraw = nil
+    budget = budget - 1
 end
 
 local function copy(xs, ys, n)

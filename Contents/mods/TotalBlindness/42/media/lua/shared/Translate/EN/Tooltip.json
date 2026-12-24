@@ -1,3 +1,8 @@
 {
-    "Tooltip_TotalBlindness_OpticNerveSerum": "An experimental optic nerve treatment. It might give a totally blind person some sight back. One dose."
+    "Tooltip_TotalBlindness_OpticNerveSerum": "An experimental optic nerve treatment. It might give a totally blind person some sight back. One dose.",
+    "Tooltip_TotalBlindness_EyeDrops": "Hold back an eye infection for eight hours, and keep one from starting. Only antibiotics kill it, and they work twice as fast with the drops.",
+    "Tooltip_TotalBlindness_EyeSpoon": "A surgeon's tool for taking out an eye. Right-click a fresh zombie body while carrying it.",
+    "Tooltip_TotalBlindness_EyeContainer": "Filled with a preserving solution. An eye cut out while you carry it goes inside and keeps for a day, longer in a fridge.",
+    "Tooltip_TotalBlindness_ZombieEye": "Good for a transplant while fresh: about two hours.",
+    "Tooltip_TotalBlindness_ZombieEyeInContainer": "Good for a transplant while fresh: about a day, longer in a fridge."
 }

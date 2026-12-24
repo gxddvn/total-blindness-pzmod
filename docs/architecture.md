@@ -28,7 +28,7 @@ TotalBlindness/                     repo root = Zomboid/Workshop/TotalBlindness
 ├── docs/                           design, API evidence, phases, how-tos
 ├── tools/                          validate.py, package.py, generators (gen_figures.py: figure frames from the game's
 │                                   models via xmodel.py, render_figure.py; gen_looks.py: the layers of the player's
-│                                   own look), check_shaders.py, disasm_class.py
+│                                   own look), check_shaders.py, disasm_class.py; pzbridge/: runs the game for tests
 ├── build/                          (git-ignored) package.py output: TotalBlindness/ and TotalBlindness.zip
 ├── tests/                          unit tests for the tools
 ├── workshop.txt, preview.png       Workshop upload metadata
@@ -47,7 +47,23 @@ Status: ✅ exists · ⏳ planned (phase).
 | `Config` | shared | Every tunable value (radii, timings, debug flags) | ✅ Phase 2 |
 | `Log` | shared | Prefixed logging to `console.txt`; debug output behind a flag | ✅ Phase 2 |
 | `Registries` | shared | Id constants; looks registered objects up by id (`CharacterTrait.get`) and caches them | ✅ Phase 3 |
-| `BlindnessManager` | shared | The **only** answer to "is this player blind?" | ✅ Phase 3 |
+| `BlindnessManager` | shared | The **only** answer to "is this player blind?": the trait, or both eyes out (`Eyes`) | ✅ Phase 3 |
+| `Eyes` | shared | Each eye's state (healthy, blind, lost, and whether a healthy one is infected; design D19), kept as hidden traits; the only module that changes them, and what the serum and the surgery act on | ✅ V32 |
+| `BlindSide` | shared | What a character with one eye out doesn't see (design D19): which side, and how dark each direction from the gaze is. Pure geometry, apart from drawing | ✅ V32 |
+| `OneEyedSight` | client | Draws the blind eye's side dark over the world and hides the zombies in it (`OnTick`) | ✅ V32 |
+| `EyeHazards` | shared | What costs a character an eye (design D19): the chances, the protection of masks and glasses, which eye and how badly | ✅ V32 |
+| `EyeHazardEvents` | server | Feeds `EyeHazards` the game's events: wounds of the head, falls, blades, cars, poison. On a server it watches every player (`OnTick`); a fall, which only the player's own client sees, comes as the command `eyeFall` | ✅ V32 |
+| `EyesServer` | server | Multiplayer: tells every client each player's eyes, how an infection goes and until when the drops work (command `eyes`), and a newcomer everybody's (`eyesAsk`, at most once a second) | ✅ V32 |
+| `ServerNews` | client | Multiplayer: takes what the server tells: other players' eyes, for `Eyes`, and the messages of `Notice` | ✅ V32 |
+| `Notice` | shared | A line above a character's head from code that may run on a server: sent as a key, so each player reads it in their own language | ✅ V32 |
+| `EyeInfection` | shared | An infected eye (design D19): how it starts, grows, is held by drops and cured by antibiotics. World ModData, where the game keeps the character | ✅ V32 |
+| `EyeDropsAction` | shared | The timed action of putting in eye drops | ✅ V32 |
+| `EyeDropsMenu` | client | "Put in eye drops" in the inventory menu, or why not | ✅ V32 |
+| `EyeDropsLoot` | server | Eye drops next to vitamins | ✅ V32 |
+| `Transplant` | shared | Eyes from zombies' bodies and the operation that gives one to a patient (design D19) | ✅ V32 |
+| `HarvestEyeAction` | shared | The timed action of cutting an eye out | ✅ V32 |
+| `LootLists` | server | Adds the mod's items to vanilla's loot lists next to the items they belong with | ✅ V32 |
+| `SurgeryLoot` | server | The enucleation spoon and the eye container next to scalpels | ✅ V32 |
 | `TraitSetup` | shared | Boot-time trait tweaks: makes our script's exclusions mutual (character creation only checks one direction) | ✅ Phase 3 |
 | `Main` | client | Subscribes to game events and calls modules. No logic of its own | ✅ Phase 2 |
 | `Darkness` | client | Blind baseline per player: the world painted black by the screen shader (`ScanShader`), held every frame; keeps foraging search mode off | ✅ v2, V18 |
@@ -61,6 +77,7 @@ Status: ✅ exists · ⏳ planned (phase).
 | `PlayerOptions` | client | Mod options: the mod's language, echolocation key (Z; a key saved by 0.9.0 or older is taken over, its default K is not), automatic mode and interval | ✅ v2, 0.9, 0.9.1 |
 | `Lang` | shared | The mod's language (English or Ukrainian; by default the game's) and `Lang.text`, the mod's `getText` | ✅ 0.9 |
 | `Strings` | shared | Generated (`tools/gen_strings.py`): the mod's texts in both languages, copied from `Translate/` | ✅ 0.9 |
+| `HealthPanelEyes` | client | Lines for a blind, lost or infected eye under Head in vanilla's health panel (design D19) | ✅ V32 |
 | `LanguageHooks` | client | Item, audiobook, trait and skill names and the mod list's description in the mod's language | ✅ 0.9 |
 | `Settings` | shared | Sandbox options (`SandboxVars.TotalBlindness.*`) with defaults | ✅ v2 |
 | `EcholocationSkill` | shared | Native perk `Echolocation` (`media/perks.txt`): level, range curve, XP per pulse (automatic penalty) | ✅ v2 |
@@ -166,6 +183,7 @@ Status: ✅ exists · ⏳ planned (phase).
 |---|---|
 | Mod id (`mod.info`) | `TotalBlindness` |
 | Trait id | `totalblindness:totalblindness` |
+| Eye trait ids | `totalblindness:lefteyeblind`, `:lefteyelost`, `:righteyeblind`, `:righteyelost` (saved with the character) |
 | Lua global | `TotalBlindness`: diagnostics only (the loader probe in `Log`). Module code never relies on globals |
 | `require` paths | `TotalBlindness/<Module>` |
 | Translation keys | `UI_trait_totalblindness`, `UI_trait_totalblindnessDesc` |

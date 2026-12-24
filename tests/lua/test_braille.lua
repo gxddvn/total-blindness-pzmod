@@ -1,5 +1,6 @@
 local BrailleReading = require("TotalBlindness/BrailleReading")
 local BrailleLoot = require("TotalBlindness/BrailleLoot")
+local LootLists = require("TotalBlindness/LootLists")
 local LearningData = require("TotalBlindness/LearningData")
 
 local tests = {}
@@ -28,7 +29,7 @@ function tests.braille_books_join_every_loot_list_that_has_the_printed_one()
         Rooms = { bedroom = { shelves = { items = { "BookFishing5", 2 }, junk = { items = { "BookTrapping1", 1 } } } } },
     }
     tables.Rooms.alias = tables.Rooms.bedroom -- the same table reached twice
-    local added = BrailleLoot.addToTables(tables, 0.5, {})
+    local added = LootLists.addToTables(tables, BrailleLoot.companions(0.5), {})
     T.eq(added, 4, "four printed books, each once")
     T.eq(shelf.items[7], "TotalBlindness.BrailleBookCarpentry1", "appended after the originals")
     T.eq(shelf.items[8], 5, "half the weight")

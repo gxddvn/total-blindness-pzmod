@@ -33,6 +33,8 @@ You see your own character and the interface. Everything else comes from sound.
 Click your tongue, and a wave runs along the floor and draws the place in white lines. A few seconds later it's gone.
 **The zombies heard it too.**
 
+And if you start with good eyes, take care of them: a character without the trait can lose an eye in the game, or both.
+
 Single player, split-screen and servers. English and Ukrainian.
 
 <table>
@@ -198,16 +200,47 @@ Maps, the minimap and printed books are closed to you. There are three other way
 </details>
 
 <details>
+<summary><b>👁 Losing sight</b>: any character can lose an eye</summary>
+<br/>
+
+<img src="docs/media/screenshots/s11-one-eye.png" width="640" alt="A street seen with the left eye out: that side is black">
+
+It is rare, and it works in worlds you already play. One eye out is a **dark side**, both eyes out is Total Blindness
+with the click, as with the trait.
+
+| What happens | Chance |
+|---|---|
+| A zombie wounds your head | 10% |
+| A blade wounds your head | 25% |
+| You trip while running and fall on glass or stones | 10% |
+| A car hits you | 10% |
+| You drink a deadly poison | 20%, both eyes |
+
+- A closed helmet, a hard mask or a hazmat suit takes away most of the chance. Ordinary glasses help a little, but what
+  breaks them destroys the eye.
+- An infected head wound can **infect an eye**. It goes blind in 3 days: antibiotics cure it, eye drops buy time.
+- The health panel shows the state of each eye.
+
+Every chance is a world setting, and one switch turns all of it off. More in [Losing sight](docs/guide/losing-sight.md).
+
+<img src="docs/media/screenshots/s14-options-eyes-en.png" width="640" alt="The eye settings on the mod's page of the sandbox options">
+
+</details>
+
+<details>
 <summary><b>💉 Getting sight back</b>: spoilers inside</summary>
 <br/>
 
-Blindness is meant to be for good. There are two rare ways out:
+Blindness is meant to be for good. There are three rare ways out:
 
 - **Optic Nerve Serum.** Only **two in the whole world**: in laboratories, military storage and, very rarely,
   pharmacy storerooms. The first works one time in four, **the second always**. You'll be Short Sighted, but you'll see.
 - **Eye surgery.** Another player with **First Aid 10** operates on you in a hospital room, a medical office or a
   laboratory. They need a scalpel, tweezers, a suture needle and alcohol wipes or disinfectant. You sit or lie next to
   them. It works one time in four, and then you see as before.
+- **Eye transplant.** The first two help an eye that is blind but still there. One that is gone needs a new one: cut an
+  eye out of a fresh zombie with a special spoon, keep it in its container, and have that same surgeon put it in. One in
+  four sees.
 
 </details>
 
@@ -223,8 +256,8 @@ Blindness is meant to be for good. There are two rare ways out:
 - **In a car** Z is the game's own key: it opens the seat window and doesn't click. The running engine lights the road
   by itself.
 - **Your options:** Options › Mods › Total Blindness. The mod's language, the key, automatic clicks.
-- **The world's options:** the **Total Blindness** page in the sandbox settings, 28 options: how far the wave reaches,
-  how loud a click is, how rare the serum is. All of them are explained in [Settings](docs/guide/settings.md).
+- **The world's options:** the **Total Blindness** page in the sandbox settings, 42 options: how far the wave reaches,
+  how loud a click is, how easily an eye is lost, how rare the serum is. All of them are explained in [Settings](docs/guide/settings.md).
 
 <img src="docs/media/screenshots/s10-options-en.png" width="640" alt="The mod's page in the sandbox options">
 
@@ -238,6 +271,7 @@ Works in split-screen and on servers, and blind and sighted characters can play 
 they read to you, drive, and one day may operate on your eyes.
 
 - Other players' names show through the darkness. A server can turn names off.
+- Another player's blade or car can cost you an eye. A server can switch that off.
 - In split-screen, one blind player closes the map for everyone on that screen.
 - Setting up a server: [Multiplayer](docs/guide/multiplayer.md).
 
@@ -284,6 +318,24 @@ Check that the mod is on in **Mods** and that you're making a **new** character:
 </details>
 
 <details>
+<summary><b>I don't want to lose eyes</b></summary>
+<br/>
+
+Turn off **"Eyes can be hurt"** on the Total Blindness page of the sandbox options. Only the trait will blind then.
+
+</details>
+
+<details>
+<summary><b>Can I switch the mod off in the middle of a game?</b></summary>
+<br/>
+
+Not while your character has the trait or a hurt eye. Without the mod the game doesn't know them and loads the character
+only in part. If it happened, leave the world at once and switch the mod back on.
+[More about it](docs/guide/troubleshooting.md#before-you-switch-the-mod-off).
+
+</details>
+
+<details>
 <summary><b>The skill doesn't grow</b></summary>
 <br/>
 
@@ -319,6 +371,8 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 
 Клацніть язиком, і підлогою побіжить хвиля, яка намалює все довкола білими лініями. За кілька секунд усе зникне.
 **Зомбі теж це чули.**
+
+А якщо починаєте зрячим, бережіть очі: персонаж без цієї риси теж може втратити у грі одне око або обидва.
 
 Одиночна гра, спільний екран і сервери. Англійська та українська.
 
@@ -486,16 +540,49 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 </details>
 
 <details>
+<summary><b>👁 Втрата зору</b>: око може втратити будь-який персонаж</summary>
+<br/>
+
+<img src="docs/media/screenshots/s11-one-eye.png" width="640" alt="Вулиця, коли ліве око не бачить: з того боку чорнота">
+
+Трапляється це рідко і працює у світах, де ви вже граєте. Одне око — це **темний бік**, обидва — повна сліпота з
+клацанням, як від риси.
+
+| Що сталося | Шанс |
+|---|---|
+| Зомбі поранив голову | 10% |
+| Лезо поранило голову | 25% |
+| Ви перечепилися на бігу і впали на скло чи каміння | 10% |
+| Вас збила машина | 10% |
+| Ви випили смертельну отруту | 20%, обидва ока |
+
+- Закритий шолом, тверда маска чи захисний костюм забирають більшу частину шансу. Звичайні окуляри трохи допомагають,
+  але те, що їх розбиває, нищить око.
+- Від зараженої рани на голові може **заразитися й око**. За 3 дні воно осліпне: антибіотики його вилікують, а очні
+  краплі дадуть час.
+- Стан кожного ока видно на панелі здоров'я.
+
+Кожен шанс змінюється в налаштуваннях світу, а один перемикач вимикає все. Докладніше:
+[Losing sight](docs/guide/losing-sight.md) (англійською).
+
+<img src="docs/media/screenshots/s14-options-eyes-ua.png" width="640" alt="Параметри про очі на сторінці мода в налаштуваннях пісочниці">
+
+</details>
+
+<details>
 <summary><b>💉 Як повернути зір</b>: усередині спойлери</summary>
 <br/>
 
-Сліпота задумана назавжди. Є два рідкісні способи:
+Сліпота задумана назавжди. Є три рідкісні способи:
 
 - **Сироватка для зорового нерва.** Лише **дві на весь світ**: у лабораторіях, на військових складах і зовсім рідко на
   складах аптек. Перша діє в одному випадку з чотирьох, **друга завжди**. Ви станете короткозорим, але бачитимете.
 - **Операція на очах.** Її робить інший гравець із **першою допомогою 10** у лікарняній палаті, медичному кабінеті чи
   лабораторії. Потрібні скальпель, пінцет, хірургічна голка і спиртові серветки або дезінфікуючий засіб. Ви сидите чи
   лежите поруч. Вдається в одному випадку з чотирьох, і тоді ви бачите, як раніше.
+- **Пересадка ока.** Перші два способи допомагають оку, яке осліпло, але лишилося на місці. Якщо ока немає, потрібне
+  нове: виріжте його у свіжого зомбі спеціальною ложкою, тримайте в контейнері, і той самий хірург його пересадить.
+  Бачитиме одне з чотирьох.
 
 </details>
 
@@ -510,8 +597,8 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 
 - **У машині** Z лишається клавішею гри: відкриває вікно сидінь і не клацає. Дорогу освітлює луна заведеного двигуна.
 - **Ваші налаштування:** Налаштування › Моди › Total Blindness. Мова мода, клавіша, автоматичні клацання.
-- **Налаштування світу:** сторінка **Total Blindness** у налаштуваннях пісочниці, 28 параметрів: як далеко сягає хвиля,
-  наскільки гучне клацання, як рідко трапляється сироватка. Усі описано на сторінці
+- **Налаштування світу:** сторінка **Total Blindness** у налаштуваннях пісочниці, 42 параметри: як далеко сягає хвиля,
+  наскільки гучне клацання, як легко втратити око, як рідко трапляється сироватка. Усі описано на сторінці
   [Settings](docs/guide/settings.md) (англійською).
 
 <img src="docs/media/screenshots/s10-options-ua.png" width="640" alt="Сторінка мода в налаштуваннях пісочниці">
@@ -526,6 +613,7 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 почитає вголос, повезе машиною, а колись, може, і прооперує вам очі.
 
 - Імена інших гравців видно крізь темряву. Сервер може їх вимкнути.
+- Лезо чи машина іншого гравця може коштувати вам ока. Сервер може це вимкнути.
 - На спільному екрані один незрячий гравець закриває мапу всім, хто грає на цьому екрані.
 - Як налаштувати сервер: [Multiplayer](docs/guide/multiplayer.md) (англійською).
 
@@ -568,6 +656,25 @@ Take `console.txt` from your `Zomboid` folder **before you restart the game** (a
 <br/>
 
 Перевірте, що мод увімкнено в розділі **«Моди»** і що ви створюєте **нового** персонажа: старому цю рису не додати.
+
+</details>
+
+<details>
+<summary><b>Не хочу втрачати очі</b></summary>
+<br/>
+
+Вимкніть **«Очі можна втратити»** на сторінці Total Blindness у налаштуваннях пісочниці. Тоді зір забиратиме лише
+риса.
+
+</details>
+
+<details>
+<summary><b>Чи можна вимкнути мод посеред гри?</b></summary>
+<br/>
+
+Не вимикайте, поки персонаж має цю рису або пошкоджене око. Без мода гра їх не знає і завантажує персонажа лише
+частково. Якщо так сталося, одразу вийдіть зі світу й увімкніть мод знову.
+[Докладніше](docs/guide/troubleshooting.md#before-you-switch-the-mod-off) (англійською).
 
 </details>
 

@@ -3,11 +3,13 @@
 local Config = require("TotalBlindness/Config")
 local Log = require("TotalBlindness/Log")
 local Registries = require("TotalBlindness/Registries")
+local Eyes = require("TotalBlindness/Eyes")
 
 local BlindnessManager = {}
 
 local reportedMissingTrait = false
 
+---Blind from the start (the trait), or both eyes went out during the game (Eyes).
 ---@param player IsoPlayer|nil
 ---@return boolean
 function BlindnessManager.isActive(player)
@@ -23,7 +25,7 @@ function BlindnessManager.isActive(player)
         end
         return false
     end
-    return player:hasTrait(trait)
+    return Eyes.bornBlind(player) or Eyes.bothInjured(player)
 end
 
 ---Scales every hearing distance (echo reach, sound range): Keen Hearing hears further, Hard of Hearing

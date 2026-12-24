@@ -9,7 +9,22 @@
     "IGUI_TotalBlindness_SurgeryWorked": "I can see! It's all so bright...",
     "IGUI_TotalBlindness_SurgeryWorkedSurgeon": "It worked.",
     "IGUI_TotalBlindness_SurgeryFailed": "The surgery didn't work.",
+    "IGUI_TotalBlindness_LeftEyeBlind": "Left eye: blind",
+    "IGUI_TotalBlindness_LeftEyeLost": "Left eye: lost",
+    "IGUI_TotalBlindness_RightEyeBlind": "Right eye: blind",
+    "IGUI_TotalBlindness_RightEyeLost": "Right eye: lost",
+    "IGUI_TotalBlindness_LeftEyeInfected": "Left eye: infected",
+    "IGUI_TotalBlindness_RightEyeInfected": "Right eye: infected",
+    "IGUI_TotalBlindness_InfectionWorse": "getting worse",
+    "IGUI_TotalBlindness_InfectionHeld": "held back by the drops",
+    "IGUI_TotalBlindness_InfectionHealing": "healing",
+    "IGUI_TotalBlindness_InfectionHalf": "My eye is getting worse. There isn't much time.",
+    "IGUI_TotalBlindness_InfectionCured": "The infection in my eye is gone.",
+    "IGUI_TotalBlindness_DropsIn": "That stings. Good for eight hours.",
     "IGUI_TotalBlindness_AutoLimited": "Automatic clicks: every %1 s (server minimum)",
     "IGUI_TotalBlindness_AutoEchoTurnOn": "Automatic echolocation: turn on",
-    "IGUI_TotalBlindness_AutoEchoTurnOff": "Automatic echolocation: turn off"
+    "IGUI_TotalBlindness_AutoEchoTurnOff": "Automatic echolocation: turn off",
+    "IGUI_TotalBlindness_EyeTaken": "Got it. In one piece.",
+    "IGUI_TotalBlindness_EyeRuined": "Damn. I ruined the eye.",
+    "IGUI_TotalBlindness_TransplantBlind": "The new eye is in, but it sees nothing."
 }

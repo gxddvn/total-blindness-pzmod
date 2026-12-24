@@ -11,6 +11,53 @@ sound, rendered as a temporary, imperfect visual echo that fades. Not ESP, not a
 
 ## Decisions
 
+### D19: Losing an eye, or both, during the game (owner, 2026-12-24)
+
+Sight can be lost in play: a head wound from a zombie or a blade, a fall on glass or stones, a car, a deadly poison.
+The owner's rules: it must not be easy («Тобто не так, що нас там зомбі покусав, і ми 100% втратили зор»), it must
+show in the interface, it is on by default, and every chance is a world setting.
+
+- **Each eye has its own state:** healthy, **blind** (there, but it sees nothing) or **lost** (gone). One eye out is
+  worse sight on that side; both out is Total Blindness with echolocation, as with the trait.
+- **Total Blindness picked at character creation is both eyes blind.** It works as it did, in old saves too, and adds
+  no lines to the health panel.
+- **Cures:** the serum and the eye surgery reach a blind eye, never a lost one; a lost eye needs a transplant (another
+  player, a zombie's eye), which the world settings can switch off. With one eye lost and the other blind, the serum
+  still helps.
+- **Accepted limit:** the game computes one symmetric field of view, so for it the character still sees both sides,
+  "like intuition".
+- **Defaults for the causes** (stage 3): a head wound from a zombie 10 %, from a blade 25 %, a fall on glass or stones
+  10 %, a car 10 %, a deadly poison 20 % and always both eyes; otherwise both at once 1 in 10. Closed helmets and masks
+  protect well; ordinary glasses a little, and broken ones make it worse.
+- **Blind or lost, by the cause:** a zombie's scratch, stones, a car and poison blind an eye; a zombie's laceration or
+  bite, a blade and broken glass destroy it, and so does anything that gets it through ordinary glasses. A blind eye is
+  not destroyed later. A deaf character can lose only one eye.
+- **A car counts only when it hits**: from about 20 km/h, once an impact. A nudge, or the wheels over somebody
+  lying, costs no eye (Claude's choice, found in the multiplayer test).
+- **In multiplayer** the server alone decides, every player's eyes are known to everyone (a surgeon has to see them), and
+  the messages come in each player's own language.
+- **The transplant:** the eye comes from a zombie dead for at most 12 hours, cut out with an enucleation spoon; at First
+  Aid 0 half of the eyes are ruined, at 10 none. In an eye container it keeps for a day (about five in a fridge, by the
+  game's own food rules), bare for two hours. Another player with First Aid 10 puts it in, under the conditions of the
+  eye surgery. 25 % (a world setting): the new eye sees; otherwise it stays in but is blind, for the serum or the surgery.
+  The spoon and the container spawn next to scalpels.
+- **An infected eye** is the only state with time to act. The owner: «антибіотики вбити інфекцію, а каплі для глаз, щоб
+  обеззаразити». An infected head wound (the game's own wound infection) reaches an eye that sees with a chance of 50 %
+  a day; while one eye is infected, the other's chance is multiplied by the "both at once" one (1 in 10). The eye still
+  sees, and left alone goes blind in 3 days, never lost. **Drops** hold it back for 8 hours and keep a new infection
+  off; **antibiotics** (vanilla's, about 4 hours a dose) kill it, twice as fast with the drops: one dose with drops
+  cures a fresh infection, a late one takes about three. Chance and days are world settings. The numbers are
+  Claude's proposal, not yet tried by the owner.
+- **Eye drops**: ten doses a bottle, found where vitamins are (bathrooms, pharmacies, clinics), at 0.4 of their weight.
+- **One-eyed sight:** the owner picked look B, the dark side, out of three
+  ([concept](concept/concept-d19-one-eye.png)). Ahead stays visible; from about 30 degrees off the gaze round to right
+  behind, the blind eye's side is almost black, and zombies there are not drawn. The body and what is within a tile and a
+  half stay clear. The game itself does not know: its field of view cannot be bent from Lua, so for its own rules the
+  character still sees both sides (accepted by the owner). In multiplayer other players are only covered by the dark.
+
+Built in stages: 1 the eyes' states and how they show; 2 one-eyed sight; 3 the causes; 4 infection,
+drops, serum and surgery; 5 the transplant; 6 multiplayer, old saves, docs.
+
 ### D1 — Echo reveals geometry as dashed outlines (owner, 2026-09-28)
 
 The whole world is dark. Echolocation does not just mark *where a sound came from*; it reveals the

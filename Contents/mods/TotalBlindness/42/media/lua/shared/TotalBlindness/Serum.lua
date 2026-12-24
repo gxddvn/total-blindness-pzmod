@@ -1,7 +1,7 @@
 ---The Optic Nerve Serum (spec v2 §48–53): a rare, one-dose treatment for Total Blindness. An injection succeeds
 ---with the sandbox chance SerumSuccessChance (25 % by default), and always from the character's
 ---SerumGuaranteedAfter-th injection on (the second by default, so finding both of a world's serums cures for sure;
----design D18). Success turns Total Blindness into vanilla's Short Sighted (§52: use the game's own myopia), failure
+---design D18). It reaches every eye that is there but blind, not a lost one (Eyes). Success turns Total Blindness into vanilla's Short Sighted (§52: use the game's own myopia), failure
 ---leaves the blindness and uses the dose, with no other effect (§53). The treatment runs in the action's
 ---complete(), so in multiplayer the server applies it and sends the traits to the player (docs/game-api.md §8).
 ---Injections are counted per character in world ModData, on the server: a player's own modData would not do, as a
@@ -10,9 +10,8 @@
 ---high chance in secure labs and military storage, low in pharmacies (§49–50, server/TotalBlindness/SerumSpawn.lua).
 local Log = require("TotalBlindness/Log")
 local Settings = require("TotalBlindness/Settings")
-local Registries = require("TotalBlindness/Registries")
-local BlindnessManager = require("TotalBlindness/BlindnessManager")
-local Lang = require("TotalBlindness/Lang")
+local Eyes = require("TotalBlindness/Eyes")
+local Notice = require("TotalBlindness/Notice")
 
 local Serum = {}
 
@@ -91,8 +90,8 @@ end
 ---player, or the server in multiplayer).
 ---@return boolean cured
 function Serum.treat(player, item)
-    if not BlindnessManager.isActive(player) then
-        return false -- checked again where it is applied: a dose is never wasted on someone who can see
+    if not Eyes.anyBlind(player) then
+        return false -- checked again where it is applied: a dose is never wasted on someone it cannot help
     end
     local inventory = player:getInventory()
     inventory:Remove(item)
@@ -104,18 +103,13 @@ function Serum.treat(player, item)
     local chance = Serum.chanceFor(Settings.get("SerumSuccessChance"), tries, Settings.get("SerumGuaranteedAfter"))
     local cured = Serum.succeeds(chance, ZombRandFloat(0, 1))
     if cured then
-        local traits = player:getCharacterTraits()
-        local blindness = Registries.getTotalBlindnessTrait()
-        if blindness ~= nil then
-            traits:remove(blindness)
-        end
         if not player:hasTrait(CharacterTrait.SHORT_SIGHTED) then
-            traits:add(CharacterTrait.SHORT_SIGHTED)
+            player:getCharacterTraits():add(CharacterTrait.SHORT_SIGHTED)
         end
-        sendSyncPlayerFields(player, 0x00000002) -- PF_Traits (vanilla ISReadABook.lua:372)
-        HaloTextHelper.addGoodText(player, Lang.text("IGUI_TotalBlindness_SerumWorked"))
+        Eyes.restoreSight(player) -- sends the traits to the player, Short Sighted too
+        Notice.good(player, "IGUI_TotalBlindness_SerumWorked")
     else
-        HaloTextHelper.addBadText(player, Lang.text("IGUI_TotalBlindness_SerumFailed"))
+        Notice.bad(player, "IGUI_TotalBlindness_SerumFailed")
     end
     Log.info("serum used by player " .. tostring(player:getUsername()) .. ": " .. (cured and "cured" or "no effect")
         .. " (injection " .. tostring(tries + 1) .. ", chance " .. tostring(chance) .. ")")

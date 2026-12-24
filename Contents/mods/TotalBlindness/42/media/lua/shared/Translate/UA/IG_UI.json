@@ -9,7 +9,22 @@
     "IGUI_TotalBlindness_SurgeryWorked": "Я бачу! Усе таке яскраве...",
     "IGUI_TotalBlindness_SurgeryWorkedSurgeon": "Вийшло.",
     "IGUI_TotalBlindness_SurgeryFailed": "Операція не вдалася.",
+    "IGUI_TotalBlindness_LeftEyeBlind": "Ліве око: не бачить",
+    "IGUI_TotalBlindness_LeftEyeLost": "Ліве око: втрачено",
+    "IGUI_TotalBlindness_RightEyeBlind": "Праве око: не бачить",
+    "IGUI_TotalBlindness_RightEyeLost": "Праве око: втрачено",
+    "IGUI_TotalBlindness_LeftEyeInfected": "Ліве око: заражене",
+    "IGUI_TotalBlindness_RightEyeInfected": "Праве око: заражене",
+    "IGUI_TotalBlindness_InfectionWorse": "стає гірше",
+    "IGUI_TotalBlindness_InfectionHeld": "краплі стримують",
+    "IGUI_TotalBlindness_InfectionHealing": "гоїться",
+    "IGUI_TotalBlindness_InfectionHalf": "З оком дедалі гірше. Часу обмаль.",
+    "IGUI_TotalBlindness_InfectionCured": "Зараження ока минуло.",
+    "IGUI_TotalBlindness_DropsIn": "Пече. Вистачить на вісім годин.",
     "IGUI_TotalBlindness_AutoLimited": "Автоматичні клацання: кожні %1 с (мінімум сервера)",
     "IGUI_TotalBlindness_AutoEchoTurnOn": "Автоматична ехолокація: увімкнути",
-    "IGUI_TotalBlindness_AutoEchoTurnOff": "Автоматична ехолокація: вимкнути"
+    "IGUI_TotalBlindness_AutoEchoTurnOff": "Автоматична ехолокація: вимкнути",
+    "IGUI_TotalBlindness_EyeTaken": "Є. Цілісіньке.",
+    "IGUI_TotalBlindness_EyeRuined": "Чорт. Око зіпсовано.",
+    "IGUI_TotalBlindness_TransplantBlind": "Нове око на місці, але нічого не бачить."
 }

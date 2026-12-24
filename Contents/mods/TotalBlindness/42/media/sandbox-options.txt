@@ -170,3 +170,87 @@ option TotalBlindness.ReadAloudPageShare
     type = double, min = 0, max = 1, default = 1,
     page = TotalBlindness, translation = TotalBlindness_ReadAloudPageShare,
 }
+
+option TotalBlindness.EyeInjuries
+{
+    type = boolean, default = true,
+    page = TotalBlindness, translation = TotalBlindness_EyeInjuries,
+}
+
+option TotalBlindness.EyeInjuryPvP
+{
+    type = boolean, default = true,
+    page = TotalBlindness, translation = TotalBlindness_EyeInjuryPvP,
+}
+
+option TotalBlindness.EyeChanceZombie
+{
+    type = double, min = 0, max = 1, default = 0.1,
+    page = TotalBlindness, translation = TotalBlindness_EyeChanceZombie,
+}
+
+option TotalBlindness.EyeChanceBlade
+{
+    type = double, min = 0, max = 1, default = 0.25,
+    page = TotalBlindness, translation = TotalBlindness_EyeChanceBlade,
+}
+
+option TotalBlindness.EyeChanceFall
+{
+    type = double, min = 0, max = 1, default = 0.1,
+    page = TotalBlindness, translation = TotalBlindness_EyeChanceFall,
+}
+
+option TotalBlindness.EyeChanceCar
+{
+    type = double, min = 0, max = 1, default = 0.1,
+    page = TotalBlindness, translation = TotalBlindness_EyeChanceCar,
+}
+
+option TotalBlindness.EyeChancePoison
+{
+    type = double, min = 0, max = 1, default = 0.2,
+    page = TotalBlindness, translation = TotalBlindness_EyeChancePoison,
+}
+
+option TotalBlindness.EyeChanceBoth
+{
+    type = double, min = 0, max = 1, default = 0.1,
+    page = TotalBlindness, translation = TotalBlindness_EyeChanceBoth,
+}
+
+option TotalBlindness.EyeInfectionChance
+{
+    type = double, min = 0, max = 1, default = 0.5,
+    page = TotalBlindness, translation = TotalBlindness_EyeInfectionChance,
+}
+
+option TotalBlindness.EyeInfectionDays
+{
+    type = double, min = 0.5, max = 60, default = 3,
+    page = TotalBlindness, translation = TotalBlindness_EyeInfectionDays,
+}
+
+option TotalBlindness.EyeProtectionClosed
+{
+    type = double, min = 0, max = 1, default = 0.8,
+    page = TotalBlindness, translation = TotalBlindness_EyeProtectionClosed,
+}
+
+option TotalBlindness.EyeProtectionGlasses
+{
+    type = double, min = 0, max = 1, default = 0.25,
+    page = TotalBlindness, translation = TotalBlindness_EyeProtectionGlasses,
+}
+
+option TotalBlindness.EyeTransplants
+{
+    type = boolean, default = true,
+    page = TotalBlindness, translation = TotalBlindness_EyeTransplants,
+}
+
+option TotalBlindness.TransplantSuccessChance
+{
+    type = double, min = 0, max = 1, default = 0.25,
+    page = TotalBlindness, translation = TotalBlindness_TransplantSuccessChance,
+}

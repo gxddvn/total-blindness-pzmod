@@ -99,12 +99,15 @@ function tests.trait_skill_and_mod_list_texts_replaced_for_the_mods_own_objects(
     LanguageHooks.install() -- a Lua reload: wraps the game's methods again, not its own
     local function object(index, fields) return setmetatable(fields, { __index = index }) end
     local ours, theirs = object(traitIndex, { type = "blind" }), object(traitIndex, { type = "deaf" })
+    local eye = object(traitIndex, { type = "totalblindness:lefteyelost" })
     local echo, cooking = object(perkIndex, { id = "Echolocation" }), object(perkIndex, { id = "Cooking" })
     local mod, other = object(modIndex, { id = "TotalBlindness" }), object(modIndex, { id = "SomeMod" })
     inGame("UA", "EN", function()
         T.eq(ours:getLabel(), "Total Blindness")
         T.eq(ours:getDescription(), Strings.EN.UI_trait_totalblindnessDesc)
         T.eq(theirs:getLabel(), "game label", "other traits keep the game's")
+        T.eq(eye:getLabel(), Strings.EN.UI_trait_totalblindness_lefteyelost, "an eye's trait too")
+        T.eq(eye:getDescription(), Strings.EN.UI_trait_totalblindness_lefteyelostDesc)
         T.eq(echo:getName(), "Echolocation")
         T.eq(PerkFactory.getPerkName(echo), "Echolocation", "the static lookup too")
         T.eq(cooking:getName(), "game skill")

@@ -2,7 +2,7 @@
 ---ISTakePillAction, so a multiplayer server can rebuild it by name; the result is applied in complete(), which
 ---runs in single player and on the server.
 require "TimedActions/ISBaseTimedAction"
-local BlindnessManager = require("TotalBlindness/BlindnessManager")
+local Eyes = require("TotalBlindness/Eyes")
 local Serum = require("TotalBlindness/Serum")
 local Lang = require("TotalBlindness/Lang")
 
@@ -11,7 +11,7 @@ TBInjectSerumAction = ISBaseTimedAction:derive("TBInjectSerumAction")
 local DURATION = 300 -- ticks: slow and careful
 
 function TBInjectSerumAction:isValid()
-    if not BlindnessManager.isActive(self.character) then
+    if not Eyes.anyBlind(self.character) then
         return false
     end
     if isClient() and self.item then

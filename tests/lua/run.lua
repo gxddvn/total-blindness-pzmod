@@ -21,6 +21,12 @@ Events = setmetatable({}, { __index = function(events, name)
     return event
 end })
 getTimestampMs = function() return 0 end
+-- Single player: neither a multiplayer client nor a server.
+isClient = function() return false end
+isServer = function() return false end
+-- The game's trait registry: an id is its own trait here.
+ResourceLocation = { of = function(id) return id end }
+CharacterTrait = { get = function(id) return id end }
 -- A texture as the game hands one out (getTexture): 4096 rows high, UVs 0..1. Rows quads take their v from it.
 FAKE_TEXTURE = { getHeight = function() return 4096 end, getXStart = function() return 0 end,
     getXEnd = function() return 1 end, getYStart = function() return 0 end, getYEnd = function() return 1 end }
@@ -56,12 +62,12 @@ end
 -- Suites to run: names given on the command line, or all of them.
 local SUITES = { "test_echo_store", "test_projection", "test_dashes", "test_geometry_scanner", "test_hearing",
     "test_echolocation", "test_sound_classifier", "test_memory_map", "test_spatial_memory", "test_braille",
-    "test_audiobooks", "test_read_aloud", "test_serum", "test_surgery",
-    "test_echo_server", "test_echo_shapes", "test_echo_solids", "test_line_painter", "test_echo_painter",
-    "test_memory_renderer", "test_echolocation_renderer", "test_echo_floor", "test_heard_figures",
-    "test_own_sounds", "test_player_avatar", "test_figure_sprites", "test_dashboard_check", "test_look_sprites",
-    "test_player_look", "test_zombie_reactions", "test_engine_echo", "test_director", "test_lang",
-    "test_language_hooks", "test_world_layer", "test_click_key" }
+    "test_audiobooks", "test_read_aloud", "test_serum", "test_surgery", "test_eyes", "test_one_eyed_sight",
+    "test_eyes_multiplayer", "test_eye_hazards", "test_eye_infection", "test_transplant", "test_scenarios", "test_echo_server", "test_echo_shapes",
+    "test_echo_solids", "test_line_painter", "test_echo_painter", "test_memory_renderer",
+    "test_echolocation_renderer", "test_echo_floor", "test_heard_figures", "test_own_sounds", "test_player_avatar",
+    "test_figure_sprites", "test_dashboard_check", "test_look_sprites", "test_player_look", "test_zombie_reactions",
+    "test_engine_echo", "test_director", "test_lang", "test_language_hooks", "test_world_layer", "test_click_key" }
 if arg and #arg > 0 then SUITES = arg end
 
 local failures, passed = 0, 0

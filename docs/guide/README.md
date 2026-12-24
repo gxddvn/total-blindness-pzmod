@@ -9,9 +9,10 @@ black, and you find your way by sound. This guide explains everything the mod do
 | [Echolocation](echolocation.md) | Clicking, what the wave shows, the skill, automatic clicks, sounds that echo by themselves |
 | [Hearing and memory](hearing-and-memory.md) | How heard sounds show up, how places you know stay with you |
 | [Living blind](living-blind.md) | Maps and print, braille books, audiobooks, learning from someone reading aloud |
-| [Getting sight back](getting-sight-back.md) | The Optic Nerve Serum and eye surgery |
+| [Losing sight](losing-sight.md) | How any character can lose an eye or both, protection, an infected eye |
+| [Getting sight back](getting-sight-back.md) | The Optic Nerve Serum, eye surgery and eye transplants |
 | [Multiplayer](multiplayer.md) | Servers, what's shared, what to know |
-| [Settings](settings.md) | Your own options and all 28 sandbox options with their defaults |
+| [Settings](settings.md) | Your own options and all 42 sandbox options with their defaults |
 | [Problems and questions](troubleshooting.md) | Compatibility, known limits, common problems, reporting a bug |
 
 ## In one minute
@@ -23,6 +24,7 @@ black, and you find your way by sound. This guide explains everything the mod do
 4. Zombies hear your clicks. Seeing costs noise.
 5. Read braille books, listen to audiobooks on CDs, or have a friend read to you. A very rare serum may give
    some sight back.
+6. Playing without the trait? Mind your eyes: a head wound, a fall on glass or a car can cost you one.
 
 ```mermaid
 flowchart LR
